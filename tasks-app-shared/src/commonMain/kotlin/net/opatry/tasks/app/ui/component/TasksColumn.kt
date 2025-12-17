@@ -140,12 +140,11 @@ fun TasksColumn(
                             taskLists,
                             task,
                             // TODO could come from the UI mapper/UI state
-                            showDate = when {
-                                selectedTaskList.sorting == TaskListSorting.Manual -> true
-                                selectedTaskList.sorting == TaskListSorting.Title -> true
-                                selectedTaskList.sorting == TaskListSorting.DueDate && dateRange is DateRange.None -> true
-                                dateRange is DateRange.Overdue -> true
-                                else -> false
+                            showDate = when (selectedTaskList.sorting) {
+                                TaskListSorting.Manual -> true
+                                TaskListSorting.Title -> true
+                                TaskListSorting.DueDate if dateRange is DateRange.None -> true
+                                else -> dateRange is DateRange.Overdue
                             },
                             onAction = onTaskAction,
                         )

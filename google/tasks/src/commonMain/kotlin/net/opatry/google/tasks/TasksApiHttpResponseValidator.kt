@@ -31,8 +31,8 @@ import net.opatry.google.tasks.model.ErrorResponse
 class TasksApiHttpResponseValidator(private val host: String) : (HttpCallValidatorConfig) -> Unit {
     override fun invoke(config: HttpCallValidatorConfig) {
         config.handleResponseExceptionWithRequest { exception, request ->
-            when {
-                request.url.host == host && exception is ResponseException -> {
+            when (request.url.host) {
+                host if exception is ResponseException -> {
                     // can't rely on default ktor deserialization for error responses
                     // the ContentEncoding plugin is short-circuited for error responses
                     // need to manually decode the error response body
