@@ -77,10 +77,6 @@ kotlin {
     }
 }
 
-composeCompiler {
-    featureFlags.add(ComposeFeatureFlag.OptimizeNonSkippingGroups)
-}
-
 compose.desktop {
     application {
         mainClass = "MainAppKt"
