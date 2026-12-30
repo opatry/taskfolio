@@ -147,15 +147,30 @@ class TaskRepositoryOnlineChangesSyncTest {
         assertStateAfterSync("A[p, >z, >c2, x] B[b1, b2]")
     }
 
+    @Test
+    fun `parent task reopened leaves its subtasks completed`() = runSyncTest(tasksWithSubtasks) {
+        repository.toggleTaskCompletionState(taskId("p"))
+        repository.toggleTaskCompletionState(taskId("p"))
+
+        assertLocalState("A[p, >✓c1, >✓c2, x] B[b1, b2]")
+        assertStateAfterSync("A[p, >✓c1, >✓c2, x] B[b1, b2]")
+    }
+
+    @Test
+    fun `subtask reopened under a completed parent becomes top level`() = runSyncTest(tasksWithSubtasks) {
+        repository.toggleTaskCompletionState(taskId("p"))
+        repository.toggleTaskCompletionState(taskId("c1"))
+
+        assertLocalState("A[c1, x, ✓p, >✓c2] B[b1, b2]")
+        assertStateAfterSync("A[c1, x, ✓p, >✓c2] B[b1, b2]")
+    }
+
     // o14
     @Test
     fun `parent task completed is completed with its subtasks`() = runSyncTest(tasksWithSubtasks) {
         repository.toggleTaskCompletionState(taskId("p"))
 
-        assertLocalState(
-            expected = "A[x, ✓p, >✓c1, >✓c2] B[b1, b2]",
-            currently = "A[x, ✓p, >c1, >c2] B[b1, b2]",
-        )
+        assertLocalState("A[x, ✓p, >✓c1, >✓c2] B[b1, b2]")
         assertStateAfterSync("A[x, ✓p, >✓c1, >✓c2] B[b1, b2]")
     }
 }

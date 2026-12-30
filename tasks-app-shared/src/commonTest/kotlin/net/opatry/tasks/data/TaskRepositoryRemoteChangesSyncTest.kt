@@ -155,10 +155,7 @@ class TaskRepositoryRemoteChangesSyncTest {
 
         repository.sync()
 
-        assertLocalState(
-            expected = "A[p, >c1, >c2, x] B[new parent, >new child, b1, b2]",
-            currently = "A[p, >c1, >c2, x] B[new parent, b1, b2]",
-        )
+        assertLocalState("A[p, >c1, >c2, x] B[new parent, >new child, b1, b2]")
     }
 
     // r09
@@ -175,10 +172,7 @@ class TaskRepositoryRemoteChangesSyncTest {
 
         runCatching { repository.sync() }
 
-        assertLocalState(
-            expected = "A[t1, t2, t3] B[new]",
-            currently = "A[t1, t2, t3] B[]",
-        )
+        assertLocalState("A[t1, t2, t3] B[new]")
     }
 
     // r15

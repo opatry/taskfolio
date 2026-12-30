@@ -22,6 +22,7 @@
 
 package net.opatry.tasks.data
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -150,6 +151,14 @@ private fun TaskEntity.asTask(): Task {
     )
 }
 
+/** Sorts tasks so that a parent task always comes before its subtasks, API doesn't guarantee any order. */
+private fun List<Task>.parentsFirst(): List<Task> {
+    val taskIds = map(Task::id).toSet()
+    val tasksByParent = groupBy { task -> task.parent?.takeIf(taskIds::contains) }
+    fun flatten(parentId: String?): List<Task> = tasksByParent[parentId].orEmpty().flatMap { listOf(it) + flatten(it.id) }
+    return flatten(null)
+}
+
 fun sortTasksManualOrdering(tasks: List<TaskEntity>): List<Pair<TaskEntity, Int>> {
     // Step 1: Create a map of tasks by their IDs for easy lookup
     val taskMap = tasks.associateBy(TaskEntity::id).toMutableMap()
@@ -158,8 +167,8 @@ fun sortTasksManualOrdering(tasks: List<TaskEntity>): List<Pair<TaskEntity, Int>
     val tree = mutableMapOf<Long, MutableList<TaskEntity>>()
     tasks.forEach { task ->
         val parentId = task.parentTaskLocalId
-        if (parentId == null) {
-            // Tasks with no parent go directly into the root of the tree
+        if (parentId == null || parentId !in taskMap) {
+            // Tasks with no parent (or a missing one) go directly into the root of the tree
             tree.getOrPut(task.id) { mutableListOf() }
         } else {
             // Add child task under its parent's list of children
@@ -184,7 +193,7 @@ fun sortTasksManualOrdering(tasks: List<TaskEntity>): List<Pair<TaskEntity, Int>
 
     // Step 5: Start traversal from the root tasks (tasks with no parents)
     val sortedTasks = mutableListOf<Pair<TaskEntity, Int>>()
-    tree.keys.filter { taskMap[it]?.parentTaskRemoteId == null }.sortedBy { taskMap[it]?.position }.forEach {
+    tree.keys.filter { taskMap[it]?.parentTaskLocalId !in taskMap }.sortedBy { taskMap[it]?.position }.forEach {
         traverseTasks(it, 0, sortedTasks)
     }
 
@@ -305,14 +314,23 @@ class TaskRepository(
                 taskListDao.upsert(remoteTaskList.asTaskListEntity(localTaskList.id, localTaskList.sorting))
             }
         }
+        var firstFailure: Exception? = null
         taskListIds.forEach { (localListId, remoteListId) ->
             // TODO deal with showDeleted, showHidden, etc.
             // TODO updatedMin could be used to filter out unchanged tasks since last sync
             //  /!\ this would impact the deleteStaleTasks logic
-            val remoteTasks = withContext(Dispatchers.IO) {
-                tasksApi.listAll(remoteListId, showHidden = true, showCompleted = true)
+            val remoteTasks = try {
+                withContext(Dispatchers.IO) {
+                    tasksApi.listAll(remoteListId, showHidden = true, showCompleted = true)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // don't prevent other lists from being synced
+                firstFailure = firstFailure ?: e
+                return@forEach
             }
-            remoteTasks.onEach { remoteTask ->
+            remoteTasks.parentsFirst().onEach { remoteTask ->
                 val existingEntity = taskDao.getByRemoteId(remoteTask.id)
                 val parentTaskEntity = remoteTask.parent?.let { taskDao.getByRemoteId(it) }
                 taskDao.upsert(remoteTask.asTaskEntity(localListId, existingEntity?.id, parentTaskEntity?.id))
@@ -332,6 +350,11 @@ class TaskRepository(
                 }
             }
         }
+        firstFailure?.let { throw it }
+    }
+
+    private suspend fun getDescendants(taskId: Long): List<TaskEntity> {
+        return taskDao.getSubTasks(taskId).flatMap { subTask -> listOf(subTask) + getDescendants(subTask.id) }
     }
 
     suspend fun createTaskList(title: String): Long {
@@ -468,7 +491,8 @@ class TaskRepository(
     suspend fun deleteTask(taskId: Long) {
         val taskEntity = requireNotNull(taskDao.getById(taskId)) { "Invalid task id $taskId" }
         // TODO pending deletion?
-        taskDao.deleteTask(taskId)
+        // subtasks are deleted alongside their parent, same as Google Tasks
+        taskDao.deleteTasks(getDescendants(taskId).map(TaskEntity::id) + taskId)
 
         val tasksToUpdated = taskDao.getTasksFromPositionOnward(taskEntity.parentListLocalId, taskEntity.parentTaskLocalId, taskEntity.position)
         if (tasksToUpdated.isNotEmpty()) {
@@ -521,13 +545,51 @@ class TaskRepository(
 
     suspend fun toggleTaskCompletionState(taskId: Long) {
         applyTaskUpdate(taskId) { taskEntity, updateTime ->
-            // TODO should update position when changed/restored to not completed, what should it be?
-            taskEntity.copy(
-                isCompleted = !taskEntity.isCompleted,
-                completionDate = if (taskEntity.isCompleted) null else updateTime,
-                lastUpdateDate = updateTime,
-            )
+            if (taskEntity.isCompleted) {
+                reopenTask(taskEntity, updateTime)
+            } else {
+                completeTask(taskEntity, updateTime)
+            }
         }
+    }
+
+    /** Same as Google Tasks, subtasks are completed alongside their parent. */
+    private suspend fun completeTask(taskEntity: TaskEntity, completionDate: Instant): TaskEntity {
+        fun TaskEntity.completed() = copy(
+            isCompleted = true,
+            completionDate = completionDate,
+            lastUpdateDate = completionDate,
+        ).let { it.copy(position = computeCompletedTaskPosition(it).value) }
+
+        taskDao.upsertAll(getDescendants(taskEntity.id).filterNot(TaskEntity::isCompleted).map(TaskEntity::completed))
+
+        val siblings = taskDao.getTasksFromPositionOnward(taskEntity.parentListLocalId, taskEntity.parentTaskLocalId, 0.toTaskPosition())
+            .filterNot { it.id == taskEntity.id }
+        taskDao.upsertAll(computeTaskPositions(siblings))
+
+        return taskEntity.completed()
+    }
+
+    /**
+     * Same as Google Tasks, the task is put first and its subtasks are left completed.
+     * A subtask only goes back under its parent if it's an uncompleted top level task, it becomes a top level task otherwise.
+     */
+    private suspend fun reopenTask(taskEntity: TaskEntity, updateTime: Instant): TaskEntity {
+        val parentTaskEntity = taskEntity.parentTaskLocalId
+            ?.let { taskDao.getById(it) }
+            ?.takeIf { !it.isCompleted && it.parentTaskLocalId == null }
+
+        val siblings = taskDao.getTasksFromPositionOnward(taskEntity.parentListLocalId, parentTaskEntity?.id, 0.toTaskPosition())
+        taskDao.upsertAll(computeTaskPositions(siblings, newPositionStart = 1))
+
+        return taskEntity.copy(
+            isCompleted = false,
+            completionDate = null,
+            lastUpdateDate = updateTime,
+            parentTaskLocalId = parentTaskEntity?.id,
+            parentTaskRemoteId = parentTaskEntity?.remoteId,
+            position = 0.toTaskPosition(),
+        )
     }
 
     suspend fun updateTask(taskId: Long, title: String, notes: String, dueDate: Instant?) {
@@ -583,6 +645,7 @@ class TaskRepository(
         val targetPosition = Int.MAX_VALUE.toTaskPosition()
         val updatedTaskEntity = taskEntity.copy(
             parentTaskLocalId = parentTaskEntity.id,
+            parentTaskRemoteId = parentTaskEntity.remoteId,
             lastUpdateDate = now,
             position = targetPosition,
         )
@@ -635,6 +698,7 @@ class TaskRepository(
 
         val updatedTaskEntity = taskEntity.copy(
             parentTaskLocalId = null,
+            parentTaskRemoteId = null,
             lastUpdateDate = now,
             position = newPosition.toTaskPosition(),
         )
@@ -721,13 +785,17 @@ class TaskRepository(
         val now = nowProvider.now()
         val updatedTaskEntity = taskEntity.copy(
             parentListLocalId = destinationListId,
+            parentTaskLocalId = null,
+            parentTaskRemoteId = null,
             lastUpdateDate = now,
             position = 0.toTaskPosition(),
         )
         taskDao.upsert(updatedTaskEntity)
+        // subtasks follow their parent, a subtask moved alone becomes a top level task
+        taskDao.upsertAll(getDescendants(taskId).map { it.copy(parentListLocalId = destinationListId) })
 
         // update positions of source list
-        val initialTasksAfter = taskDao.getTasksFromPositionOnward(taskEntity.parentListLocalId, null, taskEntity.position)
+        val initialTasksAfter = taskDao.getTasksFromPositionOnward(taskEntity.parentListLocalId, taskEntity.parentTaskLocalId, taskEntity.position)
             .toMutableList()
         if (initialTasksAfter.isNotEmpty()) {
             val updatedTasks = computeTaskPositions(initialTasksAfter, taskEntity.position.toInt())
@@ -735,7 +803,7 @@ class TaskRepository(
         }
 
         // update positions of destination list
-        val destinationTasksAfter = taskDao.getTasksUpToPosition(updatedTaskEntity.id, null, updatedTaskEntity.position)
+        val destinationTasksAfter = taskDao.getTasksFromPositionOnward(destinationListId, null, updatedTaskEntity.position)
             .toMutableList()
         destinationTasksAfter.removeAll { it.id == updatedTaskEntity.id }
         if (destinationTasksAfter.isNotEmpty()) {

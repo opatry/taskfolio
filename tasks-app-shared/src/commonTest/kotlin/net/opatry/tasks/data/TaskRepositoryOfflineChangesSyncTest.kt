@@ -22,13 +22,12 @@
 
 package net.opatry.tasks.data
 
-import net.opatry.tasks.data.util.assertState
 import net.opatry.tasks.data.util.flatTasks
 import net.opatry.tasks.data.util.runSyncTest
 import net.opatry.tasks.data.util.tasksWithSubtasks
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertIs
 
 /** Changes made in the app without network, then synced once it is back. Comments are scenario ids in `sync_checklist.md`. */
 class TaskRepositoryOfflineChangesSyncTest {
@@ -241,10 +240,7 @@ class TaskRepositoryOfflineChangesSyncTest {
             deleteTask(parentId)
         }
 
-        assertStateAfterSync(
-            expected = "A[t1, t2, t3] B[]",
-            currently = "A[c, t1, t2, t3] B[]",
-        )
+        assertStateAfterSync("A[t1, t2, t3] B[]")
     }
 
     // v01
@@ -252,10 +248,7 @@ class TaskRepositoryOfflineChangesSyncTest {
     fun `subtask unindented is visible before sync`() = runSyncTest(tasksWithSubtasks) {
         offline { unindentTask(taskId("c1")) }
 
-        assertLocalState(
-            expected = "A[p, >c2, c1, x] B[b1, b2]",
-            currently = "A[p, >c2, x] B[b1, b2]",
-        )
+        assertLocalState("A[p, >c2, c1, x] B[b1, b2]")
     }
 
     // v02
@@ -263,10 +256,7 @@ class TaskRepositoryOfflineChangesSyncTest {
     fun `subtask moved to another list is visible before sync`() = runSyncTest(tasksWithSubtasks) {
         offline { moveToList(taskId("c1"), taskListId("B")) }
 
-        assertLocalState(
-            expected = "A[p, >c2, x] B[c1, b1, b2]",
-            currently = "A[p, >c2, x] B[b1, b2]",
-        )
+        assertLocalState("A[p, >c2, x] B[c1, b1, b2]")
     }
 
     // v03
@@ -274,10 +264,7 @@ class TaskRepositoryOfflineChangesSyncTest {
     fun `parent task moved to another list carries its subtasks before sync`() = runSyncTest(tasksWithSubtasks) {
         offline { moveToList(taskId("p"), taskListId("B")) }
 
-        assertLocalState(
-            expected = "A[x] B[p, >c1, >c2, b1, b2]",
-            currently = "A[x] B[p, b1, b2]",
-        )
+        assertLocalState("A[x] B[p, >c1, >c2, b1, b2]")
     }
 
     // v04
@@ -285,12 +272,7 @@ class TaskRepositoryOfflineChangesSyncTest {
     fun `task moved to another list shifts positions before sync`() = runSyncTest(tasksWithSubtasks) {
         offline { moveToList(taskId("x"), taskListId("B")) }
 
-        assertState(
-            expected = listOf(0, 1, 2),
-            currently = listOf(0, 0, 1),
-            actual = listOf("x", "b1", "b2").map { findTask(it).position.toInt() },
-            name = "positions",
-        )
+        assertEquals(listOf(0, 1, 2), listOf("x", "b1", "b2").map { findTask(it).position.toInt() })
     }
 
     // v06
@@ -303,10 +285,7 @@ class TaskRepositoryOfflineChangesSyncTest {
 }) {
         offline { toggleTaskCompletionState(taskId("done")) }
 
-        assertLocalState(
-            expected = "A[done, todo]",
-            currently = "A[todo, done]",
-        )
+        assertLocalState("A[done, todo]")
     }
 
     // v07
@@ -321,10 +300,44 @@ class TaskRepositoryOfflineChangesSyncTest {
             toggleTaskCompletionState(taskId("done1"))
             toggleTaskCompletionState(taskId("done2"))
 
-            val result = runCatching { deleteTask(taskId("done2")) }
-
-            // known bug: expected to succeed
-            assertIs<NumberFormatException>(result.exceptionOrNull())
+            deleteTask(taskId("done2"))
         }
+
+        assertLocalState("A[done1]")
+    }
+
+    @Test
+    fun `parent task moved to a new list carries its subtasks before sync`() = runSyncTest(tasksWithSubtasks) {
+        offline { moveToNewList(taskId("p"), "N") }
+
+        assertLocalState("A[x] B[b1, b2] N[p, >c1, >c2]")
+    }
+
+    @Test
+    fun `parent task completed is completed with its subtasks before sync`() = runSyncTest(tasksWithSubtasks) {
+        offline { toggleTaskCompletionState(taskId("p")) }
+
+        assertLocalState("A[x, ✓p, >✓c1, >✓c2] B[b1, b2]")
+        assertEquals(0, findTask("x").position.toInt())
+    }
+
+    @Test
+    fun `parent task reopened leaves its subtasks completed before sync`() = runSyncTest(tasksWithSubtasks) {
+        offline {
+            toggleTaskCompletionState(taskId("p"))
+            toggleTaskCompletionState(taskId("p"))
+        }
+
+        assertLocalState("A[p, >✓c1, >✓c2, x] B[b1, b2]")
+    }
+
+    @Test
+    fun `subtask reopened under a completed parent becomes top level before sync`() = runSyncTest(tasksWithSubtasks) {
+        offline {
+            toggleTaskCompletionState(taskId("p"))
+            toggleTaskCompletionState(taskId("c1"))
+        }
+
+        assertLocalState("A[c1, x, ✓p, >✓c2] B[b1, b2]")
     }
 }
