@@ -385,8 +385,7 @@ class TaskRepository(
         }
         require(parentTaskEntity.parentTaskLocalId == null) { "Parent task must be a top level task" }
 
-        val subTasks = taskDao.getTasksFromPositionOnward(taskEntity.parentListLocalId, taskEntity.id, 0.toTaskPosition())
-        require(subTasks.isEmpty()) { "Cannot indent task with subtasks" }
+        require(taskDao.getSubTasks(taskId).isEmpty()) { "Cannot indent task with subtasks" }
 
         val targetPosition = Int.MAX_VALUE.toTaskPosition()
         val updatedTaskEntity = taskEntity.copy(

@@ -23,6 +23,7 @@
 package net.opatry.tasks.data
 
 import kotlin.test.Test
+import kotlin.test.assertFailsWith
 import net.opatry.tasks.data.util.flatTasks
 import net.opatry.tasks.data.util.runSyncTest
 import net.opatry.tasks.data.util.tasksWithSubtasks
@@ -190,5 +191,27 @@ class TaskRepositoryOnlineChangesSyncTest {
 
         assertLocalState("A[x, ✓p, >✓c1, >✓c2] B[b1, b2]")
         assertStateAfterSync("A[x, ✓p, >✓c1, >✓c2] B[b1, b2]")
+    }
+
+    @Test
+    fun `task indented after a completed one goes under the previous remaining task`() = runSyncTest(flatTasks) {
+        repository.toggleTaskCompletionState(taskId("t2"))
+
+        repository.indentTask(taskId("t3"))
+
+        assertStateAfterSync("A[t1, >t3, ✓t2] B[]")
+    }
+
+    @Test
+    fun `task with completed subtasks only can not be indented`() = runSyncTest(tasksWithSubtasks) {
+        repository.moveToTop(taskId("x"))
+        repository.toggleTaskCompletionState(taskId("c1"))
+        repository.toggleTaskCompletionState(taskId("c2"))
+
+        assertFailsWith<IllegalArgumentException> {
+            repository.indentTask(taskId("p"))
+        }
+
+        assertStateAfterSync("A[x, p, >✓c1, >✓c2] B[b1, b2]")
     }
 }

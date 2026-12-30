@@ -102,6 +102,7 @@ interface TaskDao {
             WHERE parent_list_local_id = :taskListLocalId
               AND ((parent_local_id IS NULL AND :parentTaskLocalId IS NULL) OR parent_local_id = :parentTaskLocalId)
               AND position < :position
+              AND is_completed = false
             ORDER BY position DESC
             LIMIT 1
         """

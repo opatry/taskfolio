@@ -32,6 +32,7 @@ import net.opatry.tasks.data.util.flatTasks
 import net.opatry.tasks.data.util.runSyncTest
 import net.opatry.tasks.data.util.tasksApiException
 import net.opatry.tasks.data.util.tasksWithSubtasks
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -189,5 +190,54 @@ class PendingChangesSyncTest {
         insert("c2", 1, parentId)
 
         assertStateAfterSync("A[t1, t2, t3] B[] N[p, >c1, >c2, q, ✓done]")
+    }
+
+    @Test
+    fun `any sequence of offline changes gives the same state once synced`() {
+        repeat(200) { seed ->
+            runSyncTest(tasksWithSubtasks) {
+                val random = Random(seed)
+                val changes = mutableListOf<String>()
+                var count = 0
+                offline {
+                    repeat(15) {
+                        val taskLists = getTaskLists().first()
+                        val taskList = taskLists.random(random)
+                        val task = taskLists.flatMap { it.tasks }.filterNot { it.isCompleted }.randomOrNull(random)
+                        val name = "n${count++}"
+                        when (random.nextInt(11)) {
+                            0 -> changes += "create $name in ${taskList.title}".also { createTask(taskList.id, title = name) }
+                            1 -> if (task != null && task.indent == 0) {
+                                val parentList = taskLists.first { task in it.tasks }
+                                changes += "create $name under ${task.title}".also { createTask(parentList.id, task.id, name) }
+                            }
+
+                            2 -> if (task != null) changes += "rename ${task.title} to $name".also { updateTaskTitle(task.id, name) }
+                            3 -> if (task != null) changes += "delete ${task.title}".also { deleteTask(task.id) }
+                            4 -> if (task != null && task.indent == 0) changes += "top ${task.title}".also { moveToTop(task.id) }
+                            5 -> if (task != null) {
+                                changes += "indent ${task.title}".takeIf { runCatching { indentTask(task.id) }.isSuccess }.orEmpty()
+                            }
+
+                            6 -> if (task != null && task.indent > 0) changes += "unindent ${task.title}".also { unindentTask(task.id) }
+                            7 -> if (task != null && task !in taskList.tasks) {
+                                changes += "move ${task.title} to ${taskList.title}".also { moveToList(task.id, taskList.id) }
+                            }
+
+                            8 -> if (task != null) changes += "move ${task.title} to new $name".also { moveToNewList(task.id, name) }
+                            9 -> if (task != null) changes += "toggle ${task.title}".also { toggleTaskCompletionState(task.id) }
+                            10 -> changes += "rename list ${taskList.title} to $name".also { renameTaskList(taskList.id, name) }
+                        }
+                    }
+                }
+                val expectedState = localState()
+
+                repository.sync()
+
+                assertFalse(hasPendingChanges())
+                assertEquals(expectedState, otherDevice.state(), "remote state, seed $seed: ${changes.filter(String::isNotEmpty)}")
+                assertEquals(expectedState, localState(), "local state, seed $seed: ${changes.filter(String::isNotEmpty)}")
+            }
+        }
     }
 }
