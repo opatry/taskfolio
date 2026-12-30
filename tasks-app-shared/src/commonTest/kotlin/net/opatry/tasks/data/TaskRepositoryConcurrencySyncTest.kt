@@ -46,11 +46,7 @@ class TaskRepositoryConcurrencySyncTest {
         insertResponse.complete(Unit)
         creation.await()
 
-        assertStateAfterSync(
-            expected = "A[n, t1, t2, t3] B[]",
-            currently = "A[n, n, n, t1, t2, t3] B[]",
-            currentlyRemote = "A[n, n, t1, t2, t3] B[]",
-        )
+        assertStateAfterSync("A[n, t1, t2, t3] B[]")
     }
 
     // x02
@@ -68,10 +64,7 @@ class TaskRepositoryConcurrencySyncTest {
         insertResponse.complete(Unit)
         creation.await()
 
-        assertStateAfterSync(
-            expected = "A[edited, t1, t2, t3] B[]",
-            currently = "A[n, t1, t2, t3] B[]",
-        )
+        assertStateAfterSync("A[edited, t1, t2, t3] B[]")
     }
 
     // x03
@@ -89,10 +82,7 @@ class TaskRepositoryConcurrencySyncTest {
         listResponse.complete(Unit)
         sync.await()
 
-        assertLocalState(
-            expected = "A[n, t1, t2, t3] B[]",
-            currently = "A[t1, t2, t3] B[]",
-        )
+        assertLocalState("A[n, t1, t2, t3] B[]")
     }
 
     // x04
@@ -111,11 +101,7 @@ class TaskRepositoryConcurrencySyncTest {
         insertResponse.complete(Unit)
         sync.await()
 
-        assertStateAfterSync(
-            expected = "A[n, t1, t2, t3] B[]",
-            currently = "A[n, n, n, t1, t2, t3] B[]",
-            currentlyRemote = "A[n, n, t1, t2, t3] B[]",
-        )
+        assertStateAfterSync("A[n, t1, t2, t3] B[]")
     }
 
     // x05

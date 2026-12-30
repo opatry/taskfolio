@@ -25,13 +25,20 @@ package net.opatry.tasks.data
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import net.opatry.google.tasks.TaskListsApi
 import net.opatry.google.tasks.TasksApi
+import net.opatry.google.tasks.TasksApiException
 import net.opatry.google.tasks.listAll
 import net.opatry.google.tasks.model.Task
 import net.opatry.google.tasks.model.TaskList
+import net.opatry.tasks.data.entity.PendingChangeEntity
+import net.opatry.tasks.data.entity.PendingChangeEntity.Type
 import net.opatry.tasks.data.entity.TaskListEntity
+import kotlin.time.Instant
 
 /** Sorts tasks so that a parent task always comes before its subtasks, API doesn't guarantee any order. */
 private fun List<Task>.parentsFirst(): List<Task> {
@@ -41,53 +48,358 @@ private fun List<Task>.parentsFirst(): List<Task> {
     return flatten(null)
 }
 
-/** Reconciles local data with Google Tasks. */
+/** The resource doesn't exist (anymore), or the request is invalid: trying again would give the same result. */
+private val TasksApiException.isRejection: Boolean
+    get() = when (errorResponse.error.code) {
+        400, 404 -> true
+        // other reasons are about quota or authorization, it might work later
+        403 -> errorResponse.error.errors.any { it.reason == "forbidden" }
+        else -> false
+    }
+
+/** Local data doesn't comply with Google Tasks limits, such as a too long title. */
+private class InvalidChangeException(cause: IllegalArgumentException) : Exception(cause)
+
+private fun <R> validate(createResource: () -> R): R = try {
+    createResource()
+} catch (e: IllegalArgumentException) {
+    throw InvalidChangeException(e)
+}
+
+/**
+ * Reconciles local data with Google Tasks.
+ *
+ * Local changes are sent first, in order. Remote data is only fetched once there is none left,
+ * so that it can safely replace local data.
+ * There is a single exchange with Google Tasks at a time, the ongoing one takes care of changes made in the meantime.
+ */
 class TaskSynchronizer(
     private val taskListDao: TaskListDao,
     private val taskDao: TaskDao,
+    private val pendingChangeDao: PendingChangeDao,
+    private val pendingChangeRecorder: PendingChangeRecorder,
+    private val transactionRunner: TransactionRunner,
     private val taskListsApi: TaskListsApi,
     private val tasksApi: TasksApi,
 ) {
+    private val mutex = Mutex()
+    private val isSendRequested = MutableStateFlow(false)
+    private val isFetchRequested = MutableStateFlow(false)
+
     suspend fun sync() {
-        val taskListIds = mutableMapOf<Long, String>()
-        val remoteTaskLists = withContext(Dispatchers.IO) {
+        isFetchRequested.value = true
+        var failure: Exception? = null
+        processRequests { failure = it }
+        failure?.let { throw it }
+    }
+
+    /** Sends local changes if possible, remaining ones are sent at next call or next [sync]. */
+    suspend fun sendPendingChanges() {
+        // fetch might happen on behalf of an interleaved sync, its failure is unrelated to local changes
+        processRequests(onFetchFailure = {})
+    }
+
+    private suspend fun processRequests(onFetchFailure: (Exception) -> Unit) {
+        isSendRequested.value = true
+        // requests are checked again once unlocked, one could have been made right before
+        while (isSendRequested.value && mutex.tryLock()) {
             try {
-                taskListsApi.listAll()
-            } catch (_: Exception) {
-                null
+                isSendRequested.value = false
+                val shouldFetch = isFetchRequested.getAndUpdate { false }
+                if (shouldFetch) {
+                    transactionRunner.runInTransaction(pendingChangeRecorder::recordMissingCreations)
+                }
+                if (sendAll() && shouldFetch && !fetchAll(onFetchFailure)) {
+                    isFetchRequested.value = true
+                    isSendRequested.value = true
+                }
+            } finally {
+                mutex.unlock()
             }
         }
+    }
 
-        if (remoteTaskLists == null) {
-            // most likely not internet, can't fetch data, nothing to sync
+    // region Send local changes
+
+    /** @return `false` if some changes can't be sent for now. */
+    private suspend fun sendAll(): Boolean {
+        while (true) {
+            val changes = pendingChangeDao.getAll()
+            val uselessChanges = changes.findUselessChanges()
+            if (uselessChanges.isNotEmpty()) {
+                pendingChangeDao.delete(uselessChanges.map(PendingChangeEntity::id))
+                continue
+            }
+
+            val change = changes.firstOrNull() ?: return true
+            try {
+                withContext(Dispatchers.IO) {
+                    send(change, changes)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: TasksApiException) {
+                if (!e.isRejection) return false
+                pendingChangeDao.delete(listOf(change.id))
+            } catch (_: InvalidChangeException) {
+                pendingChangeDao.delete(listOf(change.id))
+            } catch (_: Exception) {
+                // most likely no network
+                return false
+            }
+        }
+    }
+
+    private suspend fun send(change: PendingChangeEntity, changes: List<PendingChangeEntity>) {
+        when (change.type) {
+            Type.CreateTaskList -> sendTaskListCreation(change)
+            Type.RenameTaskList -> sendTaskListRenaming(change, changes)
+            Type.DeleteTaskList -> {
+                change.taskListRemoteId?.let { taskListsApi.delete(it) }
+                pendingChangeDao.delete(listOf(change.id))
+            }
+
+            Type.CreateTask -> sendTaskCreation(change, changes)
+            Type.EditTask -> sendTaskEdition(change, changes)
+            Type.SetTaskCompletion -> sendTaskCompletion(change)
+            Type.MoveTask -> sendTaskMove(change)
+            Type.DeleteTask -> {
+                val taskListRemoteId = change.taskListRemoteId
+                val taskRemoteId = change.taskRemoteId
+                if (taskListRemoteId != null && taskRemoteId != null) {
+                    tasksApi.delete(taskListRemoteId, taskRemoteId)
+                }
+                pendingChangeDao.delete(listOf(change.id))
+            }
+        }
+    }
+
+    private suspend fun sendTaskListCreation(change: PendingChangeEntity) {
+        val remoteTaskList = taskListsApi.insert(validate { TaskList(change.title) })
+        onTaskListSent(listOf(change), remoteTaskList)
+    }
+
+    private suspend fun sendTaskListRenaming(change: PendingChangeEntity, changes: List<PendingChangeEntity>) {
+        val renamings = changes.filter { it.type == Type.RenameTaskList && it.taskListLocalId == change.taskListLocalId }
+        val taskListRemoteId = change.taskListRemoteId ?: return pendingChangeDao.delete(renamings.map(PendingChangeEntity::id))
+
+        val lastRenaming = renamings.last()
+        val remoteTaskList = taskListsApi.get(taskListRemoteId)
+        val isRenamedRemotely = remoteTaskList.title != change.baseTitle
+        val updatedTaskList = when {
+            remoteTaskList.title == lastRenaming.title -> remoteTaskList
+            isRenamedRemotely && remoteTaskList.updatedDate > lastRenaming.date -> remoteTaskList
+            else -> taskListsApi.update(taskListRemoteId, remoteTaskList.copy(title = lastRenaming.title))
+        }
+        onTaskListSent(renamings, updatedTaskList)
+    }
+
+    private suspend fun sendTaskCreation(change: PendingChangeEntity, changes: List<PendingChangeEntity>) {
+        val taskListRemoteId = change.taskListRemoteId ?: return pendingChangeDao.delete(listOf(change.id))
+        val editions = changes.filter { it.type == Type.EditTask && it.taskLocalId == change.taskLocalId }
+        val content = editions.lastOrNull() ?: change
+        val task = validate { Task(title = content.title, notes = content.notes, dueDate = content.dueDate) }
+
+        val (remoteTask, finalTaskListRemoteId) = try {
+            insertTopLevelOnRejection(taskListRemoteId, task, change.parentTaskRemoteId) to taskListRemoteId
+        } catch (e: TasksApiException) {
+            if (e.errorResponse.error.code != 404) throw e
+            // the task list was deleted remotely, don't lose the task
+            val defaultTaskListRemoteId = taskListsApi.default().id
+            tasksApi.insert(defaultTaskListRemoteId, task) to defaultTaskListRemoteId
+        }
+        onTaskSent(listOf(change) + editions, remoteTask, finalTaskListRemoteId)
+    }
+
+    private suspend fun insertTopLevelOnRejection(taskListRemoteId: String, task: Task, parentTaskRemoteId: String?): Task = try {
+        tasksApi.insert(taskListRemoteId, task, parentTaskRemoteId)
+    } catch (e: TasksApiException) {
+        if (parentTaskRemoteId == null || !e.isRejection) throw e
+        tasksApi.insert(taskListRemoteId, task)
+    }
+
+    private suspend fun sendTaskEdition(change: PendingChangeEntity, changes: List<PendingChangeEntity>) {
+        val editions = changes.filter { it.type == Type.EditTask && it.taskLocalId == change.taskLocalId }
+        updateRemoteTask(editions) { remoteTask ->
+            val lastEdition = editions.last()
+            fun hasContent(title: String, notes: String, dueDate: Instant?) =
+                remoteTask.title == title && remoteTask.notes.orEmpty() == notes && remoteTask.dueDate == dueDate
+
+            val isEditedRemotely = !hasContent(change.baseTitle, change.baseNotes, change.baseDueDate)
+            when {
+                hasContent(lastEdition.title, lastEdition.notes, lastEdition.dueDate) -> null
+                isEditedRemotely && remoteTask.updatedDate > lastEdition.date -> null
+                else -> remoteTask.copy(title = lastEdition.title, notes = lastEdition.notes, dueDate = lastEdition.dueDate)
+            }
+        }
+    }
+
+    private suspend fun sendTaskCompletion(change: PendingChangeEntity) {
+        updateRemoteTask(listOf(change)) { remoteTask ->
+            when (change.isCompleted) {
+                remoteTask.isCompleted -> null
+                true -> remoteTask.copy(status = Task.Status.Completed, completedDate = change.date)
+                false -> remoteTask.copy(status = Task.Status.NeedsAction, completedDate = null)
+            }
+        }
+    }
+
+    /**
+     * Updating a task replaces all its fields, use the remote ones as a basis to only modify those impacted by the change.
+     *
+     * @param update gives the task to send, or `null` if there is nothing to change.
+     */
+    private suspend fun updateRemoteTask(changes: List<PendingChangeEntity>, update: (Task) -> Task?) {
+        val taskListRemoteId = changes.first().taskListRemoteId
+        val taskRemoteId = changes.first().taskRemoteId
+        val remoteTask = if (taskListRemoteId != null && taskRemoteId != null) tasksApi.get(taskListRemoteId, taskRemoteId) else null
+        // updating a deleted task would restore it
+        if (taskListRemoteId == null || taskRemoteId == null || remoteTask == null || remoteTask.isDeleted) {
+            pendingChangeDao.delete(changes.map(PendingChangeEntity::id))
+            return
+        }
+        val updatedTask = update(remoteTask)?.let { tasksApi.update(taskListRemoteId, taskRemoteId, it) } ?: remoteTask
+        onTaskSent(changes, updatedTask, taskListRemoteId)
+    }
+
+    private suspend fun sendTaskMove(change: PendingChangeEntity) {
+        val taskListRemoteId = change.taskListRemoteId
+        val taskRemoteId = change.taskRemoteId
+        val isDestinationMissing = change.destinationTaskListLocalId != null && change.destinationTaskListRemoteId == null
+        if (taskListRemoteId == null || taskRemoteId == null || isDestinationMissing) {
+            pendingChangeDao.delete(listOf(change.id))
             return
         }
 
-        remoteTaskLists.onEach { remoteTaskList ->
-            // FIXME suboptimal
-            //  - check stale ones in DB and remove them if not only local
-            //  - check no update, and ignore/filter
-            //  - check new ones
-            //  - etc.
-            val existingEntity = taskListDao.getByRemoteId(remoteTaskList.id)
-            val updatedEntity = remoteTaskList.asTaskListEntity(existingEntity?.id, existingEntity?.sorting ?: TaskListEntity.Sorting.UserDefined)
-            val finalLocalId = taskListDao.upsert(updatedEntity)
-            taskListIds[finalLocalId] = remoteTaskList.id
+        suspend fun move(parentTaskRemoteId: String?, previousTaskRemoteId: String?) = tasksApi.move(
+            taskListId = taskListRemoteId,
+            taskId = taskRemoteId,
+            parentTaskId = parentTaskRemoteId,
+            previousTaskId = previousTaskRemoteId,
+            destinationTaskListId = change.destinationTaskListRemoteId,
+        )
+
+        // parent or previous task might have been deleted or moved remotely
+        val placements = listOf(
+            change.parentTaskRemoteId to change.previousTaskRemoteId,
+            change.parentTaskRemoteId to null,
+            null to null,
+        ).distinct()
+        placements.forEachIndexed { index, (parentTaskRemoteId, previousTaskRemoteId) ->
+            try {
+                val remoteTask = move(parentTaskRemoteId, previousTaskRemoteId)
+                onTaskSent(listOf(change), remoteTask, change.destinationTaskListRemoteId ?: taskListRemoteId)
+                return
+            } catch (e: TasksApiException) {
+                if (!e.isRejection || index == placements.lastIndex) throw e
+            }
         }
-        taskListDao.deleteStaleTaskLists(remoteTaskLists.map(TaskList::id))
-        taskListDao.getLocalOnlyTaskLists().onEach { localTaskList ->
-            val remoteTaskList = withContext(Dispatchers.IO) {
-                try {
-                    taskListsApi.insert(TaskList(localTaskList.title))
-                } catch (_: Exception) {
-                    null
+    }
+
+    private suspend fun onTaskListSent(sentChanges: List<PendingChangeEntity>, remoteTaskList: TaskList) {
+        transactionRunner.runInTransaction {
+            pendingChangeDao.delete(sentChanges.map(PendingChangeEntity::id))
+
+            val taskListId = sentChanges.first().taskListLocalId
+            updatePendingChanges { change ->
+                change.copy(
+                    taskListRemoteId = if (change.taskListLocalId == taskListId) {
+                        remoteTaskList.id
+                    } else {
+                        change.taskListRemoteId
+                    },
+                    destinationTaskListRemoteId = if (change.destinationTaskListLocalId == taskListId) {
+                        remoteTaskList.id
+                    } else {
+                        change.destinationTaskListRemoteId
+                    },
+                )
+            }
+
+            val taskListEntity = taskListDao.getById(taskListId) ?: return@runInTransaction
+            taskListDao.upsert(
+                if (pendingChangeDao.hasAny()) {
+                    taskListEntity.copy(remoteId = remoteTaskList.id, etag = remoteTaskList.etag)
+                } else {
+                    remoteTaskList.asTaskListEntity(taskListId, taskListEntity.sorting)
                 }
-            }
-            if (remoteTaskList != null) {
-                taskListDao.upsert(remoteTaskList.asTaskListEntity(localTaskList.id, localTaskList.sorting))
-            }
+            )
         }
-        var firstFailure: Exception? = null
+    }
+
+    private suspend fun onTaskSent(sentChanges: List<PendingChangeEntity>, remoteTask: Task, taskListRemoteId: String) {
+        transactionRunner.runInTransaction {
+            pendingChangeDao.delete(sentChanges.map(PendingChangeEntity::id))
+
+            val sentChange = sentChanges.first()
+            val taskId = requireNotNull(sentChange.taskLocalId) { "Task change without any task" }
+            val taskListId = taskListDao.getByRemoteId(taskListRemoteId)?.id
+            // next changes expect the task to be in the initial task list, until it's moved
+            var isRelocated = taskListRemoteId != (sentChange.destinationTaskListRemoteId ?: sentChange.taskListRemoteId)
+            updatePendingChanges { change ->
+                val isTaskChange = change.taskLocalId == taskId
+                val shouldRelocate = isTaskChange && isRelocated
+                if (isTaskChange && change.type == Type.MoveTask) {
+                    isRelocated = false
+                }
+                change.copy(
+                    taskListLocalId = if (shouldRelocate) taskListId ?: change.taskListLocalId else change.taskListLocalId,
+                    taskListRemoteId = if (shouldRelocate) taskListRemoteId else change.taskListRemoteId,
+                    taskRemoteId = if (isTaskChange) remoteTask.id else change.taskRemoteId,
+                    parentTaskRemoteId = if (change.parentTaskLocalId == taskId) remoteTask.id else change.parentTaskRemoteId,
+                    previousTaskRemoteId = if (change.previousTaskLocalId == taskId) remoteTask.id else change.previousTaskRemoteId,
+                )
+            }
+
+            val taskEntity = taskDao.getById(taskId) ?: return@runInTransaction
+            taskDao.upsert(
+                if (pendingChangeDao.hasAny()) {
+                    // keep what remaining changes are about
+                    taskEntity.copy(remoteId = remoteTask.id, etag = remoteTask.etag)
+                } else {
+                    val parentTaskEntity = remoteTask.parent?.let { taskDao.getByRemoteId(it) }
+                    remoteTask.asTaskEntity(taskListId ?: taskEntity.parentListLocalId, taskId, parentTaskEntity?.id)
+                }
+            )
+        }
+    }
+
+    private suspend fun updatePendingChanges(update: (PendingChangeEntity) -> PendingChangeEntity) {
+        val updatedChanges = pendingChangeDao.getAll().mapNotNull { change -> update(change).takeIf { it != change } }
+        pendingChangeDao.updateAll(updatedChanges)
+    }
+
+    // endregion
+
+    // region Fetch remote data
+
+    /** @return `false` if interrupted by a local change, which would have been replaced by outdated remote data. */
+    private suspend fun fetchAll(onFailure: (Exception) -> Unit): Boolean {
+        val remoteTaskLists = try {
+            withContext(Dispatchers.IO) {
+                taskListsApi.listAll()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // most likely no internet, can't fetch data, nothing to sync
+            return true
+        }
+
+        val taskListIds = mutableMapOf<Long, String>()
+        val areTaskListsApplied = applyUnlessLocallyChanged {
+            // FIXME suboptimal
+            //  - check no update, and ignore/filter
+            remoteTaskLists.forEach { remoteTaskList ->
+                val existingEntity = taskListDao.getByRemoteId(remoteTaskList.id)
+                val updatedEntity = remoteTaskList.asTaskListEntity(existingEntity?.id, existingEntity?.sorting ?: TaskListEntity.Sorting.UserDefined)
+                val finalLocalId = taskListDao.upsert(updatedEntity)
+                taskListIds[finalLocalId] = remoteTaskList.id
+            }
+            taskListDao.deleteStaleTaskLists(remoteTaskLists.map(TaskList::id))
+        }
+        if (!areTaskListsApplied) return false
+
         taskListIds.forEach { (localListId, remoteListId) ->
             // TODO deal with showDeleted, showHidden, etc.
             // TODO updatedMin could be used to filter out unchanged tasks since last sync
@@ -100,29 +412,29 @@ class TaskSynchronizer(
                 throw e
             } catch (e: Exception) {
                 // don't prevent other lists from being synced
-                firstFailure = firstFailure ?: e
+                onFailure(e)
                 return@forEach
             }
-            remoteTasks.parentsFirst().onEach { remoteTask ->
-                val existingEntity = taskDao.getByRemoteId(remoteTask.id)
-                val parentTaskEntity = remoteTask.parent?.let { taskDao.getByRemoteId(it) }
-                taskDao.upsert(remoteTask.asTaskEntity(localListId, existingEntity?.id, parentTaskEntity?.id))
-            }
-            taskDao.deleteStaleTasks(localListId, remoteTasks.map(Task::id))
-            taskDao.getLocalOnlyTasks(localListId).onEach { localTask ->
-                val remoteTask = withContext(Dispatchers.IO) {
-                    try {
-                        tasksApi.insert(remoteListId, localTask.asTask())
-                    } catch (_: Exception) {
-                        null
-                    }
-                }
-                if (remoteTask != null) {
+            val areTasksApplied = applyUnlessLocallyChanged {
+                remoteTasks.parentsFirst().forEach { remoteTask ->
+                    val existingEntity = taskDao.getByRemoteId(remoteTask.id)
                     val parentTaskEntity = remoteTask.parent?.let { taskDao.getByRemoteId(it) }
-                    taskDao.upsert(remoteTask.asTaskEntity(localListId, localTask.id, parentTaskEntity?.id))
+                    taskDao.upsert(remoteTask.asTaskEntity(localListId, existingEntity?.id, parentTaskEntity?.id))
                 }
+                taskDao.deleteStaleTasks(localListId, remoteTasks.map(Task::id))
             }
+            if (!areTasksApplied) return false
         }
-        firstFailure?.let { throw it }
+        return true
     }
+
+    private suspend fun applyUnlessLocallyChanged(block: suspend () -> Unit): Boolean = transactionRunner.runInTransaction {
+        val canApply = !pendingChangeDao.hasAny()
+        if (canApply) {
+            block()
+        }
+        canApply
+    }
+
+    // endregion
 }

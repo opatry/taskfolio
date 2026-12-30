@@ -27,9 +27,11 @@ import kotlinx.coroutines.test.TestScope
 import net.opatry.google.tasks.listAll
 import net.opatry.google.tasks.model.Task
 import net.opatry.tasks.data.TaskRepository
+import net.opatry.tasks.data.TasksAppDatabase
 import net.opatry.tasks.data.model.TaskDataModel
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.time.Clock
 
 internal val flatTasks: InMemoryGoogleTasks.() -> Unit = {
     seedTaskList("A") {
@@ -58,7 +60,7 @@ internal val tasksWithSubtasks: InMemoryGoogleTasks.() -> Unit = {
  * Runs [test] with an app already in sync with [account], and another device connected to the same account.
  *
  * States are compared as text, for instance `A[t1, >sub, ✓done] B[]` for 2 task lists:
- * tasks are in display order, completed ones last, `>` stands for a subtask, `✓` for a completed task.
+ * tasks are in display order, completed ones last by title, `>` stands for a subtask, `✓` for a completed task.
  *
  * Known bugs: assertions accept a `currently` state, the wrong one obtained today.
  * They fail as soon as the expected state is reached, `currently` must then be removed.
@@ -70,18 +72,29 @@ internal fun runSyncTest(
     val clock = TickingClock()
     val account = InMemoryGoogleTasks(clock).apply(seed)
     val app = account.connect()
-    runTaskRepositoryTest(app, clock) { repository ->
+    runDatabaseTest { db ->
+        val repository = createTaskRepository(db, app, clock)
         repository.sync()
-        SyncTestScope(this, repository, app, OtherDevice(account.connect())).test()
+        SyncTestScope(this, db, clock, repository, app, OtherDevice(account.connect())).test()
     }
 }
 
 internal class SyncTestScope(
     val testScope: TestScope,
-    val repository: TaskRepository,
+    val database: TasksAppDatabase,
+    private val clock: Clock,
+    repository: TaskRepository,
     val app: InMemoryGoogleTasks.Connection,
     val otherDevice: OtherDevice,
 ) {
+    var repository: TaskRepository = repository
+        private set
+
+    /** Same database, but nothing left in memory. */
+    fun restartApp() {
+        repository = createTaskRepository(database, app, clock)
+    }
+
     suspend fun taskListId(title: String): Long =
         repository.getTaskLists().first().first { it.title == title }.id
 
@@ -105,7 +118,7 @@ internal class SyncTestScope(
         fun List<TaskDataModel>.flatten(indent: Int): List<String> {
             val starts = indices.filter { this[it].indent == indent }
             return starts.mapIndexed { index, start -> subList(start, starts.getOrElse(index + 1) { size }) }
-                .sortedBy { it.first().isCompleted }
+                .sortedWith(compareBy({ it.first().isCompleted }, { it.first().title.takeIf { _ -> it.first().isCompleted } }))
                 .flatMap { tasks ->
                     val task = tasks.first()
                     listOf(task.title.decorated(isSubtask = indent > 0, isCompleted = task.isCompleted)) +
@@ -159,7 +172,7 @@ internal class OtherDevice(private val connection: InMemoryGoogleTasks.Connectio
 
     suspend fun state(): String = taskListsApi.listAll().map { taskList ->
         val tasks = tasksApi.listAll(taskList.id, showHidden = true)
-            .sortedWith(compareBy(Task::isCompleted, Task::position))
+            .sortedWith(compareBy(Task::isCompleted, { it.title.takeIf { _ -> it.isCompleted } }, Task::position))
             .groupBy(Task::parent)
         fun flatten(parentId: String?): List<String> = tasks[parentId].orEmpty().flatMap { task ->
             listOf(task.title.decorated(isSubtask = parentId != null, isCompleted = task.isCompleted)) + flatten(task.id)

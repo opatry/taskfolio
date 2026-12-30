@@ -22,18 +22,10 @@
 
 package net.opatry.tasks.data
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.mapLatest
-import kotlinx.coroutines.withContext
 import net.opatry.google.tasks.TaskListsApi
-import net.opatry.google.tasks.TasksApi
-import net.opatry.google.tasks.model.TaskList
 import net.opatry.tasks.DoneTaskPosition
 import net.opatry.tasks.NowProvider
 import net.opatry.tasks.data.entity.TaskEntity
@@ -201,8 +193,8 @@ private fun computeCompletedTaskPosition(task: TaskEntity): DoneTaskPosition {
 class TaskRepository(
     private val taskListDao: TaskListDao,
     private val taskDao: TaskDao,
-    private val taskListsApi: TaskListsApi,
-    private val tasksApi: TasksApi,
+    private val pendingChangeRecorder: PendingChangeRecorder,
+    private val transactionRunner: TransactionRunner,
     private val nowProvider: NowProvider,
     private val taskSynchronizer: TaskSynchronizer,
 ) {
@@ -217,90 +209,46 @@ class TaskRepository(
 
     suspend fun sync() = taskSynchronizer.sync()
 
+    /** Applies a change locally and keeps track of it as a whole, then sends it if possible. */
+    private suspend fun <R> applyChange(change: suspend (date: Instant) -> R): R {
+        val result = transactionRunner.runInTransaction { change(nowProvider.now()) }
+        taskSynchronizer.sendPendingChanges()
+        return result
+    }
+
     private suspend fun getDescendants(taskId: Long): List<TaskEntity> {
         return taskDao.getSubTasks(taskId).flatMap { subTask -> listOf(subTask) + getDescendants(subTask.id) }
     }
 
-    suspend fun createTaskList(title: String): Long {
-        val now = nowProvider.now()
-        val taskListId = taskListDao.insert(TaskListEntity(title = title, lastUpdateDate = now))
-        val taskList = withContext(Dispatchers.IO) {
-            try {
-                taskListsApi.insert(TaskList(title = title, updatedDate = now))
-            } catch (_: Exception) {
-                null
-            }
-        }
-        if (taskList != null) {
-            taskListDao.upsert(taskList.asTaskListEntity(taskListId, TaskListEntity.Sorting.UserDefined))
-        }
+    suspend fun createTaskList(title: String): Long = applyChange { now ->
+        insertTaskList(title, now)
+    }
+
+    private suspend fun insertTaskList(title: String, now: Instant): Long {
+        val taskListEntity = TaskListEntity(title = title, lastUpdateDate = now)
+        val taskListId = taskListDao.insert(taskListEntity)
+        pendingChangeRecorder.recordTaskListCreation(taskListEntity.copy(id = taskListId), now)
         return taskListId
     }
 
-    suspend fun deleteTaskList(taskListId: Long) {
-        // TODO deal with deleted locally but not remotely yet (no internet)
+    suspend fun deleteTaskList(taskListId: Long) = applyChange { now ->
         val taskListEntity = requireNotNull(taskListDao.getById(taskListId)) { "Invalid task list id $taskListId" }
         taskListDao.deleteTaskList(taskListId)
-        if (taskListEntity.remoteId != null) {
-            withContext(Dispatchers.IO) {
-                try {
-                    taskListsApi.delete(taskListEntity.remoteId)
-                } catch (_: Exception) {
-                    null
-                }
-            }
-        }
+        pendingChangeRecorder.recordTaskListDeletion(taskListEntity, now)
     }
 
-    suspend fun renameTaskList(taskListId: Long, newTitle: String) {
-        val now = nowProvider.now()
+    suspend fun renameTaskList(taskListId: Long, newTitle: String) = applyChange { now ->
         val taskListEntity = requireNotNull(taskListDao.getById(taskListId)) { "Invalid task list id $taskListId" }
-            .copy(
-                title = newTitle,
-                lastUpdateDate = now
-            )
-        taskListDao.upsert(taskListEntity)
-        if (taskListEntity.remoteId != null) {
-            val taskList = withContext(Dispatchers.IO) {
-                try {
-                    taskListsApi.update(
-                        taskListEntity.remoteId,
-                        TaskList(
-                            id = taskListEntity.remoteId,
-                            title = taskListEntity.title,
-                            updatedDate = taskListEntity.lastUpdateDate
-                        )
-                    )
-                } catch (_: Exception) {
-                    null
-                }
-            }
-            if (taskList != null) {
-                taskListDao.upsert(taskList.asTaskListEntity(taskListId, taskListEntity.sorting))
-            }
-        }
+        taskListDao.upsert(taskListEntity.copy(title = newTitle, lastUpdateDate = now))
+        pendingChangeRecorder.recordTaskListRenaming(taskListEntity, newTitle, now)
     }
 
-    suspend fun clearTaskListCompletedTasks(taskListId: Long) {
-        val taskList = requireNotNull(taskListDao.getById(taskListId)) { "Invalid task list id $taskListId" }
+    suspend fun clearTaskListCompletedTasks(taskListId: Long) = applyChange { now ->
+        requireNotNull(taskListDao.getById(taskListId)) { "Invalid task list id $taskListId" }
         // TODO local update date task list
         val completedTasks = taskDao.getCompletedTasks(taskListId)
         taskDao.deleteTasks(completedTasks.map(TaskEntity::id))
-        if (taskList.remoteId != null) {
-            coroutineScope {
-                completedTasks.mapNotNull { task ->
-                    if (task.remoteId == null) return@mapNotNull null
-                    async(Dispatchers.IO) {
-                        try {
-                            // TODO deal with deleted locally but not remotely yet (no internet)
-                            tasksApi.delete(taskList.remoteId, task.remoteId)
-                        } catch (_: Exception) {
-                            null
-                        }
-                    }
-                }.awaitAll()
-            }
-        }
+        completedTasks.forEach { pendingChangeRecorder.recordTaskDeletion(it, now) }
     }
 
     suspend fun sortTasksBy(taskListId: Long, sorting: TaskListSorting) {
@@ -313,10 +261,9 @@ class TaskRepository(
         taskListDao.sortTasksBy(taskListId, dbSorting)
     }
 
-    suspend fun createTask(taskListId: Long, parentTaskId: Long? = null, title: String, notes: String = "", dueDate: Instant? = null): Long {
-        val taskListEntity = requireNotNull(taskListDao.getById(taskListId)) { "Invalid task list id $taskListId" }
-        val parentTaskEntity = parentTaskId?.let { requireNotNull(taskDao.getById(it)) { "Invalid parent task id $parentTaskId" } }
-        val now = nowProvider.now()
+    suspend fun createTask(taskListId: Long, parentTaskId: Long? = null, title: String, notes: String = "", dueDate: Instant? = null): Long = applyChange { now ->
+        requireNotNull(taskListDao.getById(taskListId)) { "Invalid task list id $taskListId" }
+        parentTaskId?.let { requireNotNull(taskDao.getById(it)) { "Invalid parent task id $parentTaskId" } }
         val firstPosition = 0.toTaskPosition()
         val currentTasks = taskDao.getTasksFromPositionOnward(taskListId, parentTaskId, firstPosition)
             .toMutableList()
@@ -335,28 +282,15 @@ class TaskRepository(
             taskDao.upsertAll(updatedTasks)
         }
 
-        val parentTaskRemoteId = parentTaskEntity?.remoteId
-            ?: parentTaskId?.let { taskListDao.getById(it) }?.remoteId
-        if (taskListEntity.remoteId != null) {
-            val task = withContext(Dispatchers.IO) {
-                try {
-                    tasksApi.insert(taskListEntity.remoteId, taskEntity.asTask(), parentTaskRemoteId)
-                } catch (_: Exception) {
-                    null
-                }
-            }
-            if (task != null) {
-                taskDao.upsert(task.asTaskEntity(taskListId, taskId, parentTaskId))
-            }
-        }
-        return taskId
+        pendingChangeRecorder.recordTaskCreation(taskEntity.copy(id = taskId), now)
+        taskId
     }
 
-    suspend fun deleteTask(taskId: Long) {
+    suspend fun deleteTask(taskId: Long) = applyChange { now ->
         val taskEntity = requireNotNull(taskDao.getById(taskId)) { "Invalid task id $taskId" }
-        // TODO pending deletion?
         // subtasks are deleted alongside their parent, same as Google Tasks
-        taskDao.deleteTasks(getDescendants(taskId).map(TaskEntity::id) + taskId)
+        val descendants = getDescendants(taskId)
+        taskDao.deleteTasks(descendants.map(TaskEntity::id) + taskId)
 
         val tasksToUpdated = taskDao.getTasksFromPositionOnward(taskEntity.parentListLocalId, taskEntity.parentTaskLocalId, taskEntity.position)
         if (tasksToUpdated.isNotEmpty()) {
@@ -364,57 +298,33 @@ class TaskRepository(
             taskDao.upsertAll(updatedTasks)
         }
 
-        val taskListRemoteId = taskListDao.getById(taskEntity.parentListLocalId)?.remoteId
-        if (taskListRemoteId != null && taskEntity.remoteId != null) {
-            withContext(Dispatchers.IO) {
-                try {
-                    tasksApi.delete(taskListRemoteId, taskEntity.remoteId)
-                } catch (_: Exception) {
-                    null
-                }
-            }
-        }
+        // no need to create a subtask remotely if it's only to delete it
+        descendants.reversed()
+            .filter { it.remoteId == null }
+            .forEach { pendingChangeRecorder.recordTaskDeletion(it, now) }
+        pendingChangeRecorder.recordTaskDeletion(taskEntity, now)
     }
 
     suspend fun restoreTask(taskId: Long) {
         // TODO pending deletion
     }
 
-    private suspend fun applyTaskUpdate(taskId: Long, updateLogic: suspend (TaskEntity, Instant) -> TaskEntity?) {
-        val now = nowProvider.now()
+    private suspend fun editTask(taskId: Long, edit: (TaskEntity) -> TaskEntity) = applyChange { now ->
         val taskEntity = requireNotNull(taskDao.getById(taskId)) { "Invalid task id $taskId" }
-        val updatedTaskEntity = updateLogic(taskEntity, now) ?: return
-
-        taskDao.upsert(updatedTaskEntity)
-
-        val taskListRemoteId = taskListDao.getById(updatedTaskEntity.parentListLocalId)?.remoteId
-        if (taskListRemoteId != null && updatedTaskEntity.remoteId != null) {
-            val task = withContext(Dispatchers.IO) {
-                try {
-                    tasksApi.update(
-                        taskListRemoteId,
-                        updatedTaskEntity.remoteId,
-                        updatedTaskEntity.asTask()
-                    )
-                } catch (_: Exception) {
-                    null
-                }
-            }
-
-            if (task != null) {
-                taskDao.upsert(task.asTaskEntity(updatedTaskEntity.parentListLocalId, taskId, updatedTaskEntity.parentTaskLocalId))
-            }
-        }
+        val editedTaskEntity = edit(taskEntity).copy(lastUpdateDate = now)
+        taskDao.upsert(editedTaskEntity)
+        pendingChangeRecorder.recordTaskEdition(taskEntity, editedTaskEntity, now)
     }
 
-    suspend fun toggleTaskCompletionState(taskId: Long) {
-        applyTaskUpdate(taskId) { taskEntity, updateTime ->
-            if (taskEntity.isCompleted) {
-                reopenTask(taskEntity, updateTime)
-            } else {
-                completeTask(taskEntity, updateTime)
-            }
+    suspend fun toggleTaskCompletionState(taskId: Long) = applyChange { now ->
+        val taskEntity = requireNotNull(taskDao.getById(taskId)) { "Invalid task id $taskId" }
+        val updatedTaskEntity = if (taskEntity.isCompleted) {
+            reopenTask(taskEntity, now)
+        } else {
+            completeTask(taskEntity, now)
         }
+        taskDao.upsert(updatedTaskEntity)
+        pendingChangeRecorder.recordTaskCompletion(taskEntity, updatedTaskEntity.isCompleted, now)
     }
 
     /** Same as Google Tasks, subtasks are completed alongside their parent and tasks keep their position. */
@@ -458,45 +368,16 @@ class TaskRepository(
         )
     }
 
-    suspend fun updateTask(taskId: Long, title: String, notes: String, dueDate: Instant?) {
-        applyTaskUpdate(taskId) { taskEntity, updateTime ->
-            taskEntity.copy(
-                title = title,
-                notes = notes,
-                dueDate = dueDate,
-                lastUpdateDate = updateTime,
-            )
-        }
-    }
+    suspend fun updateTask(taskId: Long, title: String, notes: String, dueDate: Instant?) =
+        editTask(taskId) { it.copy(title = title, notes = notes, dueDate = dueDate) }
 
-    suspend fun updateTaskTitle(taskId: Long, title: String) {
-        applyTaskUpdate(taskId) { taskEntity, updateTime ->
-            taskEntity.copy(
-                title = title,
-                lastUpdateDate = updateTime,
-            )
-        }
-    }
+    suspend fun updateTaskTitle(taskId: Long, title: String) = editTask(taskId) { it.copy(title = title) }
 
-    suspend fun updateTaskNotes(taskId: Long, notes: String) {
-        applyTaskUpdate(taskId) { taskEntity, updateTime ->
-            taskEntity.copy(
-                notes = notes,
-                lastUpdateDate = updateTime,
-            )
-        }
-    }
+    suspend fun updateTaskNotes(taskId: Long, notes: String) = editTask(taskId) { it.copy(notes = notes) }
 
-    suspend fun updateTaskDueDate(taskId: Long, dueDate: Instant?) {
-        applyTaskUpdate(taskId) { taskEntity, updateTime ->
-            taskEntity.copy(
-                dueDate = dueDate,
-                lastUpdateDate = updateTime,
-            )
-        }
-    }
+    suspend fun updateTaskDueDate(taskId: Long, dueDate: Instant?) = editTask(taskId) { it.copy(dueDate = dueDate) }
 
-    suspend fun indentTask(taskId: Long) {
+    suspend fun indentTask(taskId: Long) = applyChange { now ->
         val taskEntity = requireNotNull(taskDao.getById(taskId)) { "Invalid task id $taskId" }
         require(taskEntity.parentTaskLocalId == null) { "Cannot indent subtask" }
         val parentTaskEntity = requireNotNull(taskDao.getPreviousSiblingTask(taskEntity)) {
@@ -507,7 +388,6 @@ class TaskRepository(
         val subTasks = taskDao.getTasksFromPositionOnward(taskEntity.parentListLocalId, taskEntity.id, 0.toTaskPosition())
         require(subTasks.isEmpty()) { "Cannot indent task with subtasks" }
 
-        val now = nowProvider.now()
         val targetPosition = Int.MAX_VALUE.toTaskPosition()
         val updatedTaskEntity = taskEntity.copy(
             parentTaskLocalId = parentTaskEntity.id,
@@ -519,7 +399,7 @@ class TaskRepository(
         // compute final subtasks position and find previous sibling subtask
         val subtasksToUpdate = taskDao.getTasksUpToPosition(taskEntity.parentListLocalId, parentTaskEntity.id, targetPosition)
             .toMutableList()
-        val previousSubtaskRemoteId = subtasksToUpdate.lastOrNull()?.remoteId
+        val previousSubtask = subtasksToUpdate.lastOrNull()
         subtasksToUpdate += updatedTaskEntity
         val updatedSubtaskEntities = computeTaskPositions(subtasksToUpdate)
         taskDao.upsertAll(updatedSubtaskEntities)
@@ -531,34 +411,20 @@ class TaskRepository(
             taskDao.upsertAll(updatedTaskEntities)
         }
 
-        val taskListRemoteId = taskListDao.getById(updatedTaskEntity.parentListLocalId)?.remoteId
-        if (taskListRemoteId != null && updatedTaskEntity.remoteId != null) {
-            val task = withContext(Dispatchers.IO) {
-                try {
-                    tasksApi.move(
-                        taskListId = taskListRemoteId,
-                        taskId = updatedTaskEntity.remoteId,
-                        parentTaskId = parentTaskEntity.remoteId,
-                        previousTaskId = previousSubtaskRemoteId,
-                        destinationTaskListId = null,
-                    )
-                } catch (_: Exception) {
-                    null
-                }
-            }
-
-            if (task != null) {
-                taskDao.upsert(task.asTaskEntity(updatedTaskEntity.parentListLocalId, updatedTaskEntity.id, parentTaskEntity.id))
-            }
-        }
+        pendingChangeRecorder.recordTaskMove(
+            initialTask = taskEntity,
+            parentTask = parentTaskEntity,
+            previousTask = previousSubtask,
+            destinationTaskList = null,
+            date = now,
+        )
     }
 
-    suspend fun unindentTask(taskId: Long) {
+    suspend fun unindentTask(taskId: Long) = applyChange { now ->
         val taskEntity = requireNotNull(taskDao.getById(taskId)) { "Invalid task id $taskId" }
         val parentTaskId = requireNotNull(taskEntity.parentTaskLocalId) { "Cannot unindent top level task" }
         val parentTaskEntity = requireNotNull(taskDao.getById(parentTaskId)) { "Invalid parent task id ${taskEntity.parentTaskLocalId}" }
 
-        val now = nowProvider.now()
         val parentTaskPosition = parentTaskEntity.position
         val newPosition = parentTaskPosition.toInt() + 1
 
@@ -584,32 +450,18 @@ class TaskRepository(
         val updatedTaskEntities = computeTaskPositions(tasksToUpdate, newPositionStart = newPosition)
         taskDao.upsertAll(updatedTaskEntities)
 
-        val taskListRemoteId = taskListDao.getById(updatedTaskEntity.parentListLocalId)?.remoteId
-        if (taskListRemoteId != null && updatedTaskEntity.remoteId != null) {
-            val task = withContext(Dispatchers.IO) {
-                try {
-                    tasksApi.move(
-                        taskListId = taskListRemoteId,
-                        taskId = updatedTaskEntity.remoteId,
-                        parentTaskId = null,
-                        previousTaskId = parentTaskEntity.remoteId,
-                        destinationTaskListId = null,
-                    )
-                } catch (_: Exception) {
-                    null
-                }
-            }
-
-            if (task != null) {
-                taskDao.upsert(task.asTaskEntity(updatedTaskEntity.parentListLocalId, updatedTaskEntity.id, null))
-            }
-        }
+        pendingChangeRecorder.recordTaskMove(
+            initialTask = taskEntity,
+            parentTask = null,
+            previousTask = parentTaskEntity,
+            destinationTaskList = null,
+            date = now,
+        )
     }
 
-    suspend fun moveToTop(taskId: Long) {
+    suspend fun moveToTop(taskId: Long) = applyChange { now ->
         val taskEntity = requireNotNull(taskDao.getById(taskId)) { "Invalid task id $taskId" }
         require(!taskEntity.isCompleted) { "Can't move completed tasks" }
-        val now = nowProvider.now()
         val updatedTaskEntity = taskEntity.copy(
             position = 0.toTaskPosition(),
             lastUpdateDate = now,
@@ -622,33 +474,23 @@ class TaskRepository(
         val updatedTaskEntities = computeTaskPositions(tasksToUpdate)
         taskDao.upsertAll(updatedTaskEntities)
 
-        val taskListRemoteId = taskListDao.getById(updatedTaskEntity.parentListLocalId)?.remoteId
-        if (taskListRemoteId != null && updatedTaskEntity.remoteId != null) {
-            val task = withContext(Dispatchers.IO) {
-                try {
-                    tasksApi.move(
-                        taskListId = taskListRemoteId,
-                        taskId = updatedTaskEntity.remoteId,
-                        parentTaskId = null,
-                        previousTaskId = null,
-                        destinationTaskListId = null,
-                    )
-                } catch (_: Exception) {
-                    null
-                }
-            }
-
-            if (task != null) {
-                taskDao.upsert(task.asTaskEntity(updatedTaskEntity.parentListLocalId, taskId, null))
-            }
-        }
+        pendingChangeRecorder.recordTaskMove(
+            initialTask = taskEntity,
+            parentTask = null,
+            previousTask = null,
+            destinationTaskList = null,
+            date = now,
+        )
     }
 
-    suspend fun moveToList(taskId: Long, destinationListId: Long) {
+    suspend fun moveToList(taskId: Long, destinationListId: Long) = applyChange { now ->
+        moveToList(taskId, destinationListId, now)
+    }
+
+    private suspend fun moveToList(taskId: Long, destinationListId: Long, now: Instant) {
         val taskEntity = requireNotNull(taskDao.getById(taskId)) { "Invalid task id $taskId" }
         val destinationTaskListEntity = requireNotNull(taskListDao.getById(destinationListId)) { "Invalid task list id $destinationListId" }
 
-        val now = nowProvider.now()
         val updatedTaskEntity = taskEntity.copy(
             parentListLocalId = destinationListId,
             parentTaskLocalId = null,
@@ -677,36 +519,20 @@ class TaskRepository(
             taskDao.upsertAll(updatedTaskEntities)
         }
 
-        // FIXME should already be available in entity, quick & dirty workaround
-        val newTaskListRemoteId = destinationTaskListEntity.remoteId
-        val taskListRemoteId = taskListDao.getById(taskEntity.parentListLocalId)?.remoteId
-        if (taskListRemoteId != null && taskEntity.remoteId != null && newTaskListRemoteId != null) {
-            val task = withContext(Dispatchers.IO) {
-                try {
-                    tasksApi.move(
-                        taskListId = taskListRemoteId,
-                        taskId = taskEntity.remoteId,
-                        parentTaskId = null,
-                        previousTaskId = null,
-                        destinationTaskListId = newTaskListRemoteId,
-                    )
-                } catch (_: Exception) {
-                    null
-                }
-            }
-
-            if (task != null) {
-                taskDao.upsert(task.asTaskEntity(destinationListId, taskId, null))
-            }
-        }
+        pendingChangeRecorder.recordTaskMove(
+            initialTask = taskEntity,
+            parentTask = null,
+            previousTask = null,
+            destinationTaskList = destinationTaskListEntity.takeIf { it.id != taskEntity.parentListLocalId },
+            date = now,
+        )
     }
 
-    suspend fun moveToNewList(taskId: Long, newListTitle: String): Long {
+    suspend fun moveToNewList(taskId: Long, newListTitle: String): Long = applyChange { now ->
         requireNotNull(taskDao.getById(taskId)) { "Invalid task id $taskId" }
 
-        // TODO ideally transactional
-        val newTaskListId = createTaskList(newListTitle)
-        moveToList(taskId, newTaskListId)
-        return newTaskListId
+        val newTaskListId = insertTaskList(newListTitle, now)
+        moveToList(taskId, newTaskListId, now)
+        newTaskListId
     }
 }

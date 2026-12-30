@@ -29,6 +29,7 @@ import androidx.room.RoomDatabase
 import androidx.room.RoomDatabaseConstructor
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
+import net.opatry.tasks.data.entity.PendingChangeEntity
 import net.opatry.tasks.data.entity.TaskEntity
 import net.opatry.tasks.data.entity.TaskListEntity
 import net.opatry.tasks.data.entity.UserEntity
@@ -47,6 +48,12 @@ object Converters {
 
     @TypeConverter
     fun sortingToString(sorting: TaskListEntity.Sorting?): String? = sorting?.name
+
+    @TypeConverter
+    fun pendingChangeTypeFromString(value: String?): PendingChangeEntity.Type? = value?.let(PendingChangeEntity.Type::valueOf)
+
+    @TypeConverter
+    fun pendingChangeTypeToString(type: PendingChangeEntity.Type?): String? = type?.name
 }
 
 @Database(
@@ -54,11 +61,13 @@ object Converters {
         TaskListEntity::class,
         TaskEntity::class,
         UserEntity::class,
+        PendingChangeEntity::class,
     ],
-    version = 3,
+    version = 4,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), // add user table
         AutoMigration(from = 2, to = 3), // add sorting column in task_list table
+        AutoMigration(from = 3, to = 4), // add pending_change table
     ],
 )
 @ConstructedBy(TasksAppDatabaseConstructor::class)
@@ -67,6 +76,7 @@ abstract class TasksAppDatabase : RoomDatabase() {
     abstract fun getTaskListDao(): TaskListDao
     abstract fun getTaskDao(): TaskDao
     abstract fun getUserDao(): UserDao
+    abstract fun getPendingChangeDao(): PendingChangeDao
 }
 
 // The Room compiler generates the `actual` implementations.

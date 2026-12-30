@@ -41,10 +41,7 @@ class TaskRepositoryOfflineChangesSyncTest {
             createTask(taskListId, parentId, "c")
         }
 
-        assertStateAfterSync(
-            expected = "A[t1, t2, t3] B[] N[p, >c, q]",
-            currently = "A[t1, t2, t3] B[] N[q, c, p]",
-        )
+        assertStateAfterSync("A[t1, t2, t3] B[] N[p, >c, q]")
     }
 
     // f02
@@ -56,10 +53,7 @@ class TaskRepositoryOfflineChangesSyncTest {
             createTask(taskListId("A"), title = "n3")
         }
 
-        assertStateAfterSync(
-            expected = "A[n3, n2, n1, t1, t2, t3] B[]",
-            currently = "A[n1, n2, n3, t1, t2, t3] B[]",
-        )
+        assertStateAfterSync("A[n3, n2, n1, t1, t2, t3] B[]")
     }
 
     // f03
@@ -67,10 +61,7 @@ class TaskRepositoryOfflineChangesSyncTest {
     fun `subtask created stays under its parent`() = runSyncTest(flatTasks) {
         offline { createTask(taskListId("A"), taskId("t1"), "n") }
 
-        assertStateAfterSync(
-            expected = "A[t1, >n, t2, t3] B[]",
-            currently = "A[n, t1, t2, t3] B[]",
-        )
+        assertStateAfterSync("A[t1, >n, t2, t3] B[]")
     }
 
     // f04
@@ -78,10 +69,7 @@ class TaskRepositoryOfflineChangesSyncTest {
     fun `task list renamed is renamed`() = runSyncTest(flatTasks) {
         offline { renameTaskList(taskListId("A"), "Z") }
 
-        assertStateAfterSync(
-            expected = "Z[t1, t2, t3] B[]",
-            currently = "A[t1, t2, t3] B[]",
-        )
+        assertStateAfterSync("Z[t1, t2, t3] B[]")
     }
 
     // f05
@@ -89,10 +77,7 @@ class TaskRepositoryOfflineChangesSyncTest {
     fun `task edited is edited`() = runSyncTest(flatTasks) {
         offline { updateTaskTitle(taskId("t1"), "z") }
 
-        assertStateAfterSync(
-            expected = "A[z, t2, t3] B[]",
-            currently = "A[t1, t2, t3] B[]",
-        )
+        assertStateAfterSync("A[z, t2, t3] B[]")
     }
 
     // f06
@@ -100,10 +85,7 @@ class TaskRepositoryOfflineChangesSyncTest {
     fun `task completed is completed`() = runSyncTest(flatTasks) {
         offline { toggleTaskCompletionState(taskId("t2")) }
 
-        assertStateAfterSync(
-            expected = "A[t1, t3, ✓t2] B[]",
-            currently = "A[t1, t2, t3] B[]",
-        )
+        assertStateAfterSync("A[t1, t3, ✓t2] B[]")
     }
 
     // f07
@@ -111,10 +93,7 @@ class TaskRepositoryOfflineChangesSyncTest {
     fun `task deleted is deleted`() = runSyncTest(flatTasks) {
         offline { deleteTask(taskId("t2")) }
 
-        assertStateAfterSync(
-            expected = "A[t1, t3] B[]",
-            currently = "A[t1, t2, t3] B[]",
-        )
+        assertStateAfterSync("A[t1, t3] B[]")
     }
 
     // f08
@@ -122,10 +101,7 @@ class TaskRepositoryOfflineChangesSyncTest {
     fun `task list deleted is deleted`() = runSyncTest(tasksWithSubtasks) {
         offline { deleteTaskList(taskListId("B")) }
 
-        assertStateAfterSync(
-            expected = "A[p, >c1, >c2, x]",
-            currently = "A[p, >c1, >c2, x] B[b1, b2]",
-        )
+        assertStateAfterSync("A[p, >c1, >c2, x]")
     }
 
     // f14
@@ -138,10 +114,7 @@ class TaskRepositoryOfflineChangesSyncTest {
 }) {
         offline { clearTaskListCompletedTasks(taskListId("A")) }
 
-        assertStateAfterSync(
-            expected = "A[todo]",
-            currently = "A[todo, ✓done]",
-        )
+        assertStateAfterSync("A[todo]")
     }
 
     // f09
@@ -149,10 +122,7 @@ class TaskRepositoryOfflineChangesSyncTest {
     fun `task indented is indented`() = runSyncTest(flatTasks) {
         offline { indentTask(taskId("t2")) }
 
-        assertStateAfterSync(
-            expected = "A[t1, >t2, t3] B[]",
-            currently = "A[t1, t2, t3] B[]",
-        )
+        assertStateAfterSync("A[t1, >t2, t3] B[]")
     }
 
     // f10
@@ -160,10 +130,7 @@ class TaskRepositoryOfflineChangesSyncTest {
     fun `subtask unindented is unindented`() = runSyncTest(tasksWithSubtasks) {
         offline { unindentTask(taskId("c1")) }
 
-        assertStateAfterSync(
-            expected = "A[p, >c2, c1, x] B[b1, b2]",
-            currently = "A[p, >c1, >c2, x] B[b1, b2]",
-        )
+        assertStateAfterSync("A[p, >c2, c1, x] B[b1, b2]")
     }
 
     // f11
@@ -171,10 +138,7 @@ class TaskRepositoryOfflineChangesSyncTest {
     fun `task moved to top is put first`() = runSyncTest(flatTasks) {
         offline { moveToTop(taskId("t3")) }
 
-        assertStateAfterSync(
-            expected = "A[t3, t1, t2] B[]",
-            currently = "A[t1, t2, t3] B[]",
-        )
+        assertStateAfterSync("A[t3, t1, t2] B[]")
     }
 
     // f12
@@ -182,10 +146,7 @@ class TaskRepositoryOfflineChangesSyncTest {
     fun `task moved to another list is moved`() = runSyncTest(tasksWithSubtasks) {
         offline { moveToList(taskId("x"), taskListId("B")) }
 
-        assertStateAfterSync(
-            expected = "A[p, >c1, >c2] B[x, b1, b2]",
-            currently = "A[p, >c1, >c2, x] B[b1, b2]",
-        )
+        assertStateAfterSync("A[p, >c1, >c2] B[x, b1, b2]")
     }
 
     // f13
@@ -193,10 +154,7 @@ class TaskRepositoryOfflineChangesSyncTest {
     fun `task moved to a new list is moved`() = runSyncTest(flatTasks) {
         offline { moveToNewList(taskId("t2"), "N") }
 
-        assertStateAfterSync(
-            expected = "A[t1, t3] B[] N[t2]",
-            currently = "A[t1, t2, t3] B[] N[]",
-        )
+        assertStateAfterSync("A[t1, t3] B[] N[t2]")
     }
 
     // f15
@@ -207,10 +165,7 @@ class TaskRepositoryOfflineChangesSyncTest {
             moveToList(taskId("z"), taskListId("B"))
         }
 
-        assertStateAfterSync(
-            expected = "A[t1, t3] B[z]",
-            currently = "A[t1, t2, t3] B[]",
-        )
+        assertStateAfterSync("A[t1, t3] B[z]")
     }
 
     // f16

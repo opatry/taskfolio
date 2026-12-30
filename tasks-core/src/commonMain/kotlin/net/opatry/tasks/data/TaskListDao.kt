@@ -55,6 +55,9 @@ interface TaskListDao {
     suspend fun getByRemoteId(remoteId: String): TaskListEntity?
 
     @Query("SELECT * FROM task_list")
+    suspend fun getAll(): List<TaskListEntity>
+
+    @Query("SELECT * FROM task_list")
     fun getAllAsFlow(): Flow<List<TaskListEntity>>
 
     // use LEFT JOIN to get all task lists even if they have no task

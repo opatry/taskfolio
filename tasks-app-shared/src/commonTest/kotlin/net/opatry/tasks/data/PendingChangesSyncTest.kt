@@ -1,0 +1,193 @@
+/*
+ * Copyright (c) 2026 Olivier Patry
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining
+ * a copy of this software and associated documentation files (the "Software"),
+ * to deal in the Software without restriction, including without limitation
+ * the rights to use, copy, modify, merge, publish, distribute, sublicense,
+ * and/or sell copies of the Software, and to permit persons to whom the Software
+ * is furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+ * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+ * OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+ * IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+ * CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+ * TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE
+ * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+package net.opatry.tasks.data
+
+import kotlinx.coroutines.flow.first
+import kotlinx.io.IOException
+import kotlinx.serialization.SerializationException
+import net.opatry.tasks.data.entity.TaskEntity
+import net.opatry.tasks.data.entity.TaskListEntity
+import net.opatry.tasks.data.util.SyncTestScope
+import net.opatry.tasks.data.util.flatTasks
+import net.opatry.tasks.data.util.runSyncTest
+import net.opatry.tasks.data.util.tasksApiException
+import net.opatry.tasks.data.util.tasksWithSubtasks
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+
+/** How local changes are kept then sent to Google Tasks. */
+class PendingChangesSyncTest {
+    private suspend fun SyncTestScope.hasPendingChanges() = database.getPendingChangeDao().hasAny()
+
+    @Test
+    fun `offline changes are sent after an app restart`() = runSyncTest(tasksWithSubtasks) {
+        offline {
+            updateTaskTitle(taskId("c1"), "z")
+            deleteTask(taskId("x"))
+        }
+
+        restartApp()
+
+        assertStateAfterSync("A[p, >z, >c2] B[b1, b2]")
+        assertFalse(hasPendingChanges())
+    }
+
+    @Test
+    fun `offline changes are sent along with next online change`() = runSyncTest(flatTasks) {
+        offline { updateTaskTitle(taskId("t1"), "z") }
+
+        createTask("B", "n")
+
+        assertEquals("A[z, t2, t3] B[n]", otherDevice.state())
+    }
+
+    @Test
+    fun `several changes on the same items are sent in order`() = runSyncTest(tasksWithSubtasks) {
+        offline {
+            val taskListId = createTaskList("N")
+            val taskId = createTask(taskListId, title = "n")
+            updateTaskTitle(taskId, "m")
+            moveToTop(taskId("x"))
+            createTask(taskListId("A"), taskId("x"), "y")
+            moveToList(taskId("x"), taskListId)
+            indentTask(taskId)
+            updateTaskNotes(taskId, "notes")
+            renameTaskList(taskListId, "M")
+            moveToList(taskId("c1"), taskListId("B"))
+            deleteTask(taskId("p"))
+        }
+
+        assertLocalState("A[] B[c1, b1, b2] M[x, >y, >m]")
+        assertStateAfterSync("A[] B[c1, b1, b2] M[x, >y, >m]")
+        assertEquals("notes", findTask("m").notes)
+    }
+
+    @Test
+    fun `edits of the same task are sent once`() = runSyncTest(flatTasks) {
+        offline {
+            updateTaskTitle(taskId("t1"), "a")
+            updateTaskNotes(taskId("a"), "notes")
+            updateTaskTitle(taskId("a"), "b")
+        }
+
+        assertStateAfterSync("A[b, t2, t3] B[]")
+        assertEquals("notes", findTask("b").notes)
+        assertEquals(1, app.requests.count { it == "tasks.update" })
+    }
+
+    @Test
+    fun `task with subtasks created then deleted is never sent`() = runSyncTest(flatTasks) {
+        offline {
+            val parentId = createTask(taskListId("A"), title = "p")
+            createTask(taskListId("A"), parentId, "c")
+            deleteTask(parentId)
+        }
+
+        assertStateAfterSync("A[t1, t2, t3] B[]")
+        assertFalse("tasks.insert" in app.requests)
+    }
+
+    @Test
+    fun `remote data does not replace changes which can not be sent yet`() = runSyncTest(flatTasks) {
+        listOf(
+            tasksApiException(503, "backendError"),
+            tasksApiException(429, "rateLimitExceeded"),
+            tasksApiException(403, "quotaExceeded"),
+            tasksApiException(401, "authError"),
+            SerializationException("unreadable error page"),
+            IOException("Timeout"),
+        ).forEachIndexed { index, error ->
+            app.beforeRequest = { name, _ -> if (name == "tasks.update") throw error }
+            repository.updateTaskTitle(taskId(if (index == 0) "t1" else "edit${index - 1}"), "edit$index")
+
+            repository.sync()
+
+            assertLocalState("A[edit$index, t2, t3] B[]")
+            assertTrue(hasPendingChanges())
+        }
+        app.beforeRequest = { _, _ -> }
+
+        assertStateAfterSync("A[edit5, t2, t3] B[]")
+    }
+
+    @Test
+    fun `rejected change does not block next ones`() = runSyncTest(flatTasks) {
+        listOf(
+            tasksApiException(400, "invalid"),
+            tasksApiException(403, "forbidden"),
+            tasksApiException(404, "notFound"),
+        ).forEachIndexed { index, error ->
+            offline {
+                updateTaskTitle(taskId("t1"), "rejected")
+                createTask(taskListId("B"), title = "n$index")
+            }
+            app.beforeRequest = { name, _ -> if (name == "tasks.update") throw error }
+
+            repository.sync()
+
+            assertFalse(hasPendingChanges())
+        }
+
+        assertStateAfterSync("A[t1, t2, t3] B[n2, n1, n0]")
+    }
+
+    @Test
+    fun `too long title does not block next changes`() = runSyncTest(flatTasks) {
+        offline {
+            createTask(taskListId("A"), title = "x".repeat(1025))
+            createTask(taskListId("B"), title = "n")
+        }
+
+        repository.sync()
+
+        assertEquals("A[t1, t2, t3] B[n]", otherDevice.state())
+        assertEquals(4, repository.getTaskLists().first().first { it.title == "A" }.tasks.size, "task is kept locally")
+    }
+
+    @Test
+    fun `local only data prior to pending changes is sent`() = runSyncTest(flatTasks) {
+        val date = Instant.parse("2025-01-01T00:00:00Z")
+        val taskListId = database.getTaskListDao().insert(TaskListEntity(title = "N", lastUpdateDate = date))
+        suspend fun insert(title: String, position: Int, parentId: Long? = null, isCompleted: Boolean = false) = database.getTaskDao().insert(
+            TaskEntity(
+                title = title,
+                parentListLocalId = taskListId,
+                parentTaskLocalId = parentId,
+                position = position.toString().padStart(20, '0'),
+                lastUpdateDate = date,
+                isCompleted = isCompleted,
+                completionDate = date.takeIf { isCompleted },
+            )
+        )
+        val parentId = insert("p", 0)
+        insert("q", 1)
+        insert("done", 2, isCompleted = true)
+        insert("c1", 0, parentId)
+        insert("c2", 1, parentId)
+
+        assertStateAfterSync("A[t1, t2, t3] B[] N[p, >c1, >c2, q, ✓done]")
+    }
+}

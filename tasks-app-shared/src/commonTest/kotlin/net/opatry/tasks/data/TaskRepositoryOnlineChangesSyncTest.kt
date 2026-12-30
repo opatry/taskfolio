@@ -22,10 +22,10 @@
 
 package net.opatry.tasks.data
 
+import kotlin.test.Test
 import net.opatry.tasks.data.util.flatTasks
 import net.opatry.tasks.data.util.runSyncTest
 import net.opatry.tasks.data.util.tasksWithSubtasks
-import kotlin.test.Test
 
 /** Changes made in the app with network. Comments are scenario ids in `sync_checklist.md`. */
 class TaskRepositoryOnlineChangesSyncTest {
@@ -52,10 +52,7 @@ class TaskRepositoryOnlineChangesSyncTest {
 
         createTask("A", "c", parentTitle = "p")
 
-        assertStateAfterSync(
-            expected = "A[p, >c, t1, t2, t3] B[]",
-            currently = "A[p, c, t1, t2, t3] B[]",
-        )
+        assertStateAfterSync("A[p, >c, t1, t2, t3] B[]")
     }
 
     // o03

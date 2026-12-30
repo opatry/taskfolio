@@ -1,0 +1,101 @@
+/*
+ * Copyright (c) 2026 Olivier Patry
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining
+ * a copy of this software and associated documentation files (the "Software"),
+ * to deal in the Software without restriction, including without limitation
+ * the rights to use, copy, modify, merge, publish, distribute, sublicense,
+ * and/or sell copies of the Software, and to permit persons to whom the Software
+ * is furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+ * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+ * OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+ * IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+ * CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+ * TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE
+ * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+package net.opatry.tasks.data.entity
+
+import androidx.room.ColumnInfo
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+import kotlin.time.Instant
+
+/**
+ * A local change not sent to Google Tasks yet.
+ *
+ * Changes are sent one by one, in the order they were made. They hold all they need to be sent, because the task or the
+ * task list might have been changed again, or deleted, in the meantime.
+ * Remote ids are missing for what isn't created remotely yet, they are filled in once it is.
+ *
+ * @property id Defines the order of changes.
+ * @property date When the user made the change.
+ * @property taskListLocalId The task list being changed, or the one of the task before the change.
+ * @property parentTaskLocalId For [Type.CreateTask] & [Type.MoveTask], `null` for a top level task.
+ * @property previousTaskLocalId For [Type.MoveTask], `null` to put the task first.
+ * @property destinationTaskListLocalId For [Type.MoveTask], `null` if the task stays in the same task list.
+ * @property title New title of the task or task list, along with [notes] & [dueDate] for a task.
+ * @property baseTitle Title before the change, along with [baseNotes] & [baseDueDate], to detect it was also changed remotely.
+ * @property isCompleted For [Type.SetTaskCompletion].
+ */
+@Entity(tableName = "pending_change")
+data class PendingChangeEntity(
+    @PrimaryKey(autoGenerate = true)
+    @ColumnInfo(name = "id")
+    val id: Long = 0,
+    @ColumnInfo(name = "type")
+    val type: Type,
+    @ColumnInfo(name = "date")
+    val date: Instant,
+    @ColumnInfo(name = "task_list_local_id")
+    val taskListLocalId: Long,
+    @ColumnInfo(name = "task_list_remote_id")
+    val taskListRemoteId: String? = null,
+    @ColumnInfo(name = "task_local_id")
+    val taskLocalId: Long? = null,
+    @ColumnInfo(name = "task_remote_id")
+    val taskRemoteId: String? = null,
+    @ColumnInfo(name = "parent_task_local_id")
+    val parentTaskLocalId: Long? = null,
+    @ColumnInfo(name = "parent_task_remote_id")
+    val parentTaskRemoteId: String? = null,
+    @ColumnInfo(name = "previous_task_local_id")
+    val previousTaskLocalId: Long? = null,
+    @ColumnInfo(name = "previous_task_remote_id")
+    val previousTaskRemoteId: String? = null,
+    @ColumnInfo(name = "destination_task_list_local_id")
+    val destinationTaskListLocalId: Long? = null,
+    @ColumnInfo(name = "destination_task_list_remote_id")
+    val destinationTaskListRemoteId: String? = null,
+    @ColumnInfo(name = "title", defaultValue = "")
+    val title: String = "",
+    @ColumnInfo(name = "notes", defaultValue = "")
+    val notes: String = "",
+    @ColumnInfo(name = "due_date")
+    val dueDate: Instant? = null,
+    @ColumnInfo(name = "base_title", defaultValue = "")
+    val baseTitle: String = "",
+    @ColumnInfo(name = "base_notes", defaultValue = "")
+    val baseNotes: String = "",
+    @ColumnInfo(name = "base_due_date")
+    val baseDueDate: Instant? = null,
+    @ColumnInfo(name = "is_completed", defaultValue = "0")
+    val isCompleted: Boolean = false,
+) {
+    enum class Type {
+        CreateTaskList,
+        RenameTaskList,
+        DeleteTaskList,
+        CreateTask,
+        EditTask,
+        SetTaskCompletion,
+        MoveTask,
+        DeleteTask,
+    }
+}

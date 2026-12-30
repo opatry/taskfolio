@@ -26,6 +26,7 @@ import net.opatry.google.profile.HttpUserInfoApi
 import net.opatry.google.profile.UserInfoApi
 import net.opatry.tasks.app.presentation.TaskListsViewModel
 import net.opatry.tasks.app.presentation.UserViewModel
+import net.opatry.tasks.data.PendingChangeRecorder
 import net.opatry.tasks.data.TaskRepository
 import net.opatry.tasks.data.TaskSynchronizer
 import org.koin.core.module.dsl.singleOf
@@ -36,6 +37,7 @@ import org.koin.dsl.module
 
 
 val tasksAppModule = module {
+    singleOf(::PendingChangeRecorder)
     singleOf(::TaskSynchronizer)
     singleOf(::TaskRepository)
 

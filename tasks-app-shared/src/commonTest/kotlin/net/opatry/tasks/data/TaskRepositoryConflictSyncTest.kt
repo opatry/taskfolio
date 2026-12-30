@@ -22,8 +22,6 @@
 
 package net.opatry.tasks.data
 
-import kotlinx.coroutines.flow.first
-import net.opatry.tasks.data.util.assertState
 import net.opatry.tasks.data.util.flatTasks
 import net.opatry.tasks.data.util.runSyncTest
 import kotlin.test.Test
@@ -36,10 +34,7 @@ class TaskRepositoryConflictSyncTest {
         otherDevice.renameTask("t1", "remote")
         offline { updateTaskTitle(taskId("t1"), "local") }
 
-        assertStateAfterSync(
-            expected = "A[local, t2, t3] B[]",
-            currently = "A[remote, t2, t3] B[]",
-        )
+        assertStateAfterSync("A[local, t2, t3] B[]")
     }
 
     // c04
@@ -66,13 +61,57 @@ class TaskRepositoryConflictSyncTest {
         offline { createTask(taskListId("B"), title = "n") }
         otherDevice.deleteTaskList("B")
 
-        repository.sync()
+        assertStateAfterSync("A[n, t1, t2, t3]")
+    }
 
-        assertState(
-            expected = true,
-            currently = false,
-            actual = repository.getTaskLists().first().flatMap { it.tasks }.any { it.title == "n" },
-            name = "task still exists",
-        )
+    @Test
+    fun `task edited after being deleted remotely stays deleted`() = runSyncTest(flatTasks) {
+        otherDevice.deleteTask("t1")
+        offline { updateTaskTitle(taskId("t1"), "local") }
+
+        assertStateAfterSync("A[t2, t3] B[]")
+    }
+
+    @Test
+    fun `task moved under a task deleted remotely becomes top level`() = runSyncTest(flatTasks) {
+        otherDevice.deleteTask("t1")
+        offline { indentTask(taskId("t2")) }
+
+        assertStateAfterSync("A[t2, t3] B[]")
+    }
+
+    @Test
+    fun `move and remote edit are both kept`() = runSyncTest(flatTasks) {
+        offline { moveToList(taskId("t1"), taskListId("B")) }
+        otherDevice.renameTask("t1", "remote")
+
+        assertStateAfterSync("A[t2, t3] B[remote]")
+    }
+
+    @Test
+    fun `completion and remote edit are both kept`() = runSyncTest(flatTasks) {
+        offline { toggleTaskCompletionState(taskId("t1")) }
+        otherDevice.renameTask("t1", "remote")
+
+        assertStateAfterSync("A[t2, t3, ✓remote] B[]")
+    }
+
+    @Test
+    fun `edit and remote completion are both kept`() = runSyncTest(flatTasks) {
+        offline { updateTaskTitle(taskId("t1"), "local") }
+        otherDevice.completeTask("t1")
+
+        assertStateAfterSync("A[t2, t3, ✓local] B[]")
+    }
+
+    @Test
+    fun `most recent task list renaming wins`() = runSyncTest(flatTasks) {
+        offline {
+            renameTaskList(taskListId("A"), "local A")
+            renameTaskList(taskListId("B"), "older B")
+        }
+        otherDevice.renameTaskList("B", "remote B")
+
+        assertStateAfterSync("local A[t1, t2, t3] remote B[]")
     }
 }

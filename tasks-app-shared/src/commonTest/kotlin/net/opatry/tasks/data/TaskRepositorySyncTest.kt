@@ -92,7 +92,7 @@ class TaskRepositorySyncTest {
             // network is considered back, sync should trigger fetch & push requests
             connection.isNetworkAvailable = true
             repository.sync()
-            assertContentEquals(listOf("tasklists.list", "tasklists.insert"), connection.requests)
+            assertContentEquals(listOf("tasklists.insert", "tasklists.list", "tasks.list"), connection.requests)
         }
     }
 }

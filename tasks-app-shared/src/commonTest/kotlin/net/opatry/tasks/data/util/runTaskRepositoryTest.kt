@@ -27,8 +27,11 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import net.opatry.tasks.NowProvider
+import net.opatry.tasks.data.PendingChangeRecorder
+import net.opatry.tasks.data.RoomTransactionRunner
 import net.opatry.tasks.data.TaskRepository
 import net.opatry.tasks.data.TaskSynchronizer
+import net.opatry.tasks.data.TasksAppDatabase
 import kotlin.time.Clock
 
 internal suspend fun TaskRepository.printTaskTree() {
@@ -51,26 +54,50 @@ internal fun runTaskRepositoryTest(
     connection: InMemoryGoogleTasks.Connection = InMemoryGoogleTasks().connect(),
     clock: Clock = Clock.System,
     test: suspend TestScope.(TaskRepository) -> Unit
-) = runTest {
-    val db = inMemoryTasksAppDatabaseBuilder()
-        .setDriver(BundledSQLiteDriver())
-        .setQueryCoroutineContext(backgroundScope.coroutineContext)
-        .build()
-
-    val repository = TaskRepository(
-        db.getTaskListDao(),
-        db.getTaskDao(),
-        connection.taskListsApi,
-        connection.tasksApi,
-        NowProvider(clock::now),
-        TaskSynchronizer(db.getTaskListDao(), db.getTaskDao(), connection.taskListsApi, connection.tasksApi),
-    )
+) = runDatabaseTest { db ->
+    val repository = createTaskRepository(db, connection, clock)
     try {
         test(repository)
     } catch (e: AssertionError) {
         repository.printTaskTree()
         throw e
+    }
+}
+
+internal fun runDatabaseTest(test: suspend TestScope.(TasksAppDatabase) -> Unit) = runTest {
+    val db = inMemoryTasksAppDatabaseBuilder()
+        .setDriver(BundledSQLiteDriver())
+        .setQueryCoroutineContext(backgroundScope.coroutineContext)
+        .build()
+
+    try {
+        test(db)
     } finally {
         db.close()
     }
+}
+
+internal fun createTaskRepository(
+    db: TasksAppDatabase,
+    connection: InMemoryGoogleTasks.Connection,
+    clock: Clock = Clock.System,
+): TaskRepository {
+    val pendingChangeRecorder = PendingChangeRecorder(db.getTaskListDao(), db.getTaskDao(), db.getPendingChangeDao())
+    val transactionRunner = RoomTransactionRunner(db)
+    return TaskRepository(
+        db.getTaskListDao(),
+        db.getTaskDao(),
+        pendingChangeRecorder,
+        transactionRunner,
+        NowProvider(clock::now),
+        TaskSynchronizer(
+            db.getTaskListDao(),
+            db.getTaskDao(),
+            db.getPendingChangeDao(),
+            pendingChangeRecorder,
+            transactionRunner,
+            connection.taskListsApi,
+            connection.tasksApi,
+        ),
+    )
 }
