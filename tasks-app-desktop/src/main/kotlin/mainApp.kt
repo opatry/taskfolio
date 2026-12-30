@@ -37,6 +37,7 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import net.opatry.logging.fileLoggingModule
 import net.opatry.tasks.app.di.authModule
 import net.opatry.tasks.app.di.dataModule
 import net.opatry.tasks.app.di.loggingModule
@@ -63,9 +64,13 @@ import org.koin.compose.viewmodel.koinViewModel
 import ro.cosminmihu.ktor.monitor.KtorMonitorWindow
 import java.awt.Dimension
 import java.awt.Toolkit
+import java.io.File
 import javax.swing.UIManager
 
 private const val GCP_CLIENT_ID = "191682949161-esokhlfh7uugqptqnu3su9vgqmvltv95.apps.googleusercontent.com"
+
+// Debug builds append logs here (readable by agents), e.g. ~/.taskfolio/logs/debug.log
+private val debugLogFile = File(System.getProperty("user.home"), ".taskfolio/logs/debug.log")
 
 object MainApp
 
@@ -136,7 +141,7 @@ fun main() {
             KoinApplication(application = {
                 modules(
                     utilModule,
-                    loggingModule,
+                    if (releaseBuild) loggingModule else fileLoggingModule(debugLogFile),
                     platformModule("desktop"),
                     dataModule,
                     authModule(GCP_CLIENT_ID),
