@@ -43,3 +43,7 @@ bundletool-*.jar
 
 _site/
 tasks-app-desktop/bin/
+
+# Claude Code (local only)
+.claude/worktrees/
+.claude/settings.local.json
