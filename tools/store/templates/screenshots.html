@@ -1,0 +1,44 @@
+<!doctype html>
+<!-- The scene all the screenshots are cut from. generate.mjs replaces every __NAME__. -->
+<html lang="__LANG__">
+<meta charset="utf-8">
+<style>
+@font-face{font-family:Poppins;font-weight:700;src:url(__FONTS__/Poppins-Bold.ttf)}
+html,body{margin:0;width:1080px;height:1920px;overflow:hidden}
+.scene{position:absolute;left:-__SHIFT__px;top:0;width:__WIDTH__px;height:1920px}
+.back{position:absolute;inset:0}
+section{position:absolute;top:0;width:1080px;height:1920px}
+/* --x and --w place a phone in its picture, in pixels: past 0 or 1080, it reaches into the next picture. */
+section{--x:110;--w:860;--caption-x:70;--caption-w:940}
+h1{position:absolute;left:calc(var(--caption-x)*1px);width:calc(var(--caption-w)*1px);height:400px;margin:0;
+   display:flex;align-items:center;justify-content:center;
+   font:700 92px/1.12 Poppins,sans-serif;letter-spacing:-.025em;text-align:center;color:#fff}
+/* The phone is drawn 780 px wide, then zoomed with its frame and its clock. */
+.phone{--zoom:calc(var(--w)/780);zoom:var(--zoom);position:absolute;left:calc(var(--x)*1px/var(--zoom));
+   width:780px;box-sizing:border-box;padding:16px;border-radius:104px;background:#071514;
+   box-shadow:0 0 0 3px #2c4a45,0 40px 110px #00201f99}
+.screen{border-radius:88px;overflow:hidden}
+.screen img{display:block;width:100%}
+.clock{height:60px;box-sizing:border-box;padding:26px 0 0 56px;font:700 27px/1 Poppins,sans-serif}
+/* One phone stands under its caption, the next one hangs above it. */
+.standing h1{top:30px}
+.standing .phone{top:calc(440px/var(--zoom))}
+.hanging h1{bottom:30px}
+.hanging .phone{bottom:calc(440px/var(--zoom))}
+/* The first and last phones lean, and a lower corner of each reaches into its neighbour, which makes room for it. */
+section:first-of-type{--x:98;--w:960;z-index:1}
+section:first-of-type .phone{top:calc(480px/var(--zoom));transform:rotate(-8deg);transform-origin:50% 30%}
+section:nth-of-type(2){--x:150;--caption-x:130;--caption-w:900}
+section:nth-last-of-type(2){--x:70;--caption-x:50;--caption-w:900}
+section:last-of-type{--x:-15;--w:880}
+section:last-of-type .phone{bottom:calc(480px/var(--zoom));transform:rotate(8deg);transform-origin:50% 70%}
+</style>
+<div class="scene">
+<svg class="back" width="__WIDTH__" height="1920" viewBox="0 0 __WIDTH__ 1920" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<defs><linearGradient id="ground"><stop stop-color="#023232"/><stop offset=".3" stop-color="#006B58"/><stop offset=".72" stop-color="#0B8A72"/><stop offset=".86" stop-color="#023232"/></linearGradient></defs>
+<path fill="url(#ground)" d="M0 0h__WIDTH__v1920H0z"/>
+<path stroke="#81FFDE" stroke-opacity=".13" stroke-width="128" d="__WORMS__"/>
+</svg>
+__PHONES__
+</div>
+</html>

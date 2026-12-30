@@ -93,6 +93,7 @@ about-libraries-core = { module = "com.mikepenz:aboutlibraries-core", version.re
 androidx-test-core = { module = "androidx.test:core", version = "1.7.0" }
 androidx-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest", version.ref = "compose" }
 androidx-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4", version.ref = "compose" }
+androidx-test-espresso = { module = "androidx.test.espresso:espresso-core", version = "3.7.0" }
 androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidx-test-runner" }
 
 mockito-core = { module = "org.mockito:mockito-core", version.ref = "mockito" }
