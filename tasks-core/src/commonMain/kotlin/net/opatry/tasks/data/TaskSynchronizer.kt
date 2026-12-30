@@ -67,6 +67,15 @@ private val TasksApiException.isRejection: Boolean
         else -> false
     }
 
+private val QuotaReasons = setOf("rateLimitExceeded", "userRateLimitExceeded", "quotaExceeded", "dailyLimitExceeded")
+
+private val TasksApiException.isQuotaExceeded: Boolean
+    get() = when (errorResponse.error.code) {
+        429 -> true
+        403 -> errorResponse.error.errors.any { it.reason in QuotaReasons }
+        else -> false
+    }
+
 /** Local data doesn't comply with Google Tasks limits, such as a too long title. */
 private class InvalidChangeException(cause: IllegalArgumentException) : Exception(cause)
 
@@ -88,6 +97,9 @@ enum class SyncIssue {
 private const val MAX_CONSECUTIVE_FAILURES = 3
 private val AttemptPeriods = listOf(1.minutes, 2.minutes, 5.minutes, 10.minutes)
 
+/** @param failureCount number of failures in a row, starting from 1. */
+private fun attemptPeriod(failureCount: Int) = AttemptPeriods[(failureCount - 1).coerceAtMost(AttemptPeriods.lastIndex)]
+
 /**
  * Reconciles local data with Google Tasks.
  *
@@ -95,6 +107,7 @@ private val AttemptPeriods = listOf(1.minutes, 2.minutes, 5.minutes, 10.minutes)
  * so that it can safely replace local data.
  * Changes refused by Google Tasks, or failing too many times, are set aside to not block others. Data they are about
  * isn't replaced by remote one.
+ * Nothing is exchanged for a while when Google Tasks receives too many requests.
  * There is a single exchange with Google Tasks at a time, the ongoing one takes care of changes made in the meantime.
  */
 class TaskSynchronizer(
@@ -110,6 +123,10 @@ class TaskSynchronizer(
     private val mutex = Mutex()
     private val isSendRequested = MutableStateFlow(false)
     private val isFetchRequested = MutableStateFlow(false)
+
+    // both are only modified by the ongoing exchange
+    private var quotaFailureCount = 0
+    private val nextExchangeDate = MutableStateFlow<Instant?>(null)
 
     private val _issues = MutableSharedFlow<SyncIssue>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     val issues = _issues.asSharedFlow()
@@ -144,9 +161,10 @@ class TaskSynchronizer(
     private suspend fun processRequests(onFetchFailure: (Exception) -> Unit) {
         isSendRequested.value = true
         // requests are checked again once unlocked, one could have been made right before
-        while (isSendRequested.value && mutex.tryLock()) {
+        while (isSendRequested.value && canExchange() && mutex.tryLock()) {
             try {
                 isSendRequested.value = false
+                nextExchangeDate.value = null
                 val shouldFetch = isFetchRequested.getAndUpdate { false }
                 if (shouldFetch) {
                     transactionRunner.runInTransaction(pendingChangeRecorder::recordMissingCreations)
@@ -155,10 +173,20 @@ class TaskSynchronizer(
                     isFetchRequested.value = true
                     isSendRequested.value = true
                 }
+                if (nextExchangeDate.value == null) {
+                    quotaFailureCount = 0
+                }
             } finally {
                 mutex.unlock()
             }
         }
+    }
+
+    private fun canExchange(): Boolean = nextExchangeDate.value?.let { it <= nowProvider.now() } ?: true
+
+    private fun onQuotaExceeded() {
+        quotaFailureCount++
+        nextExchangeDate.value = nowProvider.now() + attemptPeriod(quotaFailureCount)
     }
 
     // region Send local changes
@@ -186,6 +214,11 @@ class TaskSynchronizer(
                 }
                 when {
                     e.isRejection -> reject(change, changes, isMissing = e.errorResponse.error.code == 404)
+                    e.isQuotaExceeded -> {
+                        onQuotaExceeded()
+                        return false
+                    }
+
                     e.errorResponse.error.code >= 500 -> if (!setAsideOnFailure(change, changes)) return false
                     else -> return false
                 }
@@ -230,7 +263,7 @@ class TaskSynchronizer(
         val failureCount = change.failureCount + 1
         val extraFailures = failureCount - MAX_CONSECUTIVE_FAILURES
         val nextAttemptDate = if (extraFailures >= 0) {
-            nowProvider.now() + AttemptPeriods[extraFailures.coerceAtMost(AttemptPeriods.lastIndex)]
+            nowProvider.now() + attemptPeriod(extraFailures + 1)
         } else {
             null
         }
@@ -601,8 +634,11 @@ class TaskSynchronizer(
             }
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
-            // most likely no internet, can't fetch data, nothing to sync
+        } catch (e: Exception) {
+            if (e is TasksApiException && e.isQuotaExceeded) {
+                onQuotaExceeded()
+            }
+            // otherwise, most likely no internet, can't fetch data, nothing to sync
             return true
         }
 
@@ -631,6 +667,7 @@ class TaskSynchronizer(
         }
         if (!areTaskListsApplied) return false
 
+        val remoteTaskIds = mutableMapOf<Long, List<String>>()
         taskListIds.forEach { (localListId, remoteListId) ->
             // TODO deal with showDeleted, showHidden, etc.
             // TODO updatedMin could be used to filter out unchanged tasks since last sync
@@ -642,22 +679,33 @@ class TaskSynchronizer(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // don't prevent other lists from being synced
                 onFailure(e)
+                if (e is TasksApiException && e.isQuotaExceeded) {
+                    onQuotaExceeded()
+                    return true
+                }
+                // don't prevent other lists from being synced
                 return@forEach
             }
             val areTasksApplied = applyUnlessLocallyChanged(changesSetAside) {
                 applyRemoteTasks(localListId, remoteTasks)
             }
             if (!areTasksApplied) return false
+            remoteTaskIds[localListId] = remoteTasks.map(Task::id)
         }
-        return true
+
+        // once all lists are known, a task missing from its list might have been moved to another one
+        return applyUnlessLocallyChanged(changesSetAside) {
+            val changedTaskRemoteIds = getChangedTasks(pendingChangeDao.getAll()).mapNotNull(TaskEntity::remoteId)
+            remoteTaskIds.forEach { (localListId, remoteIds) ->
+                taskDao.deleteStaleTasks(localListId, remoteIds + changedTaskRemoteIds)
+            }
+        }
     }
 
-    /** Replaces local tasks by remote ones, except what changes set aside are about. */
-    private suspend fun applyRemoteTasks(taskListId: Long, remoteTasks: List<Task>) {
-        val pendingChanges = pendingChangeDao.getAll()
-        val changedTasks = pendingChanges.flatMap { change ->
+    /** Tasks [pendingChanges] are about. */
+    private suspend fun getChangedTasks(pendingChanges: List<PendingChangeEntity>): List<TaskEntity> =
+        pendingChanges.flatMap { change ->
             val task = change.taskLocalId?.let { taskDao.getById(it) }
             when (change.type) {
                 // also apply to subtasks
@@ -665,7 +713,11 @@ class TaskSynchronizer(
                 else -> listOfNotNull(task)
             }
         }
-        val changedTaskIds = changedTasks.map(TaskEntity::id).toSet()
+
+    /** Replaces local tasks by remote ones, except what changes set aside are about. Deleted tasks are left as is. */
+    private suspend fun applyRemoteTasks(taskListId: Long, remoteTasks: List<Task>) {
+        val pendingChanges = pendingChangeDao.getAll()
+        val changedTaskIds = getChangedTasks(pendingChanges).map(TaskEntity::id).toSet()
         val ignoredRemoteIds = pendingChanges.filter { it.type == Type.DeleteTask }.mapNotNull { it.taskRemoteId }.toMutableSet()
 
         remoteTasks.parentsFirst().forEach { remoteTask ->
@@ -681,7 +733,6 @@ class TaskSynchronizer(
             val parentTaskEntity = remoteTask.parent?.let { taskDao.getByRemoteId(it) }
             taskDao.upsert(remoteTask.asTaskEntity(taskListId, existingEntity?.id, parentTaskEntity?.id))
         }
-        taskDao.deleteStaleTasks(taskListId, remoteTasks.map(Task::id) + changedTasks.mapNotNull(TaskEntity::remoteId))
     }
 
     private suspend fun getDescendants(taskId: Long): List<TaskEntity> =

@@ -124,6 +124,7 @@ class PendingChangesSyncTest {
             SerializationException("unreadable error page"),
             IOException("Timeout"),
         ).forEachIndexed { index, error ->
+            clock.advanceBy(1.hours)
             app.beforeRequest = { name, _ -> if (name == "tasks.update") throw error }
             repository.updateTaskTitle(taskId(if (index == 0) "t1" else "edit${index - 1}"), "edit$index")
 

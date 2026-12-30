@@ -23,7 +23,7 @@
 package net.opatry.tasks.data
 
 import kotlinx.coroutines.flow.first
-import net.opatry.tasks.data.util.assertState
+import net.opatry.google.tasks.listAll
 import net.opatry.tasks.data.util.flatTasks
 import net.opatry.tasks.data.util.runSyncTest
 import net.opatry.tasks.data.util.tasksApiException
@@ -105,7 +105,33 @@ class TaskRepositoryRemoteChangesSyncTest {
 
         repository.sync()
 
-        assertState(expected = true, currently = false, actual = taskId("t2") == localId, name = "same local id")
+        assertEquals(localId, taskId("t2"))
+    }
+
+    // r10
+    @Test
+    fun `parent task moved to another list remotely keeps its local id as well as its subtasks`() = runSyncTest(tasksWithSubtasks) {
+        val localIds = listOf(taskId("p"), taskId("c1"), taskId("c2"))
+        otherDevice.moveTask("p", destinationTaskListTitle = "B")
+
+        repository.sync()
+
+        assertEquals(localIds, listOf(taskId("p"), taskId("c1"), taskId("c2")))
+        assertLocalState("A[x] B[p, >c1, >c2, b1, b2]")
+    }
+
+    // r10
+    @Test
+    fun `task moved to a list which can't be fetched is back once it can`() = runSyncTest(flatTasks) {
+        otherDevice.moveTask("t2", destinationTaskListTitle = "B")
+        val destinationId = app.taskListsApi.listAll().first { it.title == "B" }.id
+        app.beforeRequest = { _, taskListId ->
+            if (taskListId == destinationId) throw tasksApiException(500, "backendError")
+        }
+        runCatching { repository.sync() }
+        app.beforeRequest = { _, _ -> }
+
+        assertStateAfterSync("A[t1, t3] B[t2]")
     }
 
     // r11
