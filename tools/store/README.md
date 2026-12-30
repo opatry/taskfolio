@@ -38,6 +38,8 @@ inspired by the "worms" of Subtle Patterns used before. Another `seed` in `gener
 - Play refuses screenshots longer than 2:1 and pictures with transparency: 1080 x 1920 and 1024 x 500, without alpha.
 - To add a screenshot: a `capture` line in `StoreScreenCaptureTest.kt`, and its caption in each language. The last phone is
   made to hang, so keep an even number of screenshots, or adapt the end of the template.
+- The main README and the website (through the `website/screenshots` link) show some of the English screenshots: update
+  both when a file name changes.
 - `build/` is not committed.
 
 Requirements: Node, Google Chrome (override with `CHROME=`), ImageMagick, and the `android` CLI (apksim) or `adb`.
