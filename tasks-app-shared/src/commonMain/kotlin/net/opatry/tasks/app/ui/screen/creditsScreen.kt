@@ -58,8 +58,6 @@ import com.mikepenz.aboutlibraries.Libs
 import com.mikepenz.aboutlibraries.entity.Developer
 import com.mikepenz.aboutlibraries.entity.Library
 import com.mikepenz.aboutlibraries.entity.License
-import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import net.opatry.tasks.app.ui.tooling.TaskfolioThemedPreview
@@ -67,7 +65,7 @@ import net.opatry.tasks.resources.Res
 import net.opatry.tasks.resources.credits_screen_license_unknown_authors
 import net.opatry.tasks.resources.credits_screen_title
 import org.jetbrains.compose.resources.stringResource
-import org.jetbrains.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.Preview
 
 private fun Library.authors(max: Int = 3): String? {
     return organization?.name
@@ -244,7 +242,7 @@ private fun LibraryRowPreview() {
             Library(
                 name = "Library Name",
                 description = "Description of the library",
-                licenses = persistentSetOf(
+                licenses = setOf(
                     License(
                         name = "Apache-2.0",
                         url = null,
@@ -255,7 +253,7 @@ private fun LibraryRowPreview() {
                     )
                 ),
                 artifactVersion = "1.0.0",
-                developers = persistentListOf(),
+                developers = emptyList(),
                 uniqueId = "",
                 website = null,
                 scm = null,

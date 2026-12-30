@@ -20,11 +20,6 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-import org.jetbrains.compose.ExperimentalComposeLibrary
-import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
-import org.jetbrains.kotlin.gradle.plugin.KotlinSourceSetTree
-
-
 plugins {
     alias(libs.plugins.jetbrains.kotlin.multiplatform)
     alias(libs.plugins.jetbrains.kotlin.serialization)
@@ -33,7 +28,7 @@ plugins {
     alias(libs.plugins.jetbrains.compose)
     alias(libs.plugins.compose.hot.reload)
     alias(libs.plugins.androidx.room)
-    alias(libs.plugins.android.library)
+    alias(libs.plugins.android.kotlin.multiplatform.library)
 }
 
 compose.resources {
@@ -49,10 +44,26 @@ kotlin {
 
     jvmToolchain(17)
 
-    androidTarget {
+    android {
+        namespace = "net.opatry.tasks"
+        compileSdk {
+            version = release(libs.versions.compileSdk.get().toInt()) {
+                minorApiLevel = libs.versions.compileSdkMinor.get().toInt()
+            }
+        }
+        minSdk = libs.versions.minSdk.get().toInt()
+
+        // required for Compose resources to be packaged
+        androidResources.enable = true
+
+        withHostTest {}
+
         // useful to allow using commonTest in Android instrumentation tests
-        @OptIn(ExperimentalKotlinGradlePluginApi::class)
-        instrumentedTestVariant.sourceSetTree.set(KotlinSourceSetTree.test)
+        withDeviceTestBuilder {
+            sourceSetTreeName = "test"
+        }.configure {
+            instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        }
     }
 
     compilerOptions {
@@ -71,7 +82,6 @@ kotlin {
             implementation(libs.play.services.auth)
 
             // FIXME debug deps?
-            implementation(libs.androidx.ui.tooling.preview.android)
             implementation(libs.androidx.ui.tooling)
         }
 
@@ -91,14 +101,14 @@ kotlin {
             implementation(libs.androidx.room.runtime)
             implementation(libs.androidx.sqlite.bundled)
 
-            implementation(compose.components.uiToolingPreview)
+            implementation(libs.jetbrains.compose.ui.tooling.preview)
 
-            implementation(compose.runtime)
-            implementation(compose.foundation)
-            implementation(compose.ui)
-            implementation(compose.material3)
-            api(compose.components.resources)
-            implementation(compose.material3AdaptiveNavigationSuite)
+            implementation(libs.jetbrains.compose.runtime)
+            implementation(libs.jetbrains.compose.foundation)
+            implementation(libs.jetbrains.compose.ui)
+            implementation(libs.jetbrains.compose.material3)
+            api(libs.jetbrains.compose.components.resources)
+            implementation(libs.jetbrains.compose.material3.adaptive.navigation.suite)
             implementation(libs.compose.m3.adaptive)
             implementation(libs.compose.m3.adaptive.layout)
             implementation(libs.compose.m3.adaptive.navigation)
@@ -130,8 +140,7 @@ kotlin {
         commonTest.dependencies {
             implementation(kotlin("test"))
 
-            @OptIn(ExperimentalComposeLibrary::class)
-            implementation(compose.uiTest)
+            implementation(libs.jetbrains.compose.ui.test)
 
             implementation(libs.ktor.client.mock)
             implementation(libs.kotlinx.coroutines.test)
@@ -147,8 +156,9 @@ kotlin {
             implementation(libs.bundles.mockito)
         }
 
-        androidInstrumentedTest.dependencies {
+        getByName("androidDeviceTest").dependencies {
             implementation(libs.androidx.test.core)
+            implementation(libs.androidx.test.runner)
         }
     }
 }
@@ -162,22 +172,11 @@ dependencies {
     add("kspJvm", libs.androidx.room.compiler)
     add("kspAndroid", libs.androidx.room.compiler)
 
-    debugImplementation(compose.uiTooling)
+    add("androidRuntimeClasspath", libs.jetbrains.compose.ui.tooling)
 }
 
-android {
-    namespace = "net.opatry.tasks"
-    compileSdk = libs.versions.compileSdk.get().toInt()
-
-    defaultConfig {
-        minSdk = libs.versions.minSdk.get().toInt()
-    }
-
-    testOptions {
-        unitTests {
-            all {
-                it.exclude("**/ui/**", "**/data/**")
-            }
-        }
+tasks.withType<Test>().configureEach {
+    if (name == "testAndroidHostTest") {
+        exclude("**/ui/**", "**/data/**")
     }
 }

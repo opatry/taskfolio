@@ -31,9 +31,9 @@ import net.opatry.tasks.resources.Res
 import net.opatry.tasks.resources.task_lists_screen_create_task_list_dialog_confirm
 import net.opatry.tasks.resources.task_lists_screen_create_task_list_dialog_title
 import org.jetbrains.compose.resources.stringResource
-import org.jetbrains.compose.ui.tooling.preview.Preview
-import org.jetbrains.compose.ui.tooling.preview.PreviewParameter
-import org.jetbrains.compose.ui.tooling.preview.PreviewParameterProvider
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 
 @Composable
 fun NewTaskListDialog(

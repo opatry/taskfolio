@@ -69,7 +69,7 @@ import net.opatry.tasks.resources.about_screen_website_item
 import net.opatry.tasks.resources.app_icon
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-import org.jetbrains.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.Preview
 
 
 data class AboutApp(

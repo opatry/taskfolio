@@ -18,8 +18,7 @@ This repository is self-contained: it never assumes any other checkout exists on
 ## Commands
 
 ```sh
-./gradlew test jvmTest                            # JVM unit tests and Compose UI tests (what CI runs)
-./gradlew :tasks-app-android:testStoreReleaseUnitTest
+./gradlew test testAndroidHostTest jvmTest        # JVM, Android host and Compose UI tests (what CI runs)
 ./gradlew :tasks-app-desktop:run                  # desktop app
 ./gradlew :tasks-app-desktop:hotRun               # desktop with Compose hot reload
 ./gradlew :tasks-app-android:assembleDebug        # debug APK

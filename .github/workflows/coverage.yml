@@ -9,7 +9,7 @@ jobs:
         contents: write
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - uses: ./.github/actions/setup-jdk-gradle
 
     # Avoid using --parallel for coverage reporting, seems unreliable when doing it
