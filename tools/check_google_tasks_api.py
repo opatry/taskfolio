@@ -396,7 +396,7 @@ def check_deletion(c):
     date = c.api.get(a, p)["updated"]
     c.accepted("deleting twice", c.api.try_delete(a, p))
     c.same("deleting twice changes the task date", True, c.api.get(a, p)["updated"] > date)
-    c.refused("moving a deleted task", 400, c.api.try_move(a, p))
+    c.refused("moving a deleted task", 404, c.api.try_move(a, p))
     c.same("moving a deleted task doesn't restore it", True, c.api.get(a, p).get("deleted", False))
 
     for name, code, task_id in (("malformed", 400, UNKNOWN_ID), ("missing", 404, WELL_FORMED_ID)):
@@ -426,14 +426,13 @@ def check_restoration(c):
     c.api.update(a, p, {"title": "p"})
     c.same("update without the deleted field restores the task", False, is_deleted(p))
     c.same("subtasks stay deleted", True, is_deleted(p1))
-    c.same("restored task gets its place back", "y p z", tree(c.api.list(a)))
+    c.same("restored task is first", "p y z", tree(c.api.list(a)))
     c.api.update(a, p2, app_body(c.api.get(a, p2)))
-    c.same("subtask restored by the app is under its parent", "y p >p2 z", tree(c.api.list(a)))
+    c.same("subtask restored by the app is under its parent", "p >p2 y z", tree(c.api.list(a)))
     c.api.delete(a, p)
     c.api.update(a, p1, {"title": "p1"})
-    c.info("subtask restored while its parent is deleted", {
-        "parent kept": c.api.get(a, p1).get("parent") == p, "parent deleted": is_deleted(p), "list": tree(c.api.list(a)),
-    })
+    c.same("subtask restored while its parent is deleted is first, at top level", (None, position(0)),
+           (c.api.get(a, p1).get("parent"), c.api.get(a, p1)["position"]))
 
 
 @check("G2 G3 G7", "Completion")
@@ -567,7 +566,7 @@ def check_placement(c):
         })
         c.same("task inserted under a completed task is completed", "completed", under_completed.body["status"])
     if c.accepted("move under a completed task, not hidden", c.api.try_move(a, target, parent=completed["id"])):
-        c.same("task moved under a completed task isn't completed", "needsAction", c.api.get(a, target)["status"])
+        c.same("task moved under a completed task is completed", "completed", c.api.get(a, target)["status"])
     c.refused("insert in a list, malformed id", 400, c.api.try_insert(UNKNOWN_ID, "n"))
 
 

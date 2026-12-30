@@ -246,7 +246,7 @@ class InMemoryGoogleTasksTest {
         val id = task("other").id
         api.delete(listId, id)
 
-        assertApiError(400) { api.move(listId, id) }
+        assertApiError(404) { api.move(listId, id) }
         assertApiError(404) { api.move(listId, task("parent").id, previousTaskId = id) }
     }
 
@@ -257,7 +257,33 @@ class InMemoryGoogleTasksTest {
         api.delete(listId, id)
 
         assertTrue(api.update(listId, id, Task("still deleted").copy(isDeleted = true)).isDeleted)
-        assertFalse(api.update(listId, id, Task("restored")).isDeleted)
+
+        val restored = api.update(listId, id, Task("restored"))
+        assertFalse(restored.isDeleted)
+        assertEquals(0.asPosition(), restored.position)
+    }
+
+    @Test
+    fun `restored task does not restore its subtasks`() = runTest {
+        val listId = taskListId("A")
+        api.delete(listId, task("parent").id)
+
+        api.update(listId, task("parent").id, Task("parent"))
+        assertContentEquals(listOf("parent", "other"), tasks("A").map(Task::title))
+
+        api.update(listId, task("child2").id, Task("child2"))
+        assertEquals(task("parent").id, task("child2").parent)
+    }
+
+    @Test
+    fun `subtask restored while its parent is deleted becomes top level`() = runTest {
+        val listId = taskListId("A")
+        api.delete(listId, task("parent").id)
+
+        val restored = api.update(listId, task("child1").id, Task("child1"))
+
+        assertNull(restored.parent)
+        assertEquals(0.asPosition(), restored.position)
     }
 
     @Test
@@ -302,10 +328,11 @@ class InMemoryGoogleTasksTest {
     }
 
     @Test
-    fun `task inserted under a completed task is completed`() = runTest {
+    fun `task inserted or moved under a completed task is completed`() = runTest {
         api.complete("other")
 
         assertTrue(api.insert(taskListId("A"), Task("x"), parentTaskId = task("other").id).isCompleted)
+        assertTrue(api.move(taskListId("A"), task("child2").id, parentTaskId = task("other").id).isCompleted)
     }
 
     @Test

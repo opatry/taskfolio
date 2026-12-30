@@ -44,19 +44,18 @@ import kotlin.time.Instant
  * - deleting, completing or moving a task to another list applies to all its descendants,
  * - a completed task stays in place, only [TasksApi.clear] hides it, the `hidden` field sent by clients is ignored,
  * - reopening a task leaves its subtasks completed, and doesn't move it unless it was hidden,
- * - a task inserted under a completed task is completed,
+ * - a hidden task is put first when reopened, at top level if its parent is completed or is itself a subtask,
+ * - a task inserted or moved under a completed task is completed,
  * - reordering changes the update date of the list, not of the tasks; editing a task does the opposite,
- * - deleting a deleted task succeeds, updating it restores it unless `deleted` is sent,
+ * - deleting a deleted task succeeds, but it can't be moved,
+ * - updating a deleted task restores it unless `deleted` is sent: it's put first, at top level if its parent is deleted,
+ *   and its subtasks stay deleted,
  * - `parent`, `position` and `updated` can't be written, the time part of `due` is dropped,
  * - an id which was never valid is rejected with a 400, the one of a missing task (deleted, hidden, in another list) with a 404,
  * - tasks can be nested deeper than one level,
  * - the default task list (the first one seeded) can't be deleted.
  *
- * Assumptions, not verified on the real API:
- * - moving a deleted task is rejected with a 400,
- * - a restored task gets its place back, its subtasks stay deleted,
- * - a hidden task is put first when reopened, at top level if its parent is completed or is itself a subtask
- *   (observed with Google's MCP server only).
+ * Assumption, not verified on the real API: subtasks of a task moved under a completed task are completed too.
  */
 class InMemoryGoogleTasks(private val clock: Clock = Clock.System) {
     private class StoredTaskList(var info: TaskList) {
@@ -244,9 +243,22 @@ class InMemoryGoogleTasks(private val clock: Clock = Clock.System) {
         return taskList.positioned(newTask.id)
     }
 
+    private fun StoredTaskList.restore(task: Task): Task {
+        val restoredTask = task.copy(
+            isDeleted = false,
+            parent = task.parent?.takeUnless { findTask(it).isDeleted },
+        )
+        tasks.remove(task)
+        insertAfter(previousTaskId = null, restoredTask)
+        touch()
+        return restoredTask
+    }
+
     private fun updateTask(taskListId: String, taskId: String, task: Task): Task {
         val taskList = findTaskList(taskListId)
-        val initialTask = taskList.findTask(taskId)
+        val initialTask = taskList.findTask(taskId).let {
+            if (it.isDeleted && !task.isDeleted) taskList.restore(it) else it
+        }
         val editedTask = initialTask.copy(
             title = task.title,
             notes = task.notes,
@@ -312,7 +324,7 @@ class InMemoryGoogleTasks(private val clock: Clock = Clock.System) {
         val destination = destinationTaskListId?.let(::findTaskList) ?: source
         val task = source.findTask(taskId)
         if (task.isDeleted) {
-            throw tasksApiException(400, "invalid", "Deleted task ($taskId) can't be moved")
+            throw missingResourceException(taskId)
         }
         destination.checkDestination(parentTaskId, previousTaskId)
         if (task.isCompleted && task.isHidden && (parentTaskId != null || previousTaskId != null)) {
@@ -332,6 +344,11 @@ class InMemoryGoogleTasks(private val clock: Clock = Clock.System) {
             destination.insertAfter(previousTaskId, movedTask.touched())
             destination.tasks += descendants.map { it.touched() }
             destination.touch()
+        }
+        if (parentTaskId != null && destination.findTask(parentTaskId).isCompleted) {
+            (listOf(destination.findTask(taskId)) + destination.descendantsOf(taskId))
+                .filterNot { it.isCompleted || it.isDeleted }
+                .forEach { destination.replace(it.completed(clock.now()).touched()) }
         }
         source.touch()
         return destination.positioned(taskId)
