@@ -159,6 +159,7 @@ kotlin {
         getByName("androidDeviceTest").dependencies {
             implementation(libs.androidx.test.core)
             implementation(libs.androidx.test.runner)
+            implementation(libs.androidx.ui.test.manifest)
         }
     }
 }

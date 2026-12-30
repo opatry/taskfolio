@@ -42,7 +42,7 @@ import kotlin.test.assertTrue
 class BannerTest {
 
     @Test
-    fun `when displaying banner with message and icon then both message and icon should be displayed`() = runComposeUiTest {
+    fun when_displaying_banner_with_message_and_icon_then_both_message_and_icon_should_be_displayed() = runComposeUiTest {
         setContent {
             Banner(message = "titi", icon = LucideIcons.WifiOff) {}
         }
@@ -59,7 +59,7 @@ class BannerTest {
     }
 
     @Test
-    fun `when displaying banner without icon then both icon should be hidden`() = runComposeUiTest {
+    fun when_displaying_banner_without_icon_then_both_icon_should_be_hidden() = runComposeUiTest {
         setContent {
             Banner(message = "titi", icon = null) {}
         }
@@ -76,7 +76,7 @@ class BannerTest {
     }
 
     @Test
-    fun `when clicking on close icon then should trigger onClose callback`() = runComposeUiTest {
+    fun when_clicking_on_close_icon_then_should_trigger_onClose_callback() = runComposeUiTest {
         var onCloseClicked = false
         setContent {
             Banner("titi") {

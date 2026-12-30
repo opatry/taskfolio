@@ -75,7 +75,7 @@ private suspend fun usingUserInfoApi(
 class HttpUserInfoApiTest {
 
     @Test
-    fun `Successful user info retrieval`() = runTest {
+    fun Successful_user_info_retrieval() = runTest {
         usingUserInfoApi(
             response = {
                 respondJson(
@@ -103,7 +103,7 @@ class HttpUserInfoApiTest {
     }
 
     @Test
-    fun `Failed user info retrieval with 304`() = runTest {
+    fun Failed_user_info_retrieval_with_304() = runTest {
         usingUserInfoApi(
             response = {
                 respond("Not Modified", HttpStatusCode.NotModified)
@@ -116,7 +116,7 @@ class HttpUserInfoApiTest {
     }
 
     @Test
-    fun `Failed user info retrieval with 400`() = runTest {
+    fun Failed_user_info_retrieval_with_400() = runTest {
         usingUserInfoApi(
             response = {
                 respondBadRequest()
@@ -129,7 +129,7 @@ class HttpUserInfoApiTest {
     }
 
     @Test
-    fun `Failed user info retrieval with 500`() = runTest {
+    fun Failed_user_info_retrieval_with_500() = runTest {
         usingUserInfoApi(
             response = {
                 respondError(HttpStatusCode.InternalServerError)

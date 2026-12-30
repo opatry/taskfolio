@@ -55,7 +55,7 @@ import kotlin.test.assertTrue
 class ProfileIconTest {
 
     @Test
-    fun `when missing user state then LOADING_INDICATOR should be displayed`() = runComposeUiTest {
+    fun when_missing_user_state_then_LOADING_INDICATOR_should_be_displayed() = runComposeUiTest {
         setContent {
             ProfileIcon(
                 userState = null,
@@ -72,7 +72,7 @@ class ProfileIconTest {
     }
 
     @Test
-    fun `when unsigned user state then UNSIGNED_ICON should be displayed`() = runComposeUiTest {
+    fun when_unsigned_user_state_then_UNSIGNED_ICON_should_be_displayed() = runComposeUiTest {
         setContent {
             ProfileIcon(
                 userState = UserState.Unsigned,
@@ -89,7 +89,7 @@ class ProfileIconTest {
     }
 
     @Test
-    fun `when newcomer user state then UNSIGNED_ICON should be displayed`() = runComposeUiTest {
+    fun when_newcomer_user_state_then_UNSIGNED_ICON_should_be_displayed() = runComposeUiTest {
         setContent {
             ProfileIcon(
                 userState = UserState.Newcomer,
@@ -107,7 +107,7 @@ class ProfileIconTest {
 
     @Ignore // AsyncImage seems to cause trouble in tests, need investigation
     @Test
-    fun `when signed user state with avatar then AVATAR_IMAGE should be displayed`() = runComposeUiTest {
+    fun when_signed_user_state_with_avatar_then_AVATAR_IMAGE_should_be_displayed() = runComposeUiTest {
         setContent {
             ProfileIcon(
                 userState = UserState.SignedIn(name = "toto", avatarUrl = "TBD"),
@@ -124,7 +124,7 @@ class ProfileIconTest {
     }
 
     @Test
-    fun `when signed user state without avatar then FALLBACK_AVATAR_ICON should be displayed`() = runComposeUiTest {
+    fun when_signed_user_state_without_avatar_then_FALLBACK_AVATAR_ICON_should_be_displayed() = runComposeUiTest {
         setContent {
             ProfileIcon(
                 userState = UserState.SignedIn(name = "toto", avatarUrl = null),
@@ -141,7 +141,7 @@ class ProfileIconTest {
     }
 
     @Test
-    fun `when menu is expanded and user state is signed then user info should be displayed`() = runComposeUiTest {
+    fun when_menu_is_expanded_and_user_state_is_signed_then_user_info_should_be_displayed() = runComposeUiTest {
         setContent {
             ProfileIcon(
                 userState = UserState.SignedIn(name = "toto", email = "plop@acme.org"),
@@ -167,7 +167,7 @@ class ProfileIconTest {
     }
 
     @Test
-    fun `when menu is expanded and user state has no email then email placeholder should be displayed`() = runComposeUiTest {
+    fun when_menu_is_expanded_and_user_state_has_no_email_then_email_placeholder_should_be_displayed() = runComposeUiTest {
         lateinit var emailPlaceholderStr: String
         setContent {
             emailPlaceholderStr = stringResource(Res.string.profile_popup_no_email)
@@ -187,7 +187,7 @@ class ProfileIconTest {
     }
 
     @Test
-    fun `when menu is expanded and user state is signed in and sign out button is clicked then onSignOut is triggered`() = runComposeUiTest {
+    fun when_menu_is_expanded_and_user_state_is_signed_in_and_sign_out_button_is_clicked_then_onSignOut_is_triggered() = runComposeUiTest {
         var signOutTriggered = false
         setContent {
             ProfileIcon(
@@ -209,7 +209,7 @@ class ProfileIconTest {
     }
 
     @Test
-    fun `when menu is expanded and user state is unsigned then authorize button is displayed`() = runComposeUiTest {
+    fun when_menu_is_expanded_and_user_state_is_unsigned_then_authorize_button_is_displayed() = runComposeUiTest {
         var authorizeButtonConsumed = false
         setContent {
             ProfileIcon(
@@ -231,7 +231,7 @@ class ProfileIconTest {
     }
 
     @Test
-    fun `when menu is collapsed and icon is clicked then onExpand should be triggered`() = runComposeUiTest {
+    fun when_menu_is_collapsed_and_icon_is_clicked_then_onExpand_should_be_triggered() = runComposeUiTest {
         var expandTriggered = false
         setContent {
             ProfileIcon(
@@ -254,7 +254,7 @@ class ProfileIconTest {
     }
 
     @Test
-    fun `when menu is expanded then icon should be disabled`() = runComposeUiTest {
+    fun when_menu_is_expanded_then_icon_should_be_disabled() = runComposeUiTest {
         setContent {
             ProfileIcon(
                 userState = UserState.SignedIn(name = "toto"),
@@ -271,7 +271,7 @@ class ProfileIconTest {
     }
 
     @Test
-    fun `when menu is expanded and tap outside then onCollapse should be triggered`() = runComposeUiTest {
+    fun when_menu_is_expanded_and_tap_outside_then_onCollapse_should_be_triggered() = runComposeUiTest {
         var collapseTriggered = false
         setContent {
             Row {

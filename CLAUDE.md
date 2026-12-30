@@ -45,7 +45,7 @@ Local builds need the secrets stubs: `./_ci/stub_secrets.sh` (or decrypt them wi
 
 - Behaviour-first tests through the seams the app uses (ViewModel, repository, sync engine), asserting outcomes the product depends on.
 - Every bug fix starts with a test that fails without the fix.
-- Test names: backtick sentences, Given/When/Then where it helps.
+- Test names: backtick sentences, Given/When/Then where it helps. Exception: `tasks-app-shared/src/commonTest` also runs on Android devices, where names cannot contain spaces (`minSdk` below 30), so write the sentence with underscores there.
 - Coverage is reported by CI; keep it from dropping.
 
 ## Attribution (strict)

@@ -38,7 +38,7 @@ import kotlin.test.assertTrue
 class NoTaskListEmptyStateTest {
 
     @Test
-    fun `when clicking create list then should trigger create list action`() = runComposeUiTest {
+    fun when_clicking_create_list_then_should_trigger_create_list_action() = runComposeUiTest {
         var createListClicked = false
         setContent {
             NoTaskListsEmptyState {

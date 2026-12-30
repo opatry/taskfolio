@@ -68,7 +68,7 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalTestApi::class)
 class RemainingTaskRowTest {
     @Test
-    fun `when task has no notes and no due date then row should have title and no notes nor due date chip`() = runComposeUiTest {
+    fun when_task_has_no_notes_and_no_due_date_then_row_should_have_title_and_no_notes_nor_due_date_chip() = runComposeUiTest {
         val taskList = createTaskList(remainingTaskCount = 1)
         val task = taskList.allRemainingTasks.first().copy(
             title = "My Task",
@@ -90,7 +90,7 @@ class RemainingTaskRowTest {
     }
 
     @Test
-    fun `when task has notes and due date then row should have title and notes and date chip`() = runComposeUiTest {
+    fun when_task_has_notes_and_due_date_then_row_should_have_title_and_notes_and_date_chip() = runComposeUiTest {
         val taskList = createTaskList(remainingTaskCount = 1)
         val task = taskList.allRemainingTasks.first().copy(
             title = "My Task with notes & date",
@@ -121,7 +121,7 @@ class RemainingTaskRowTest {
     }
 
     @Test
-    fun `when clicking task TOGGLE_ICON then should trigger ToggleCompletion action`() = runComposeUiTest {
+    fun when_clicking_task_TOGGLE_ICON_then_should_trigger_ToggleCompletion_action() = runComposeUiTest {
         val taskList = createTaskList(remainingTaskCount = 1)
         val task = taskList.allRemainingTasks.first()
         var action: TaskAction? = null
@@ -139,7 +139,7 @@ class RemainingTaskRowTest {
     }
 
     @Test
-    fun `when clicking MENU_ICON then should display task menu`() = runComposeUiTest {
+    fun when_clicking_MENU_ICON_then_should_display_task_menu() = runComposeUiTest {
         val taskList = createTaskList(remainingTaskCount = 1)
         val task = taskList.allRemainingTasks.first()
         setContent {
@@ -158,7 +158,7 @@ class RemainingTaskRowTest {
     }
 
     @Test
-    fun `when clicking a task row then should trigger Edit action`() = runComposeUiTest {
+    fun when_clicking_a_task_row_then_should_trigger_Edit_action() = runComposeUiTest {
         val taskList = createTaskList(remainingTaskCount = 1)
         val task = taskList.allRemainingTasks.first()
         var action: TaskAction? = null
@@ -175,7 +175,7 @@ class RemainingTaskRowTest {
     }
 
     @Test
-    fun `when task with due date then should have due date and reset chips`() = runComposeUiTest {
+    fun when_task_with_due_date_then_should_have_due_date_and_reset_chips() = runComposeUiTest {
         val taskList = createTaskList(remainingTaskCount = 1)
         val task = taskList.allRemainingTasks.first()
         setContent {
@@ -198,7 +198,7 @@ class RemainingTaskRowTest {
     }
 
     @Test
-    fun `when clicking DUE_DATE_CHIP then should trigger UpdateDueDate with Pick action`() = runComposeUiTest {
+    fun when_clicking_DUE_DATE_CHIP_then_should_trigger_UpdateDueDate_with_Pick_action() = runComposeUiTest {
         val taskList = createTaskList(remainingTaskCount = 1)
         val task = taskList.allRemainingTasks.first()
         var action: TaskAction? = null
@@ -216,7 +216,7 @@ class RemainingTaskRowTest {
     }
 
     @Test
-    fun `when task without due date then should have edit shortcut chips`() = runComposeUiTest {
+    fun when_task_without_due_date_then_should_have_edit_shortcut_chips() = runComposeUiTest {
         val taskList = createTaskList(remainingTaskCount = 1)
         val task = taskList.allRemainingTasks.first()
             .copy(dueDate = null)
@@ -241,7 +241,7 @@ class RemainingTaskRowTest {
     }
 
     @Test
-    fun `when clicking RESET_DUE_DATE_CHIP then should trigger UpdateDueDate with Reset action`() = runComposeUiTest {
+    fun when_clicking_RESET_DUE_DATE_CHIP_then_should_trigger_UpdateDueDate_with_Reset_action() = runComposeUiTest {
         val taskList = createTaskList(remainingTaskCount = 1)
         val task = taskList.allRemainingTasks.first()
         var action: TaskAction? = null
@@ -259,7 +259,7 @@ class RemainingTaskRowTest {
     }
 
     @Test
-    fun `when clicking SET_TASK_DUE_DATE_TODAY_CHIP then should trigger UpdateDueDate with Today action`() = runComposeUiTest {
+    fun when_clicking_SET_TASK_DUE_DATE_TODAY_CHIP_then_should_trigger_UpdateDueDate_with_Today_action() = runComposeUiTest {
         val taskList = createTaskList(remainingTaskCount = 1)
         val task = taskList.allRemainingTasks.first()
             .copy(dueDate = null)
@@ -278,7 +278,7 @@ class RemainingTaskRowTest {
     }
 
     @Test
-    fun `when clicking SET_DUE_DATE_TOMORROW_CHIP then should trigger UpdateDueDate with Tomorrow action`() = runComposeUiTest {
+    fun when_clicking_SET_DUE_DATE_TOMORROW_CHIP_then_should_trigger_UpdateDueDate_with_Tomorrow_action() = runComposeUiTest {
         val taskList = createTaskList(remainingTaskCount = 1)
         val task = taskList.allRemainingTasks.first()
             .copy(dueDate = null)
@@ -297,7 +297,7 @@ class RemainingTaskRowTest {
     }
 
     @Test
-    fun `when clicking SET_DUE_DATE_CHIP then should trigger UpdateDueDate with Pick action`() = runComposeUiTest {
+    fun when_clicking_SET_DUE_DATE_CHIP_then_should_trigger_UpdateDueDate_with_Pick_action() = runComposeUiTest {
         val taskList = createTaskList(remainingTaskCount = 1)
         val task = taskList.allRemainingTasks.first()
             .copy(dueDate = null)
@@ -316,7 +316,7 @@ class RemainingTaskRowTest {
     }
 
     @Test
-    fun `when canCreateSubTask=false then ADD_SUBTASK menu should be hidden`() = runComposeUiTest {
+    fun when_canCreateSubTask_is_false_then_ADD_SUBTASK_menu_should_be_hidden() = runComposeUiTest {
         val taskList = createTaskList().copy(
             remainingTasks = mapOf(null to listOf(createTask(canCreateSubTask = false)))
         )
@@ -334,7 +334,7 @@ class RemainingTaskRowTest {
     }
 
     @Test
-    fun `when canCreateSubTask=true then ADD_SUBTASK menu should be enabled and trigger AddSubTask action`() = runComposeUiTest {
+    fun when_canCreateSubTask_is_true_then_ADD_SUBTASK_menu_should_be_enabled_and_trigger_AddSubTask_action() = runComposeUiTest {
         val taskList = createTaskList().copy(
             remainingTasks = mapOf(null to listOf(createTask(canCreateSubTask = true)))
         )
@@ -359,7 +359,7 @@ class RemainingTaskRowTest {
     }
 
     @Test
-    fun `when canMoveToTop=false then MOVE_TO_TOP menu should be hidden`() = runComposeUiTest {
+    fun when_canMoveToTop_is_false_then_MOVE_TO_TOP_menu_should_be_hidden() = runComposeUiTest {
         val taskList = createTaskList().copy(
             remainingTasks = mapOf(null to listOf(createTask(canMoveToTop = false)))
         )
@@ -377,7 +377,7 @@ class RemainingTaskRowTest {
     }
 
     @Test
-    fun `when canMoveToTop=true then MOVE_TO_TOP menu should be enabled and trigger MoveToTop action`() = runComposeUiTest {
+    fun when_canMoveToTop_is_true_then_MOVE_TO_TOP_menu_should_be_enabled_and_trigger_MoveToTop_action() = runComposeUiTest {
         val taskList = createTaskList().copy(
             remainingTasks = mapOf(null to listOf(createTask(canMoveToTop = true)))
         )
@@ -402,7 +402,7 @@ class RemainingTaskRowTest {
     }
 
     @Test
-    fun `when canUnindent=false then UNINDENT menu should be hidden`() = runComposeUiTest {
+    fun when_canUnindent_is_false_then_UNINDENT_menu_should_be_hidden() = runComposeUiTest {
         val taskList = createTaskList().copy(
             remainingTasks = mapOf(null to listOf(createTask(canUnindent = false)))
         )
@@ -420,7 +420,7 @@ class RemainingTaskRowTest {
     }
 
     @Test
-    fun `when canUnindent=true then UNINDENT menu should be enabled and trigger Unindent action`() = runComposeUiTest {
+    fun when_canUnindent_is_true_then_UNINDENT_menu_should_be_enabled_and_trigger_Unindent_action() = runComposeUiTest {
         val taskList = createTaskList().copy(
             remainingTasks = mapOf(null to listOf(createTask(canUnindent = true)))
         )
@@ -445,7 +445,7 @@ class RemainingTaskRowTest {
     }
 
     @Test
-    fun `when canIndent=false then INDENT menu should be hidden`() = runComposeUiTest {
+    fun when_canIndent_is_false_then_INDENT_menu_should_be_hidden() = runComposeUiTest {
         val taskList = createTaskList().copy(
             remainingTasks = mapOf(null to listOf(createTask(canIndent = false)))
         )
@@ -463,7 +463,7 @@ class RemainingTaskRowTest {
     }
 
     @Test
-    fun `when canIndent=true then INDENT menu should be enabled and trigger Indent action`() = runComposeUiTest {
+    fun when_canIndent_is_true_then_INDENT_menu_should_be_enabled_and_trigger_Indent_action() = runComposeUiTest {
         val taskList = createTaskList().copy(
             remainingTasks = mapOf(null to listOf(createTask(canIndent = true)))
         )
@@ -488,7 +488,7 @@ class RemainingTaskRowTest {
     }
 
     @Test
-    fun `when clicking on MOVE_TO_NEW_LIST menu then should trigger MoveToNewList action`() = runComposeUiTest {
+    fun when_clicking_on_MOVE_TO_NEW_LIST_menu_then_should_trigger_MoveToNewList_action() = runComposeUiTest {
         val taskList = createTaskList(remainingTaskCount = 1)
         val task = taskList.allRemainingTasks.first()
         var action: TaskAction? = null
@@ -511,7 +511,7 @@ class RemainingTaskRowTest {
     }
 
     @Test
-    fun `when clicking on MOVE_TO_LIST menu then should trigger MoveToList action with chosen list`() = runComposeUiTest {
+    fun when_clicking_on_MOVE_TO_LIST_menu_then_should_trigger_MoveToList_action_with_chosen_list() = runComposeUiTest {
         val taskList1 = createTaskList(title = "list1", remainingTaskCount = 1)
         val taskList2 = createTaskList(title = "list2")
         val task = taskList1.allRemainingTasks.first()
@@ -542,7 +542,7 @@ class RemainingTaskRowTest {
     }
 
     @Test
-    fun `when clicking on DELETE menu then should trigger the Delete action`() = runComposeUiTest {
+    fun when_clicking_on_DELETE_menu_then_should_trigger_the_Delete_action() = runComposeUiTest {
         val taskList = createTaskList(remainingTaskCount = 1)
         val task = taskList.allRemainingTasks.first()
         var action: TaskAction? = null

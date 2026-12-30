@@ -48,7 +48,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class NewTaskListDialogTest {
     @Test
-    fun `when clicking create then should trigger callback with title`() = runComposeUiTest {
+    fun when_clicking_create_then_should_trigger_callback_with_title() = runComposeUiTest {
         var taskTitle: String? = null
         setContent {
             NewTaskListDialog(
@@ -72,7 +72,7 @@ class NewTaskListDialogTest {
     }
 
     @Test
-    fun `when title is blank then create button should be disabled`() = runComposeUiTest {
+    fun when_title_is_blank_then_create_button_should_be_disabled() = runComposeUiTest {
         setContent {
             NewTaskListDialog(
                 onDismissRequest = {},
@@ -86,7 +86,7 @@ class NewTaskListDialogTest {
     }
 
     @Test
-    fun `when dismissed then should trigger dismiss callback`() = runComposeUiTest {
+    fun when_dismissed_then_should_trigger_dismiss_callback() = runComposeUiTest {
         var isDismissed = false
         setContent {
             Column {
@@ -107,7 +107,7 @@ class NewTaskListDialogTest {
     }
 
     @Test
-    fun `when canceled then should trigger dismiss callback`() = runComposeUiTest {
+    fun when_canceled_then_should_trigger_dismiss_callback() = runComposeUiTest {
         var isDismissed = false
         setContent {
             NewTaskListDialog(
@@ -123,7 +123,7 @@ class NewTaskListDialogTest {
     }
 
     @Test
-    fun `when default title is provided then text field should contain it and create button be enabled`() = runComposeUiTest {
+    fun when_default_title_is_provided_then_text_field_should_contain_it_and_create_button_be_enabled() = runComposeUiTest {
         setContent {
             NewTaskListDialog(
                 defaultTitle = "default title",

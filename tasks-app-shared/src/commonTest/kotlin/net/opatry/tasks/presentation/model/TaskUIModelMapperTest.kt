@@ -48,7 +48,7 @@ private fun buildMoments(dateStr: String = "2024-10-16"): Pair<LocalDate, Instan
 class TaskUIModelMapperTest {
 
     @Test
-    fun `basic properties should be mapped`() {
+    fun basic_properties_should_be_mapped() {
         val (date, instant) = buildMoments()
 
         val task = TaskDataModel(
@@ -76,7 +76,7 @@ class TaskUIModelMapperTest {
     }
 
     @Test
-    fun `no due date is mapped to null`() {
+    fun no_due_date_is_mapped_to_null() {
         val task = TaskDataModel(
             id = 42L,
             title = "title",
@@ -93,7 +93,7 @@ class TaskUIModelMapperTest {
     }
 
     @Test
-    fun `no completion date should throw for completed task`() {
+    fun no_completion_date_should_throw_for_completed_task() {
         val task = TaskDataModel(
             id = 42L,
             title = "title",
@@ -111,7 +111,7 @@ class TaskUIModelMapperTest {
     }
 
     @Test
-    fun `completion date is mapped to LocalDate`() {
+    fun completion_date_is_mapped_to_LocalDate() {
         val (completionDate, instant) = buildMoments()
         val task = TaskDataModel(
             id = 42L,
@@ -131,7 +131,7 @@ class TaskUIModelMapperTest {
     }
 
     @Test
-    fun `canMoveToTop when not first task and not indented should be true`() {
+    fun canMoveToTop_when_not_first_task_and_not_indented_should_be_true() {
         val task = TaskDataModel(
             id = 0L,
             title = "title",
@@ -149,7 +149,7 @@ class TaskUIModelMapperTest {
     }
 
     @Test
-    fun `canMoveToTop when first task should be false`() {
+    fun canMoveToTop_when_first_task_should_be_false() {
         val task = TaskDataModel(
             id = 0L,
             title = "title",
@@ -167,7 +167,7 @@ class TaskUIModelMapperTest {
     }
 
     @Test
-    fun `canMoveToTop when indented task should be false`() {
+    fun canMoveToTop_when_indented_task_should_be_false() {
         val task = TaskDataModel(
             id = 0L,
             title = "title",
@@ -185,7 +185,7 @@ class TaskUIModelMapperTest {
     }
 
     @Test
-    fun `canIndent when not already indented and not first task should be true`() {
+    fun canIndent_when_not_already_indented_and_not_first_task_should_be_true() {
         val task = TaskDataModel(
             id = 0L,
             title = "title",
@@ -203,7 +203,7 @@ class TaskUIModelMapperTest {
     }
 
     @Test
-    fun `canIndent when first task should be false`() {
+    fun canIndent_when_first_task_should_be_false() {
         val task = TaskDataModel(
             id = 0L,
             title = "title",
@@ -221,7 +221,7 @@ class TaskUIModelMapperTest {
     }
 
     @Test
-    fun `canIndent when already indented should be false`() {
+    fun canIndent_when_already_indented_should_be_false() {
         val task = TaskDataModel(
             id = 0L,
             title = "title",
@@ -239,7 +239,7 @@ class TaskUIModelMapperTest {
     }
 
     @Test
-    fun `canIndent when a parent task should be false`() {
+    fun canIndent_when_a_parent_task_should_be_false() {
         val task = TaskDataModel(
             id = 0L,
             title = "title",
@@ -257,7 +257,7 @@ class TaskUIModelMapperTest {
     }
 
     @Test
-    fun `canUnindent when already indented should be true`() {
+    fun canUnindent_when_already_indented_should_be_true() {
         val task = TaskDataModel(
             id = 0L,
             title = "title",
@@ -275,7 +275,7 @@ class TaskUIModelMapperTest {
     }
 
     @Test
-    fun `canUnindent when first subtask should be true`() {
+    fun canUnindent_when_first_subtask_should_be_true() {
         val task = TaskDataModel(
             id = 0L,
             title = "title",
@@ -293,7 +293,7 @@ class TaskUIModelMapperTest {
     }
 
     @Test
-    fun `canUnindent when not indented should be false`() {
+    fun canUnindent_when_not_indented_should_be_false() {
         val task = TaskDataModel(
             id = 0L,
             title = "title",
@@ -311,7 +311,7 @@ class TaskUIModelMapperTest {
     }
 
     @Test
-    fun `canCreateSubTask for unindented task should be true`() {
+    fun canCreateSubTask_for_unindented_task_should_be_true() {
         val task = TaskDataModel(
             id = 0L,
             title = "title",
@@ -329,7 +329,7 @@ class TaskUIModelMapperTest {
     }
 
     @Test
-    fun `canCreateSubTask for indented task should be false`() {
+    fun canCreateSubTask_for_indented_task_should_be_false() {
         val task = TaskDataModel(
             id = 0L,
             title = "title",

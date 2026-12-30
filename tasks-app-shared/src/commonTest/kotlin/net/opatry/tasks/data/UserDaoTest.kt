@@ -53,7 +53,7 @@ private fun runWithInMemoryDatabase(
 class UserDaoTest {
 
     @Test
-    fun `when insert full user then it should be inserted and returned by getById with same content`() = runWithInMemoryDatabase { userDao ->
+    fun when_insert_full_user_then_it_should_be_inserted_and_returned_by_getById_with_same_content() = runWithInMemoryDatabase { userDao ->
         val user = UserEntity(
             remoteId = "remoteId",
             name = "name",
@@ -75,7 +75,7 @@ class UserDaoTest {
     }
 
     @Test
-    fun `when upsert user with remoteId then it should be inserted`() = runWithInMemoryDatabase { userDao ->        // Given
+    fun when_upsert_user_with_remoteId_then_it_should_be_inserted() = runWithInMemoryDatabase { userDao ->        // Given
         val user = UserEntity(
             remoteId = "remoteId",
             name = "name",
@@ -96,7 +96,7 @@ class UserDaoTest {
     }
 
     @Test
-    fun `when insert remote user then getByRemoteId remoteId should return the remote user`() = runWithInMemoryDatabase { userDao ->
+    fun when_insert_remote_user_then_getByRemoteId_remoteId_should_return_the_remote_user() = runWithInMemoryDatabase { userDao ->
         val userId = userDao.insert(UserEntity(remoteId = "remoteId", name = "name", isSignedIn = true))
 
         val remoteUser = userDao.getByRemoteId("remoteId")
@@ -108,7 +108,7 @@ class UserDaoTest {
     }
 
     @Test
-    fun `when querying user by remote id with invalid id then should return null`() = runWithInMemoryDatabase { userDao ->
+    fun when_querying_user_by_remote_id_with_invalid_id_then_should_return_null() = runWithInMemoryDatabase { userDao ->
         userDao.insert(UserEntity(remoteId = "remoteId", name = "name"))
 
         val user = userDao.getByRemoteId("invalidRemoteId")
@@ -117,7 +117,7 @@ class UserDaoTest {
     }
 
     @Test
-    fun `when insert remote user then getById id should return the user`() = runWithInMemoryDatabase { userDao ->
+    fun when_insert_remote_user_then_getById_id_should_return_the_user() = runWithInMemoryDatabase { userDao ->
         val userId = userDao.insert(UserEntity(name = "name", isSignedIn = false))
 
         val user = userDao.getById(userId)
@@ -128,7 +128,7 @@ class UserDaoTest {
     }
 
     @Test
-    fun `when querying user by id with invalid id then should return null`() = runWithInMemoryDatabase { userDao ->
+    fun when_querying_user_by_id_with_invalid_id_then_should_return_null() = runWithInMemoryDatabase { userDao ->
         val userId = userDao.insert(UserEntity(name = "name"))
 
         val user = userDao.getById(userId - 1)
@@ -137,7 +137,7 @@ class UserDaoTest {
     }
 
     @Test
-    fun `when clearAllSignedInStatus then all signed in users should be unsigned`() = runWithInMemoryDatabase { userDao ->
+    fun when_clearAllSignedInStatus_then_all_signed_in_users_should_be_unsigned() = runWithInMemoryDatabase { userDao ->
         val user0Id = userDao.insert(UserEntity(name = "name3", isSignedIn = false))
         val user1Id = userDao.insert(UserEntity(remoteId = "remoteId1", name = "name1", isSignedIn = true))
         val user2Id = userDao.insert(UserEntity(remoteId = "remoteId2", name = "name2", isSignedIn = true))
@@ -156,7 +156,7 @@ class UserDaoTest {
     }
 
     @Test
-    fun `when clearSignedInStatus id then signed in user with id should be unsigned`() = runWithInMemoryDatabase { userDao ->
+    fun when_clearSignedInStatus_id_then_signed_in_user_with_id_should_be_unsigned() = runWithInMemoryDatabase { userDao ->
         val user0Id = userDao.insert(UserEntity(name = "name3", isSignedIn = true))
         val user1Id = userDao.insert(UserEntity(remoteId = "remoteId1", name = "name1", isSignedIn = true))
 
@@ -171,7 +171,7 @@ class UserDaoTest {
     }
 
     @Test
-    fun `when getCurrentUser without signed in user then should return unsigned user`() = runWithInMemoryDatabase { userDao ->
+    fun when_getCurrentUser_without_signed_in_user_then_should_return_unsigned_user() = runWithInMemoryDatabase { userDao ->
         val userId = userDao.insert(UserEntity(name = "name", isSignedIn = false))
 
         val user = userDao.getCurrentUser()
@@ -181,7 +181,7 @@ class UserDaoTest {
     }
 
     @Test
-    fun `when getCurrentUser with signed in user then should return signed user`() = runWithInMemoryDatabase { userDao ->
+    fun when_getCurrentUser_with_signed_in_user_then_should_return_signed_user() = runWithInMemoryDatabase { userDao ->
         val userId = userDao.insert(UserEntity(name = "name", isSignedIn = false))
 
         val user = userDao.getCurrentUser()
@@ -191,7 +191,7 @@ class UserDaoTest {
     }
 
     @Test
-    fun `when getCurrentUser without user then should return null`() = runWithInMemoryDatabase { userDao ->
+    fun when_getCurrentUser_without_user_then_should_return_null() = runWithInMemoryDatabase { userDao ->
         val userId = userDao.insert(UserEntity(name = "name", isSignedIn = false))
 
         val user = userDao.getCurrentUser()
@@ -201,7 +201,7 @@ class UserDaoTest {
     }
 
     @Test
-    fun `when setSignedInUser then any signed in user should be unsigned and given user signed`() = runWithInMemoryDatabase { userDao ->
+    fun when_setSignedInUser_then_any_signed_in_user_should_be_unsigned_and_given_user_signed() = runWithInMemoryDatabase { userDao ->
         val user0Id = userDao.insert(UserEntity(name = "name3", isSignedIn = false))
         val user1Id = userDao.insert(UserEntity(remoteId = "remoteId1", name = "name1", isSignedIn = true))
         val user2Id = userDao.insert(UserEntity(remoteId = "remoteId1", name = "name1", isSignedIn = true))

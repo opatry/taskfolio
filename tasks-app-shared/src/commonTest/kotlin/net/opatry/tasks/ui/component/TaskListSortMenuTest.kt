@@ -45,7 +45,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class TaskListSortMenuTest {
     @Test
-    fun `when not expanded then SORT_MENU should not be displayed`() = runComposeUiTest {
+    fun when_not_expanded_then_SORT_MENU_should_not_be_displayed() = runComposeUiTest {
         val taskList = createTaskList()
         setContent {
             TaskListSortMenu(
@@ -61,7 +61,7 @@ class TaskListSortMenuTest {
     }
 
     @Test
-    fun `when expanded then SORT_MENU should be displayed with all sorting actions items`() = runComposeUiTest {
+    fun when_expanded_then_SORT_MENU_should_be_displayed_with_all_sorting_actions_items() = runComposeUiTest {
         val taskList = createTaskList()
         setContent {
             TaskListSortMenu(
@@ -86,7 +86,7 @@ class TaskListSortMenuTest {
     }
 
     @Test
-    fun `when dismissed then onDismiss callback should be fired`() = runComposeUiTest {
+    fun when_dismissed_then_onDismiss_callback_should_be_fired() = runComposeUiTest {
         val taskList = createTaskList()
         var dismissed = false
         setContent {
@@ -110,7 +110,7 @@ class TaskListSortMenuTest {
     }
 
     @Test
-    fun `when sorting is selected then corresponding menu item should be disabled`() = runComposeUiTest {
+    fun when_sorting_is_selected_then_corresponding_menu_item_should_be_disabled() = runComposeUiTest {
         val taskList = createTaskList().copy(sorting = TaskListSorting.Title)
         setContent {
             TaskListSortMenu(
@@ -135,7 +135,7 @@ class TaskListSortMenuTest {
     }
 
     @Test
-    fun `when SORT_MANUAL is clicked then should notify Manual sorting`() = runComposeUiTest {
+    fun when_SORT_MANUAL_is_clicked_then_should_notify_Manual_sorting() = runComposeUiTest {
         val taskList = createTaskList().copy(sorting = TaskListSorting.Title)
         var sorting: TaskListSorting? = null
         setContent {
@@ -156,7 +156,7 @@ class TaskListSortMenuTest {
     }
 
     @Test
-    fun `when SORT_DUE_DATE is clicked then should notify DueDate sorting`() = runComposeUiTest {
+    fun when_SORT_DUE_DATE_is_clicked_then_should_notify_DueDate_sorting() = runComposeUiTest {
         val taskList = createTaskList().copy(sorting = TaskListSorting.Manual)
         var sorting: TaskListSorting? = null
         setContent {
@@ -177,7 +177,7 @@ class TaskListSortMenuTest {
     }
 
     @Test
-    fun `when SORT_TITLE is clicked then should notify Title sorting`() = runComposeUiTest {
+    fun when_SORT_TITLE_is_clicked_then_should_notify_Title_sorting() = runComposeUiTest {
         val taskList = createTaskList().copy(sorting = TaskListSorting.DueDate)
         var sorting: TaskListSorting? = null
         setContent {
