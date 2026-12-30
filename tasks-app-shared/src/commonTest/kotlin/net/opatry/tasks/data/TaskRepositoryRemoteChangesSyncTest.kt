@@ -118,8 +118,19 @@ class TaskRepositoryRemoteChangesSyncTest {
 
     // r12
     @Test
-    fun `task reopened remotely is put first`() = runSyncTest(flatTasks) {
+    fun `task reopened remotely keeps its position`() = runSyncTest(flatTasks) {
+        otherDevice.completeTask("t2")
+        repository.sync()
+
+        otherDevice.reopenTask("t2")
+
+        assertStateAfterSync("A[t1, t2, t3] B[]")
+    }
+
+    @Test
+    fun `hidden task reopened remotely is put first`() = runSyncTest(flatTasks) {
         otherDevice.completeTask("t3")
+        otherDevice.clearCompletedTasks("A")
         repository.sync()
 
         otherDevice.reopenTask("t3")
@@ -129,8 +140,19 @@ class TaskRepositoryRemoteChangesSyncTest {
 
     // r13
     @Test
-    fun `subtask reopened remotely under a completed parent becomes top level`() = runSyncTest(tasksWithSubtasks) {
+    fun `subtask reopened remotely under a completed parent stays under it`() = runSyncTest(tasksWithSubtasks) {
         otherDevice.completeTask("p")
+        repository.sync()
+
+        otherDevice.reopenTask("c1")
+
+        assertStateAfterSync("A[x, ✓p, >c1, >✓c2] B[b1, b2]")
+    }
+
+    @Test
+    fun `hidden subtask reopened remotely under a completed parent becomes top level`() = runSyncTest(tasksWithSubtasks) {
+        otherDevice.completeTask("p")
+        otherDevice.clearCompletedTasks("A")
         repository.sync()
 
         otherDevice.reopenTask("c1")

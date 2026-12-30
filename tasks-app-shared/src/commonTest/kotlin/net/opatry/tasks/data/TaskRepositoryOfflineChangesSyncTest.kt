@@ -318,7 +318,6 @@ class TaskRepositoryOfflineChangesSyncTest {
         offline { toggleTaskCompletionState(taskId("p")) }
 
         assertLocalState("A[x, ✓p, >✓c1, >✓c2] B[b1, b2]")
-        assertEquals(0, findTask("x").position.toInt())
     }
 
     @Test
@@ -332,12 +331,12 @@ class TaskRepositoryOfflineChangesSyncTest {
     }
 
     @Test
-    fun `subtask reopened under a completed parent becomes top level before sync`() = runSyncTest(tasksWithSubtasks) {
+    fun `subtask reopened under a completed parent stays under it before sync`() = runSyncTest(tasksWithSubtasks) {
         offline {
             toggleTaskCompletionState(taskId("p"))
             toggleTaskCompletionState(taskId("c1"))
         }
 
-        assertLocalState("A[c1, x, ✓p, >✓c2] B[b1, b2]")
+        assertLocalState("A[x, ✓p, >c1, >✓c2] B[b1, b2]")
     }
 }

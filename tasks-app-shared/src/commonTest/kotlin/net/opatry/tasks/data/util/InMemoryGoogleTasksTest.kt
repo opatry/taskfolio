@@ -104,9 +104,10 @@ class InMemoryGoogleTasksTest {
         val otherListTaskId = task("b", "B").id
 
         assertApiError(400) { api.insert(listId, Task("x"), parentTaskId = "unknown") }
-        assertApiError(400) { api.insert(listId, Task("x"), parentTaskId = otherListTaskId) }
+        assertApiError(404) { api.insert(listId, Task("x"), parentTaskId = otherListTaskId) }
+        assertApiError(404) { api.insert(listId, Task("x"), previousTaskId = otherListTaskId) }
         assertApiError(400) { api.insert(listId, Task("x"), previousTaskId = childId) }
-        assertApiError(404) { api.insert("unknown", Task("x")) }
+        assertApiError(400) { api.insert("unknown", Task("x")) }
     }
 
     @Test
@@ -142,7 +143,7 @@ class InMemoryGoogleTasksTest {
 
     @Test
     fun `update of an unknown task is rejected`() = runTest {
-        assertApiError(404) { api.update(taskListId("A"), "unknown", Task("x")) }
+        assertApiError(400) { api.update(taskListId("A"), "unknown", Task("x")) }
     }
 
     @Test
@@ -215,7 +216,7 @@ class InMemoryGoogleTasksTest {
         assertApiError(400) { api.move(listId, parentId, parentTaskId = parentId) }
         assertApiError(400) { api.move(listId, parentId, parentTaskId = task("child1").id) }
         assertApiError(400) { api.move(listId, parentId, parentTaskId = "unknown") }
-        assertApiError(404) { api.move(listId, "unknown") }
+        assertApiError(400) { api.move(listId, "unknown") }
     }
 
     @Test
@@ -236,21 +237,27 @@ class InMemoryGoogleTasksTest {
         api.delete(listId, id)
 
         assertTrue(api.get(listId, id).isDeleted)
-        assertApiError(404) { api.delete(listId, "unknown") }
+        assertApiError(400) { api.delete(listId, "unknown") }
     }
 
     @Test
-    fun `deleted task can be edited but not moved nor used as previous task`() = runTest {
+    fun `deleted task can't be moved nor used as previous task`() = runTest {
         val listId = taskListId("A")
         val id = task("other").id
         api.delete(listId, id)
 
-        val updated = api.update(listId, id, Task("edited"))
-
-        assertEquals("edited", updated.title)
-        assertTrue(updated.isDeleted)
         assertApiError(400) { api.move(listId, id) }
-        assertApiError(400) { api.move(listId, task("parent").id, previousTaskId = id) }
+        assertApiError(404) { api.move(listId, task("parent").id, previousTaskId = id) }
+    }
+
+    @Test
+    fun `update restores a deleted task`() = runTest {
+        val listId = taskListId("A")
+        val id = task("other").id
+        api.delete(listId, id)
+
+        assertTrue(api.update(listId, id, Task("still deleted").copy(isDeleted = true)).isDeleted)
+        assertFalse(api.update(listId, id, Task("restored")).isDeleted)
     }
 
     @Test
@@ -261,20 +268,61 @@ class InMemoryGoogleTasksTest {
     }
 
     @Test
-    fun `reopen puts task first and leaves subtasks completed`() = runTest {
+    fun `completed task stays in place and hidden can't be written`() = runTest {
+        val completed = api.update(taskListId("A"), task("parent").id, task("parent").copy(status = Task.Status.Completed, isHidden = true))
+
+        assertFalse(completed.isHidden)
+        assertEquals(0.asPosition(), completed.position)
+        assertEquals(1.asPosition(), task("other").position)
+    }
+
+    @Test
+    fun `reopen does not move tasks and leaves subtasks completed`() = runTest {
         api.insert(taskListId("A"), Task("first"))
         api.complete("parent")
 
         api.reopen("parent")
 
-        assertEquals(0.asPosition(), task("parent").position)
+        assertEquals(1.asPosition(), task("parent").position)
         assertTrue(task("child1").isCompleted)
         assertTrue(task("child2").isCompleted)
     }
 
     @Test
-    fun `subtask reopened under a completed parent becomes top level for good`() = runTest {
+    fun `subtask reopened under a completed parent stays under it`() = runTest {
         api.complete("parent")
+
+        api.reopen("child2")
+        api.reopen("grandchild")
+
+        assertEquals(task("parent").id, task("child2").parent)
+        assertEquals(1.asPosition(), task("child2").position)
+        assertEquals(task("child1").id, task("grandchild").parent)
+        assertTrue(task("parent").isCompleted)
+    }
+
+    @Test
+    fun `task inserted under a completed task is completed`() = runTest {
+        api.complete("other")
+
+        assertTrue(api.insert(taskListId("A"), Task("x"), parentTaskId = task("other").id).isCompleted)
+    }
+
+    @Test
+    fun `hidden task reopened is first`() = runTest {
+        api.complete("other")
+        api.clear(taskListId("A"))
+
+        val reopened = api.reopen("other")
+
+        assertEquals(0.asPosition(), reopened.position)
+        assertFalse(reopened.isHidden)
+    }
+
+    @Test
+    fun `hidden subtask reopened under a completed parent becomes top level for good`() = runTest {
+        api.complete("parent")
+        api.clear(taskListId("A"))
 
         api.reopen("child2")
         assertNull(task("child2").parent)
@@ -282,18 +330,6 @@ class InMemoryGoogleTasksTest {
 
         api.reopen("parent")
         assertNull(task("child2").parent)
-    }
-
-    @Test
-    fun `subtask reopened under an open parent joins it but deeper tasks are flattened`() = runTest {
-        api.complete("parent")
-
-        api.reopen("parent")
-        api.reopen("child1")
-        api.reopen("grandchild")
-
-        assertEquals(task("parent").id, task("child1").parent)
-        assertNull(task("grandchild").parent)
     }
 
     @Test
@@ -334,9 +370,11 @@ class InMemoryGoogleTasksTest {
         assertEquals("A", connection.taskListsApi.default().title)
         assertApiError(400) { connection.taskListsApi.delete(taskListId("A")) }
 
-        connection.taskListsApi.delete(taskListId("B"))
+        val deletedListId = taskListId("B")
+        connection.taskListsApi.delete(deletedListId)
         assertContentEquals(listOf("A"), connection.taskListsApi.listAll().map { it.title })
-        assertApiError(404) { connection.taskListsApi.delete("unknown") }
+        assertApiError(404) { connection.taskListsApi.delete(deletedListId) }
+        assertApiError(400) { connection.taskListsApi.delete("unknown") }
     }
 
     @Test

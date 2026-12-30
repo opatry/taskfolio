@@ -58,7 +58,7 @@ internal val tasksWithSubtasks: InMemoryGoogleTasks.() -> Unit = {
  * Runs [test] with an app already in sync with [account], and another device connected to the same account.
  *
  * States are compared as text, for instance `A[t1, >sub, ✓done] B[]` for 2 task lists:
- * tasks are in display order, `>` stands for a subtask, `✓` for a completed task.
+ * tasks are in display order, completed ones last, `>` stands for a subtask, `✓` for a completed task.
  *
  * Known bugs: assertions accept a `currently` state, the wrong one obtained today.
  * They fail as soon as the expected state is reached, `currently` must then be removed.
@@ -101,7 +101,18 @@ internal class SyncTestScope(
     }
 
     suspend fun localState(): String = repository.getTaskLists().first().joinToString(" ") { taskList ->
-        taskList.title + taskList.tasks.map { it.title.decorated(isSubtask = it.indent > 0, isCompleted = it.isCompleted) }
+        // each task is followed by its subtasks
+        fun List<TaskDataModel>.flatten(indent: Int): List<String> {
+            val starts = indices.filter { this[it].indent == indent }
+            return starts.mapIndexed { index, start -> subList(start, starts.getOrElse(index + 1) { size }) }
+                .sortedBy { it.first().isCompleted }
+                .flatMap { tasks ->
+                    val task = tasks.first()
+                    listOf(task.title.decorated(isSubtask = indent > 0, isCompleted = task.isCompleted)) +
+                            tasks.drop(1).flatten(indent + 1)
+                }
+        }
+        taskList.title + taskList.tasks.flatten(0)
     }
 
     suspend fun assertLocalState(expected: String, currently: String? = null) {
@@ -147,7 +158,9 @@ internal class OtherDevice(private val connection: InMemoryGoogleTasks.Connectio
     }
 
     suspend fun state(): String = taskListsApi.listAll().map { taskList ->
-        val tasks = tasksApi.listAll(taskList.id, showHidden = true).sortedBy(Task::position).groupBy(Task::parent)
+        val tasks = tasksApi.listAll(taskList.id, showHidden = true)
+            .sortedWith(compareBy(Task::isCompleted, Task::position))
+            .groupBy(Task::parent)
         fun flatten(parentId: String?): List<String> = tasks[parentId].orEmpty().flatMap { task ->
             listOf(task.title.decorated(isSubtask = parentId != null, isCompleted = task.isCompleted)) + flatten(task.id)
         }
@@ -167,8 +180,9 @@ internal class OtherDevice(private val connection: InMemoryGoogleTasks.Connectio
 
     suspend fun renameTask(title: String, newTitle: String) = update(title) { it.copy(title = newTitle) }
 
-    // tasks completed from Google apps are hidden
-    suspend fun completeTask(title: String) = update(title) { it.copy(status = Task.Status.Completed, isHidden = true) }
+    suspend fun completeTask(title: String) = update(title) { it.copy(status = Task.Status.Completed) }
+
+    suspend fun clearCompletedTasks(taskListTitle: String) = tasksApi.clear(taskListId(taskListTitle))
 
     suspend fun reopenTask(title: String) = update(title) { it.copy(status = Task.Status.NeedsAction, completedDate = null) }
 

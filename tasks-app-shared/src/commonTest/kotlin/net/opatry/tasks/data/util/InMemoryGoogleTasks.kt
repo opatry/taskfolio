@@ -40,20 +40,23 @@ import kotlin.time.Instant
 /**
  * In-memory Google Tasks account, shared by any number of [Connection]s (the app under test, "another device"…).
  *
- * Rules come from the Google Tasks API reference or were observed on a real account (see `sync_checklist.md`):
+ * Rules come from the Google Tasks API reference or were observed on the REST API with `tools/check_google_tasks_api.py`:
  * - deleting, completing or moving a task to another list applies to all its descendants,
- * - reopening a task puts it first among its siblings and leaves its subtasks completed,
- * - reopening a subtask puts it back under its parent, or at top level when that parent is completed or is itself a subtask,
+ * - a completed task stays in place, only [TasksApi.clear] hides it, the `hidden` field sent by clients is ignored,
+ * - reopening a task leaves its subtasks completed, and doesn't move it unless it was hidden,
+ * - a task inserted under a completed task is completed,
  * - reordering changes the update date of the list, not of the tasks; editing a task does the opposite,
- * - deleting or editing a deleted task succeeds, it stays deleted, but it can't be moved,
+ * - deleting a deleted task succeeds, updating it restores it unless `deleted` is sent,
  * - `parent`, `position` and `updated` can't be written, the time part of `due` is dropped,
+ * - an id which was never valid is rejected with a 400, the one of a missing task (deleted, hidden, in another list) with a 404,
+ * - tasks can be nested deeper than one level,
  * - the default task list (the first one seeded) can't be deleted.
  *
  * Assumptions, not verified on the real API:
- * - a parent or previous task that is unknown, deleted or in another list is rejected with a 400,
  * - moving a deleted task is rejected with a 400,
- * - nesting deeper than one level is accepted,
- * - `hidden` is honored for completed tasks (as noted in `TaskRepository`).
+ * - a restored task gets its place back, its subtasks stay deleted,
+ * - a hidden task is put first when reopened, at top level if its parent is completed or is itself a subtask
+ *   (observed with Google's MCP server only).
  */
 class InMemoryGoogleTasks(private val clock: Clock = Clock.System) {
     private class StoredTaskList(var info: TaskList) {
@@ -65,6 +68,9 @@ class InMemoryGoogleTasks(private val clock: Clock = Clock.System) {
     private val storage = linkedMapOf<String, StoredTaskList>()
     private var defaultTaskListId: String? = null
     private var revision = 0
+
+    /** Ids of all the tasks and task lists ever created. */
+    private val knownIds = mutableSetOf<String>()
 
     /** Adds a task list before the test starts. The first one is the default task list. */
     fun seedTaskList(title: String, tasks: TaskSeed.() -> Unit = {}): InMemoryGoogleTasks {
@@ -78,10 +84,11 @@ class InMemoryGoogleTasks(private val clock: Clock = Clock.System) {
     }
 
     inner class TaskSeed internal constructor(private val taskListId: String, private val parentId: String?) {
+        /** @param isCompleted completed and hidden */
         fun task(title: String, isCompleted: Boolean = false, subtasks: TaskSeed.() -> Unit = {}) {
             val tasks = storage.getValue(taskListId).tasks
             val task = newTask(Task(title = title), parentId).let {
-                if (isCompleted) it.completed(clock.now(), isHidden = true) else it
+                if (isCompleted) it.completed(clock.now()).copy(isHidden = true) else it
             }
             tasks += task
             TaskSeed(taskListId, task.id).subtasks()
@@ -128,11 +135,17 @@ class InMemoryGoogleTasks(private val clock: Clock = Clock.System) {
 
     private fun findTaskList(taskListId: String): StoredTaskList {
         val id = if (taskListId == "@default") defaultTaskListId else taskListId
-        return storage[id] ?: throw tasksApiException(404, "notFound", "Task list ($taskListId) not found")
+        return storage[id] ?: throw missingResourceException(taskListId)
     }
 
     private fun StoredTaskList.findTask(taskId: String): Task =
-        tasks.find { it.id == taskId } ?: throw tasksApiException(404, "notFound", "Task ($taskId) not found")
+        tasks.find { it.id == taskId } ?: throw missingResourceException(taskId)
+
+    private fun missingResourceException(id: String) = if (id in knownIds) {
+        tasksApiException(404, "notFound", "Not Found")
+    } else {
+        tasksApiException(400, "invalid", "Invalid ID")
+    }
 
     private fun StoredTaskList.touch() {
         info = info.copy(updatedDate = clock.now(), etag = "etag-${nextRevision()}")
@@ -152,7 +165,7 @@ class InMemoryGoogleTasks(private val clock: Clock = Clock.System) {
 
     private fun StoredTaskList.checkDestination(parentTaskId: String?, previousTaskId: String?) {
         fun findVisible(taskId: String) = tasks.find { it.id == taskId && !it.isDeleted && !it.isHidden }
-            ?: throw tasksApiException(400, "invalid", "Invalid task ($taskId)")
+            ?: throw missingResourceException(taskId)
 
         parentTaskId?.let(::findVisible)
         if (previousTaskId != null && findVisible(previousTaskId).parent != parentTaskId) {
@@ -168,7 +181,7 @@ class InMemoryGoogleTasks(private val clock: Clock = Clock.System) {
             when {
                 task.isDeleted -> task
                 task.isHidden && completedDate != null -> task.copy(
-                    position = DoneTaskPosition.fromCompletionDate(Instant.fromEpochSeconds(completedDate.epochSeconds)).value,
+                    position = DoneTaskPosition.fromCompletionDate(completedDate).value,
                 )
 
                 else -> {
@@ -192,6 +205,7 @@ class InMemoryGoogleTasks(private val clock: Clock = Clock.System) {
             updatedDate = clock.now(),
         )
         storage[taskList.id] = StoredTaskList(taskList)
+        knownIds += taskList.id
         return taskList
     }
 
@@ -199,7 +213,7 @@ class InMemoryGoogleTasks(private val clock: Clock = Clock.System) {
         val id = nextRevision()
         val now = clock.now()
         val newTask = Task(
-            id = "task-$id",
+            id = "task-$id".also(knownIds::add),
             etag = "etag-$id",
             title = task.title,
             notes = task.notes,
@@ -207,13 +221,12 @@ class InMemoryGoogleTasks(private val clock: Clock = Clock.System) {
             updatedDate = now,
             parent = parentTaskId,
         )
-        return if (task.status == Task.Status.Completed) newTask.completed(task.completedDate ?: now, task.isHidden) else newTask
+        return if (task.status == Task.Status.Completed) newTask.completed(task.completedDate ?: now) else newTask
     }
 
     private fun Task.touched() = copy(updatedDate = clock.now(), etag = "etag-${nextRevision()}")
 
-    private fun Task.completed(date: Instant, isHidden: Boolean) =
-        copy(status = Task.Status.Completed, completedDate = date, isHidden = isHidden)
+    private fun Task.completed(date: Instant) = copy(status = Task.Status.Completed, completedDate = date)
 
     // endregion
 
@@ -222,7 +235,10 @@ class InMemoryGoogleTasks(private val clock: Clock = Clock.System) {
     private fun insertTask(taskListId: String, task: Task, parentTaskId: String?, previousTaskId: String?): Task {
         val taskList = findTaskList(taskListId)
         taskList.checkDestination(parentTaskId, previousTaskId)
-        val newTask = newTask(task, parentTaskId)
+        val isParentCompleted = parentTaskId != null && taskList.findTask(parentTaskId).isCompleted
+        val newTask = newTask(task, parentTaskId).let {
+            if (isParentCompleted && !it.isCompleted) it.completed(clock.now()) else it
+        }
         taskList.insertAfter(previousTaskId, newTask)
         taskList.touch()
         return taskList.positioned(newTask.id)
@@ -235,19 +251,25 @@ class InMemoryGoogleTasks(private val clock: Clock = Clock.System) {
             title = task.title,
             notes = task.notes,
             dueDate = task.dueDate?.startOfDay(),
+            isDeleted = task.isDeleted,
         ).touched()
 
         val isCompleted = task.status == Task.Status.Completed
         when {
             isCompleted -> {
                 val completionDate = task.completedDate ?: initialTask.completedDate ?: clock.now()
-                taskList.replace(editedTask.completed(completionDate, task.isHidden))
+                taskList.replace(editedTask.completed(completionDate))
                 if (!initialTask.isCompleted) {
                     taskList.descendantsOf(taskId)
                         .filterNot { it.isCompleted || it.isDeleted }
-                        .forEach { taskList.replace(it.completed(completionDate, task.isHidden).touched()) }
+                        .forEach { taskList.replace(it.completed(completionDate).touched()) }
                     taskList.touch()
                 }
+            }
+
+            initialTask.isCompleted && !initialTask.isHidden -> {
+                taskList.replace(editedTask.copy(status = Task.Status.NeedsAction, completedDate = null))
+                taskList.touch()
             }
 
             initialTask.isCompleted -> {

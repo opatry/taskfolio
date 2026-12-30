@@ -553,28 +553,33 @@ class TaskRepository(
         }
     }
 
-    /** Same as Google Tasks, subtasks are completed alongside their parent. */
+    /** Same as Google Tasks, subtasks are completed alongside their parent and tasks keep their position. */
     private suspend fun completeTask(taskEntity: TaskEntity, completionDate: Instant): TaskEntity {
         fun TaskEntity.completed() = copy(
             isCompleted = true,
             completionDate = completionDate,
             lastUpdateDate = completionDate,
-        ).let { it.copy(position = computeCompletedTaskPosition(it).value) }
+        )
 
         taskDao.upsertAll(getDescendants(taskEntity.id).filterNot(TaskEntity::isCompleted).map(TaskEntity::completed))
-
-        val siblings = taskDao.getTasksFromPositionOnward(taskEntity.parentListLocalId, taskEntity.parentTaskLocalId, 0.toTaskPosition())
-            .filterNot { it.id == taskEntity.id }
-        taskDao.upsertAll(computeTaskPositions(siblings))
 
         return taskEntity.completed()
     }
 
     /**
-     * Same as Google Tasks, the task is put first and its subtasks are left completed.
-     * A subtask only goes back under its parent if it's an uncompleted top level task, it becomes a top level task otherwise.
+     * Same as Google Tasks, subtasks are left completed and the task keeps its position, unless it was hidden.
+     * A hidden task is put first, a hidden subtask only goes back under its parent if it's an uncompleted top level task.
      */
     private suspend fun reopenTask(taskEntity: TaskEntity, updateTime: Instant): TaskEntity {
+        val reopenedTaskEntity = taskEntity.copy(
+            isCompleted = false,
+            completionDate = null,
+            lastUpdateDate = updateTime,
+        )
+        // position of hidden tasks relies on completion date instead of being an index
+        val isHidden = taskEntity.position > Int.MAX_VALUE.toTaskPosition()
+        if (!isHidden) return reopenedTaskEntity
+
         val parentTaskEntity = taskEntity.parentTaskLocalId
             ?.let { taskDao.getById(it) }
             ?.takeIf { !it.isCompleted && it.parentTaskLocalId == null }
@@ -582,10 +587,7 @@ class TaskRepository(
         val siblings = taskDao.getTasksFromPositionOnward(taskEntity.parentListLocalId, parentTaskEntity?.id, 0.toTaskPosition())
         taskDao.upsertAll(computeTaskPositions(siblings, newPositionStart = 1))
 
-        return taskEntity.copy(
-            isCompleted = false,
-            completionDate = null,
-            lastUpdateDate = updateTime,
+        return reopenedTaskEntity.copy(
             parentTaskLocalId = parentTaskEntity?.id,
             parentTaskRemoteId = parentTaskEntity?.remoteId,
             position = 0.toTaskPosition(),

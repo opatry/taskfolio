@@ -157,12 +157,33 @@ class TaskRepositoryOnlineChangesSyncTest {
     }
 
     @Test
-    fun `subtask reopened under a completed parent becomes top level`() = runSyncTest(tasksWithSubtasks) {
+    fun `task reopened keeps its position`() = runSyncTest(flatTasks) {
+        repository.toggleTaskCompletionState(taskId("t2"))
+        repository.toggleTaskCompletionState(taskId("t2"))
+
+        assertLocalState("A[t1, t2, t3] B[]")
+        assertStateAfterSync("A[t1, t2, t3] B[]")
+    }
+
+    @Test
+    fun `hidden task reopened is put first`() = runSyncTest(flatTasks) {
+        otherDevice.completeTask("t2")
+        otherDevice.clearCompletedTasks("A")
+        repository.sync()
+
+        repository.toggleTaskCompletionState(taskId("t2"))
+
+        assertLocalState("A[t2, t1, t3] B[]")
+        assertStateAfterSync("A[t2, t1, t3] B[]")
+    }
+
+    @Test
+    fun `subtask reopened under a completed parent stays under it`() = runSyncTest(tasksWithSubtasks) {
         repository.toggleTaskCompletionState(taskId("p"))
         repository.toggleTaskCompletionState(taskId("c1"))
 
-        assertLocalState("A[c1, x, ✓p, >✓c2] B[b1, b2]")
-        assertStateAfterSync("A[c1, x, ✓p, >✓c2] B[b1, b2]")
+        assertLocalState("A[x, ✓p, >c1, >✓c2] B[b1, b2]")
+        assertStateAfterSync("A[x, ✓p, >c1, >✓c2] B[b1, b2]")
     }
 
     // o14
