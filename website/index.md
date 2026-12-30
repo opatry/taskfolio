@@ -16,8 +16,8 @@ and scalable Android apps.
 
 [![Taskfolio Android Application](assets/GetItOnGooglePlay_Badge_Web_color_English.png)](https://play.google.com/store/apps/details?id=net.opatry.tasks.app)
 
-| --------------------------------------- |--------------------------------------- |--------------------------------------- | ---------------------------------- |
-| ![Task lists](screenshots/1_lists.png) | ![Tasks by due date](screenshots/2_work.png) | ![All tasks complete](screenshots/5_done.png) | ![Dark mode](screenshots/6_dark.png) |
+| --- | --- | --- | --- | --- | --- |
+| ![Task lists](screenshots/1_lists.png) | ![Tasks by due date](screenshots/2_work.png) | ![Subtasks](screenshots/3_subtasks.png) | ![Task editor](screenshots/4_edit.png) | ![All tasks complete](screenshots/5_done.png) | ![Dark mode](screenshots/6_dark.png) |
 
 ## 🎯 Project intentions
 
