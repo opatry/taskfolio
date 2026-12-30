@@ -240,6 +240,20 @@ class InMemoryGoogleTasksTest {
     }
 
     @Test
+    fun `deleted task can be edited but not moved nor used as previous task`() = runTest {
+        val listId = taskListId("A")
+        val id = task("other").id
+        api.delete(listId, id)
+
+        val updated = api.update(listId, id, Task("edited"))
+
+        assertEquals("edited", updated.title)
+        assertTrue(updated.isDeleted)
+        assertApiError(400) { api.move(listId, id) }
+        assertApiError(400) { api.move(listId, task("parent").id, previousTaskId = id) }
+    }
+
+    @Test
     fun `complete applies to descendants`() = runTest {
         api.complete("parent")
 

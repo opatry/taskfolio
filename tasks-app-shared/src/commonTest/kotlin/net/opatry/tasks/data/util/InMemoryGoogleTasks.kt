@@ -45,13 +45,13 @@ import kotlin.time.Instant
  * - reopening a task puts it first among its siblings and leaves its subtasks completed,
  * - reopening a subtask puts it back under its parent, or at top level when that parent is completed or is itself a subtask,
  * - reordering changes the update date of the list, not of the tasks; editing a task does the opposite,
- * - deleting a deleted task succeeds,
+ * - deleting or editing a deleted task succeeds, it stays deleted, but it can't be moved,
  * - `parent`, `position` and `updated` can't be written, the time part of `due` is dropped,
  * - the default task list (the first one seeded) can't be deleted.
  *
  * Assumptions, not verified on the real API:
  * - a parent or previous task that is unknown, deleted or in another list is rejected with a 400,
- * - updating or moving a deleted task is rejected with a 404,
+ * - moving a deleted task is rejected with a 400,
  * - nesting deeper than one level is accepted,
  * - `hidden` is honored for completed tasks (as noted in `TaskRepository`).
  */
@@ -133,9 +133,6 @@ class InMemoryGoogleTasks(private val clock: Clock = Clock.System) {
 
     private fun StoredTaskList.findTask(taskId: String): Task =
         tasks.find { it.id == taskId } ?: throw tasksApiException(404, "notFound", "Task ($taskId) not found")
-
-    private fun StoredTaskList.findLiveTask(taskId: String): Task =
-        findTask(taskId).takeUnless(Task::isDeleted) ?: throw tasksApiException(404, "notFound", "Task ($taskId) is deleted")
 
     private fun StoredTaskList.touch() {
         info = info.copy(updatedDate = clock.now(), etag = "etag-${nextRevision()}")
@@ -233,7 +230,7 @@ class InMemoryGoogleTasks(private val clock: Clock = Clock.System) {
 
     private fun updateTask(taskListId: String, taskId: String, task: Task): Task {
         val taskList = findTaskList(taskListId)
-        val initialTask = taskList.findLiveTask(taskId)
+        val initialTask = taskList.findTask(taskId)
         val editedTask = initialTask.copy(
             title = task.title,
             notes = task.notes,
@@ -291,7 +288,10 @@ class InMemoryGoogleTasks(private val clock: Clock = Clock.System) {
     ): Task {
         val source = findTaskList(taskListId)
         val destination = destinationTaskListId?.let(::findTaskList) ?: source
-        val task = source.findLiveTask(taskId)
+        val task = source.findTask(taskId)
+        if (task.isDeleted) {
+            throw tasksApiException(400, "invalid", "Deleted task ($taskId) can't be moved")
+        }
         destination.checkDestination(parentTaskId, previousTaskId)
         if (task.isCompleted && task.isHidden && (parentTaskId != null || previousTaskId != null)) {
             throw tasksApiException(400, "invalid", "Hidden task ($taskId) can only be moved first at top level")
