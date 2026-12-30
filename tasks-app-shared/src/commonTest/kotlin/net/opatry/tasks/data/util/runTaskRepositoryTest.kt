@@ -28,6 +28,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import net.opatry.tasks.NowProvider
 import net.opatry.tasks.data.TaskRepository
+import net.opatry.tasks.data.TaskSynchronizer
 import kotlin.time.Clock
 
 internal suspend fun TaskRepository.printTaskTree() {
@@ -56,7 +57,14 @@ internal fun runTaskRepositoryTest(
         .setQueryCoroutineContext(backgroundScope.coroutineContext)
         .build()
 
-    val repository = TaskRepository(db.getTaskListDao(), db.getTaskDao(), connection.taskListsApi, connection.tasksApi, NowProvider(clock::now))
+    val repository = TaskRepository(
+        db.getTaskListDao(),
+        db.getTaskDao(),
+        connection.taskListsApi,
+        connection.tasksApi,
+        NowProvider(clock::now),
+        TaskSynchronizer(db.getTaskListDao(), db.getTaskDao(), connection.taskListsApi, connection.tasksApi),
+    )
     try {
         test(repository)
     } catch (e: AssertionError) {

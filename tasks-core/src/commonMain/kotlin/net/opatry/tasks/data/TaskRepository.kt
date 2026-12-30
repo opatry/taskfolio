@@ -22,7 +22,6 @@
 
 package net.opatry.tasks.data
 
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -34,8 +33,6 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.withContext
 import net.opatry.google.tasks.TaskListsApi
 import net.opatry.google.tasks.TasksApi
-import net.opatry.google.tasks.listAll
-import net.opatry.google.tasks.model.Task
 import net.opatry.google.tasks.model.TaskList
 import net.opatry.tasks.DoneTaskPosition
 import net.opatry.tasks.NowProvider
@@ -49,40 +46,6 @@ enum class TaskListSorting {
     Manual,
     DueDate,
     Title,
-}
-
-private fun TaskList.asTaskListEntity(localId: Long?, sorting: TaskListEntity.Sorting): TaskListEntity {
-    return TaskListEntity(
-        id = localId ?: 0,
-        remoteId = id,
-        etag = etag,
-        title = title,
-        lastUpdateDate = updatedDate,
-        sorting = sorting,
-    )
-}
-
-// TODO invert taskId & parentTaskId parameters
-// Do it so that:
-//  no risk of tedious conflict
-//  replace call site with name=
-//  ensure call site order is properly switch accordingly (/!\ IDEA "flip ','" doesn't do it for us)
-private fun Task.asTaskEntity(parentListLocalId: Long, taskLocalId: Long?, parentTaskLocalId: Long?): TaskEntity {
-    return TaskEntity(
-        id = taskLocalId ?: 0,
-        remoteId = id,
-        parentListLocalId = parentListLocalId,
-        parentTaskLocalId = parentTaskLocalId,
-        parentTaskRemoteId = parent,
-        etag = etag,
-        title = title,
-        notes = notes ?: "",
-        dueDate = dueDate,
-        lastUpdateDate = updatedDate,
-        completionDate = completedDate,
-        isCompleted = isCompleted,
-        position = position,
-    )
 }
 
 private fun TaskListEntity.asTaskListDataModel(tasks: List<TaskEntity>): TaskListDataModel {
@@ -133,30 +96,6 @@ private fun TaskEntity.asTaskDataModel(indent: Int, isParentTask: Boolean): Task
         indent = indent,
         isParentTask = isParentTask,
     )
-}
-
-private fun TaskEntity.asTask(): Task {
-    return Task(
-        id = remoteId ?: "",
-        title = title,
-        notes = notes,
-        dueDate = dueDate,
-        updatedDate = lastUpdateDate,
-        status = if (isCompleted) Task.Status.Completed else Task.Status.NeedsAction,
-        completedDate = completionDate,
-        // doc says it's a read only field, but status is not hidden when syncing local only completed tasks
-        // forcing the hidden status works and makes everything more consistent (position following 099999... pattern, hidden status)
-        isHidden = isCompleted,
-        position = position,
-    )
-}
-
-/** Sorts tasks so that a parent task always comes before its subtasks, API doesn't guarantee any order. */
-private fun List<Task>.parentsFirst(): List<Task> {
-    val taskIds = map(Task::id).toSet()
-    val tasksByParent = groupBy { task -> task.parent?.takeIf(taskIds::contains) }
-    fun flatten(parentId: String?): List<Task> = tasksByParent[parentId].orEmpty().flatMap { listOf(it) + flatten(it.id) }
-    return flatten(null)
 }
 
 fun sortTasksManualOrdering(tasks: List<TaskEntity>): List<Pair<TaskEntity, Int>> {
@@ -265,6 +204,7 @@ class TaskRepository(
     private val taskListsApi: TaskListsApi,
     private val tasksApi: TasksApi,
     private val nowProvider: NowProvider,
+    private val taskSynchronizer: TaskSynchronizer,
 ) {
     @OptIn(ExperimentalCoroutinesApi::class)
     fun getTaskLists() = taskListDao.getAllTaskListsWithTasksAsFlow()
@@ -275,83 +215,7 @@ class TaskRepository(
             }
         }
 
-    suspend fun sync() {
-        val taskListIds = mutableMapOf<Long, String>()
-        val remoteTaskLists = withContext(Dispatchers.IO) {
-            try {
-                taskListsApi.listAll()
-            } catch (_: Exception) {
-                null
-            }
-        }
-
-        if (remoteTaskLists == null) {
-            // most likely not internet, can't fetch data, nothing to sync
-            return
-        }
-
-        remoteTaskLists.onEach { remoteTaskList ->
-            // FIXME suboptimal
-            //  - check stale ones in DB and remove them if not only local
-            //  - check no update, and ignore/filter
-            //  - check new ones
-            //  - etc.
-            val existingEntity = taskListDao.getByRemoteId(remoteTaskList.id)
-            val updatedEntity = remoteTaskList.asTaskListEntity(existingEntity?.id, existingEntity?.sorting ?: TaskListEntity.Sorting.UserDefined)
-            val finalLocalId = taskListDao.upsert(updatedEntity)
-            taskListIds[finalLocalId] = remoteTaskList.id
-        }
-        taskListDao.deleteStaleTaskLists(remoteTaskLists.map(TaskList::id))
-        taskListDao.getLocalOnlyTaskLists().onEach { localTaskList ->
-            val remoteTaskList = withContext(Dispatchers.IO) {
-                try {
-                    taskListsApi.insert(TaskList(localTaskList.title))
-                } catch (_: Exception) {
-                    null
-                }
-            }
-            if (remoteTaskList != null) {
-                taskListDao.upsert(remoteTaskList.asTaskListEntity(localTaskList.id, localTaskList.sorting))
-            }
-        }
-        var firstFailure: Exception? = null
-        taskListIds.forEach { (localListId, remoteListId) ->
-            // TODO deal with showDeleted, showHidden, etc.
-            // TODO updatedMin could be used to filter out unchanged tasks since last sync
-            //  /!\ this would impact the deleteStaleTasks logic
-            val remoteTasks = try {
-                withContext(Dispatchers.IO) {
-                    tasksApi.listAll(remoteListId, showHidden = true, showCompleted = true)
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // don't prevent other lists from being synced
-                firstFailure = firstFailure ?: e
-                return@forEach
-            }
-            remoteTasks.parentsFirst().onEach { remoteTask ->
-                val existingEntity = taskDao.getByRemoteId(remoteTask.id)
-                val parentTaskEntity = remoteTask.parent?.let { taskDao.getByRemoteId(it) }
-                taskDao.upsert(remoteTask.asTaskEntity(localListId, existingEntity?.id, parentTaskEntity?.id))
-            }
-            taskDao.deleteStaleTasks(localListId, remoteTasks.map(Task::id))
-            taskDao.getLocalOnlyTasks(localListId).onEach { localTask ->
-                val remoteTask = withContext(Dispatchers.IO) {
-                    try {
-                        tasksApi.insert(remoteListId, localTask.asTask())
-                    } catch (_: Exception) {
-                        null
-                    }
-                }
-                if (remoteTask != null) {
-                    val parentTaskEntity = remoteTask.parent?.let { taskDao.getByRemoteId(it) }
-                    taskDao.upsert(remoteTask.asTaskEntity(localListId, localTask.id, parentTaskEntity?.id))
-                }
-            }
-        }
-        firstFailure?.let { throw it }
-    }
+    suspend fun sync() = taskSynchronizer.sync()
 
     private suspend fun getDescendants(taskId: Long): List<TaskEntity> {
         return taskDao.getSubTasks(taskId).flatMap { subTask -> listOf(subTask) + getDescendants(subTask.id) }
