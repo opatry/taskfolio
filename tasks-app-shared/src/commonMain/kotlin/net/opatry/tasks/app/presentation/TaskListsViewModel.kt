@@ -25,9 +25,10 @@ package net.opatry.tasks.app.presentation
 import androidx.annotation.VisibleForTesting
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,9 +36,10 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
@@ -153,25 +155,36 @@ class TaskListsViewModel(
     private val _eventFlow = MutableSharedFlow<TaskEvent>()
     val eventFlow = _eventFlow.asSharedFlow()
 
-    private var autoRefreshIsEnabled: Boolean = false
+    private val autoRefreshIsEnabled = MutableStateFlow(false)
+    private var autoRefreshJob: Job? = null
 
     fun enableAutoRefresh(enabled: Boolean) {
-        viewModelScope.launch {
-            autoRefreshIsEnabled = enabled
-            withContext(Dispatchers.Default) {
-                while (autoRefreshIsEnabled) {
-                    try {
-                        taskRepository.sync()
-                    } catch (e: Exception) {
-                        // most likely no network
-                        logger.logError("Error while syncing", e)
-                        // For now, do not notify user, it might flood the UI if network is unreachable
-                        // see #114 + #115
-                    }
-                    if (autoRefreshIsEnabled) {
-                        delay(autoRefreshPeriod)
-                    }
-                }
+        autoRefreshIsEnabled.value = enabled
+        if (enabled && autoRefreshJob == null) {
+            autoRefreshJob = viewModelScope.launch(Dispatchers.Default) { autoRefresh() }
+        }
+    }
+
+    /**
+     * Single loop paused when auto refresh is disabled, syncs must never run in parallel.
+     * An ongoing sync isn't interrupted, it could lose the response of a request already applied remotely.
+     */
+    private suspend fun autoRefresh() {
+        while (true) {
+            autoRefreshIsEnabled.first { isEnabled -> isEnabled }
+            try {
+                taskRepository.sync()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // most likely no network
+                logger.logError("Error while syncing", e)
+                // For now, do not notify user, it might flood the UI if network is unreachable
+                // see #114 + #115
+            }
+            // wait for next period unless disabled in the meantime
+            withTimeoutOrNull(autoRefreshPeriod) {
+                autoRefreshIsEnabled.first { isEnabled -> !isEnabled }
             }
         }
     }

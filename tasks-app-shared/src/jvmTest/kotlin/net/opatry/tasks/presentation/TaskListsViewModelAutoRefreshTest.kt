@@ -25,13 +25,17 @@ package net.opatry.tasks.presentation
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import net.opatry.logging.Logger
 import net.opatry.tasks.app.presentation.TaskListsViewModel
 import net.opatry.tasks.data.util.InMemoryGoogleTasks
-import net.opatry.tasks.data.util.assertState
 import net.opatry.tasks.data.util.runTaskRepositoryTest
 import net.opatry.test.MainDispatcherRule
 import org.junit.Rule
@@ -39,6 +43,10 @@ import org.mockito.kotlin.mock
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class, ExperimentalAtomicApi::class)
@@ -81,7 +89,32 @@ class TaskListsViewModelAutoRefreshTest {
 
             viewModel.enableAutoRefresh(false)
             syncResponse.complete(Unit)
-            assertState(expected = false, currently = true, actual = hasParallelSyncs, name = "parallel syncs")
+            assertFalse(hasParallelSyncs)
+        }
+    }
+
+    @Test
+    fun `enabling auto refresh again syncs without waiting for next period`() {
+        val connection = InMemoryGoogleTasks().connect()
+        val syncCount = MutableStateFlow(0)
+        connection.beforeResponse = { _, _ -> syncCount.update { it + 1 } }
+        suspend fun awaitSync(count: Int) = withContext(Dispatchers.Default) {
+            withTimeout(5.seconds) { syncCount.first { it == count } }
+        }
+
+        runTaskRepositoryTest(connection) { repository ->
+            val viewModel = TaskListsViewModel(mock<Logger>(), repository, 1.hours)
+            viewModel.enableAutoRefresh(true)
+            awaitSync(1)
+
+            viewModel.enableAutoRefresh(false)
+            // let the loop notice it's paused
+            withContext(Dispatchers.Default) { delay(200.milliseconds) }
+            assertEquals(1, syncCount.value)
+
+            viewModel.enableAutoRefresh(true)
+            awaitSync(2)
+            viewModel.enableAutoRefresh(false)
         }
     }
 }
