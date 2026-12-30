@@ -52,6 +52,9 @@ interface TaskDao {
     @Query("SELECT * FROM task WHERE parent_list_local_id = :taskListLocalId AND remote_id IS NULL ORDER BY position ASC")
     suspend fun getLocalOnlyTasks(taskListLocalId: Long): List<TaskEntity>
 
+    @Query("DELETE FROM task WHERE remote_id IS NULL")
+    suspend fun deleteLocalOnlyTasks()
+
     // FIXME should be a pending deletion "flag" until sync is done
     @Query("DELETE FROM task WHERE local_id = :id")
     suspend fun deleteTask(id: Long)

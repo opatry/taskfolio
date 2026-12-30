@@ -50,6 +50,7 @@ import net.opatry.tasks.app.presentation.model.TaskListId
 import net.opatry.tasks.app.presentation.model.TaskListUIModel
 import net.opatry.tasks.app.presentation.model.TaskUIModel
 import net.opatry.tasks.app.ui.TaskEvent
+import net.opatry.tasks.data.SyncIssue
 import net.opatry.tasks.data.TaskListSorting
 import net.opatry.tasks.data.TaskRepository
 import net.opatry.tasks.data.model.TaskDataModel
@@ -93,6 +94,7 @@ class TaskListsViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val taskListsFlow = MutableSharedFlow<List<TaskListDataModel>>()
+    private val syncIssuesFlow = MutableSharedFlow<SyncIssue>()
 
     @Mock
     private lateinit var taskRepository: TaskRepository
@@ -105,6 +107,7 @@ class TaskListsViewModelTest {
     @BeforeTest
     fun setUp() {
         given(taskRepository.getTaskLists()).willReturn(taskListsFlow)
+        given(taskRepository.syncIssues).willReturn(syncIssuesFlow)
 
         // ViewModel must be created **AFTER** `taskRepository.getTaskLists()` is mocked
         viewModel = TaskListsViewModel(logger, taskRepository)
@@ -1013,5 +1016,21 @@ class TaskListsViewModelTest {
         assertEquals(TaskEvent.Error.Task.Update, events.first())
 
         eventCollectorJob.cancel()
+    }
+
+    @Test
+    fun `sync issues are notified`() = runTest {
+        val events = mutableListOf<TaskEvent>()
+        val collectorJob = launch(coroutineContext) {
+            viewModel.eventFlow.toList(events)
+        }
+        advanceUntilIdle()
+
+        syncIssuesFlow.emit(SyncIssue.ChangeRejected)
+        syncIssuesFlow.emit(SyncIssue.ChangeDelayed)
+        advanceUntilIdle()
+
+        assertEquals(listOf<TaskEvent>(TaskEvent.Error.Sync.ChangeRejected, TaskEvent.Error.Sync.ChangeDelayed), events)
+        collectorJob.cancel()
     }
 }

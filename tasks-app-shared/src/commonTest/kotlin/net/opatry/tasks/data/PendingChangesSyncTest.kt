@@ -22,9 +22,12 @@
 
 package net.opatry.tasks.data
 
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.flow.first
 import kotlinx.io.IOException
 import kotlinx.serialization.SerializationException
+import net.opatry.google.tasks.TasksApiException
 import net.opatry.tasks.data.entity.TaskEntity
 import net.opatry.tasks.data.entity.TaskListEntity
 import net.opatry.tasks.data.util.SyncTestScope
@@ -130,6 +133,7 @@ class PendingChangesSyncTest {
             assertTrue(hasPendingChanges())
         }
         app.beforeRequest = { _, _ -> }
+        clock.advanceBy(1.hours)
 
         assertStateAfterSync("A[edit5, t2, t3] B[]")
     }
@@ -142,14 +146,15 @@ class PendingChangesSyncTest {
             tasksApiException(404, "notFound"),
         ).forEachIndexed { index, error ->
             offline {
-                updateTaskTitle(taskId("t1"), "rejected")
+                updateTaskTitle(taskId(if (index == 0) "t1" else "edit${index - 1}"), "edit$index")
                 createTask(taskListId("B"), title = "n$index")
             }
             app.beforeRequest = { name, _ -> if (name == "tasks.update") throw error }
 
             repository.sync()
 
-            assertFalse(hasPendingChanges())
+            assertEquals("n$index", findTask("n$index").title)
+            assertTrue("n$index" in otherDevice.state())
         }
 
         assertStateAfterSync("A[t1, t2, t3] B[n2, n1, n0]")
@@ -193,13 +198,17 @@ class PendingChangesSyncTest {
     }
 
     @Test
-    fun `any sequence of offline changes gives the same state once synced`() = checkRandomChanges(lostResponseRate = 0.0)
+    fun `any sequence of offline changes gives the same state once synced`() = checkRandomChanges()
 
     @Test
     fun `any sequence of offline changes gives the same state once synced even when responses are lost`() =
         checkRandomChanges(lostResponseRate = 0.3)
 
-    private fun checkRandomChanges(lostResponseRate: Double) {
+    @Test
+    fun `any sequence of offline changes gives the same content once synced even when the server fails`() =
+        checkRandomChanges(serverErrorRate = 0.3)
+
+    private fun checkRandomChanges(lostResponseRate: Double = 0.0, serverErrorRate: Double = 0.0) {
         repeat(200) { seed ->
             runSyncTest(tasksWithSubtasks) {
                 val random = Random(seed)
@@ -236,24 +245,45 @@ class PendingChangesSyncTest {
                         }
                     }
                 }
-                val expectedState = localState()
+                // changes set aside are sent after next ones, order isn't kept
+                fun String.comparable() = if (serverErrorRate == 0.0) this else content()
+                val expectedState = localState().comparable()
 
-                app.beforeResponse = { _, _ -> if (random.nextDouble() < lostResponseRate) throw IOException("Timeout") }
+                fun failRandomly() {
+                    if (random.nextDouble() < lostResponseRate) throw IOException("Timeout")
+                    if (random.nextDouble() < serverErrorRate) throw tasksApiException(500, "backendError")
+                }
+                app.beforeRequest = { _, _ -> failRandomly() }
+                app.beforeResponse = { _, _ -> failRandomly() }
                 for (attempt in 1..200) {
                     if (attempt > 1 && !hasPendingChanges()) break
                     try {
                         repository.sync()
                     } catch (_: IOException) {
                         // listing tasks failed
+                    } catch (_: TasksApiException) {
+                        // listing tasks failed
                     }
+                    clock.advanceBy(10.minutes)
                 }
+                app.beforeRequest = { _, _ -> }
                 app.beforeResponse = { _, _ -> }
                 repository.sync()
 
                 assertFalse(hasPendingChanges())
-                assertEquals(expectedState, otherDevice.state(), "remote state, seed $seed: ${changes.filter(String::isNotEmpty)}")
-                assertEquals(expectedState, localState(), "local state, seed $seed: ${changes.filter(String::isNotEmpty)}")
+                assertEquals(expectedState, otherDevice.state().comparable(), "remote state, seed $seed: ${changes.filter(String::isNotEmpty)}")
+                assertEquals(expectedState, localState().comparable(), "local state, seed $seed: ${changes.filter(String::isNotEmpty)}")
             }
         }
     }
+
+    /** State regardless of the order of siblings. */
+    private fun String.content(): String = Regex("""(\S+)\[(.*?)]""").findAll(this).map { match ->
+        val (taskListTitle, tasks) = match.destructured
+        val families = mutableListOf<MutableList<String>>()
+        tasks.split(", ").filter(String::isNotEmpty).forEach { task ->
+            if (task.startsWith(">")) families.last() += task else families += mutableListOf(task)
+        }
+        taskListTitle + families.map { family -> family.take(1) + family.drop(1).sorted() }.sortedBy { it.first() }
+    }.sorted().joinToString(" ")
 }

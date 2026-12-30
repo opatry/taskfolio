@@ -73,6 +73,9 @@ interface TaskListDao {
     @Query("SELECT * FROM task_list WHERE remote_id IS NULL")
     suspend fun getLocalOnlyTaskLists(): List<TaskListEntity>
 
+    @Query("DELETE FROM task_list WHERE remote_id IS NULL")
+    suspend fun deleteLocalOnlyTaskLists()
+
     @Query("DELETE FROM task_list WHERE remote_id IS NOT NULL AND remote_id NOT IN (:validRemoteIds)")
     suspend fun deleteStaleTaskLists(validRemoteIds: List<String>)
 

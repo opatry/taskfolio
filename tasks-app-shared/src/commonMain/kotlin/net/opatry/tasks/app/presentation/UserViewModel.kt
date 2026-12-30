@@ -25,6 +25,7 @@ package net.opatry.tasks.app.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.ktor.client.plugins.ResponseException
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -35,6 +36,7 @@ import net.opatry.logging.Logger
 import net.opatry.tasks.CredentialsStorage
 import net.opatry.tasks.NowProvider
 import net.opatry.tasks.TokenCache
+import net.opatry.tasks.data.TaskRepository
 import net.opatry.tasks.data.UserDao
 import net.opatry.tasks.data.entity.UserEntity
 import kotlin.time.Duration.Companion.seconds
@@ -67,7 +69,12 @@ class UserViewModel(
     private val credentialsStorage: CredentialsStorage,
     private val userInfoApi: UserInfoApi,
     private val nowProvider: NowProvider,
+    private val taskRepository: TaskRepository,
 ) : ViewModel() {
+
+    /** These changes are lost when signing out. */
+    val hasUnsentChanges: Flow<Boolean>
+        get() = taskRepository.hasUnsentChanges
 
     private val _state = MutableStateFlow<UserState?>(null)
     val state = _state.asStateFlow()
@@ -106,6 +113,11 @@ class UserViewModel(
             )
 
             _state.value = fetchUserInfo()?.let { userInfo ->
+                val previousUserId = userDao.getCurrentUser()?.remoteId
+                if (previousUserId != null && previousUserId != userInfo.id) {
+                    // never send changes made with an account to another one
+                    taskRepository.discardUnsentChanges()
+                }
                 val userEntity = userInfo.asUserEntity(isSignedIn = true)
                 userDao.setSignedInUser(userEntity)
                 UserState.SignedIn(userEntity.name, userEntity.email, userEntity.avatarUrl)
@@ -116,6 +128,9 @@ class UserViewModel(
     fun signOut() {
         viewModelScope.launch {
             credentialsStorage.store(TokenCache())
+
+            // never send changes made with an account to another one
+            taskRepository.discardUnsentChanges()
 
             userDao.clearAllSignedInStatus()
             _state.value = UserState.Unsigned

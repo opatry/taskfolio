@@ -121,6 +121,7 @@ class AndroidDITest {
                     TransactionRunner::class,
                     TaskListsApi::class,
                     TasksApi::class,
+                    NowProvider::class,
                 ),
                 definition<TaskListsViewModel>(Duration::class, Logger::class),
                 definition<UserViewModel>(Logger::class, UserDao::class, CredentialsStorage::class, UserInfoApi::class, NowProvider::class),

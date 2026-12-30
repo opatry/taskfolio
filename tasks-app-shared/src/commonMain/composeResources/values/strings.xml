@@ -43,6 +43,9 @@
     <string name="profile_popup_no_email">No email information</string>
     <string name="profile_popup_sign_explanation">Sign in and authorize access to your Google Tasks to enable sync.</string>
     <string name="profile_popup_sign_out">Sign out</string>
+    <string name="sign_out_confirm_dialog_title">Unsynced changes</string>
+    <string name="sign_out_confirm_dialog_message">Some changes haven't been sent to Google Tasks yet. They will be lost if you sign out now.</string>
+    <string name="sign_out_confirm_dialog_confirm">Sign out anyway</string>
 
     <string name="task_lists_screen_default_task_list_title">My tasks</string>
     <string name="task_lists_screen_empty_state_no_selection_title">No task list selected</string>
@@ -79,6 +82,8 @@
     <string name="task_list_pane_delete_task_icon_content_desc">Delete task</string>
     <string name="task_list_pane_task_options_icon_content_desc">Task options</string>
 
+    <string name="task_event_error_sync_change_rejected">Google Tasks refused a change</string>
+    <string name="task_event_error_sync_change_delayed">Some changes can't be synced for now, another attempt will be made later</string>
     <string name="task_event_error_task_create">An error occurred while creating task</string>
     <string name="task_event_error_task_create_child">An error occurred while creating subtask</string>
     <string name="task_event_error_task_delete">An error occurred while deleting task</string>

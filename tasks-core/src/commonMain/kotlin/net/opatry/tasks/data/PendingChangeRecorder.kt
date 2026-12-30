@@ -172,3 +172,84 @@ internal fun List<PendingChangeEntity>.findUselessChanges(): List<PendingChangeE
                 || change.type == Type.EditTask && change.taskLocalId in deletedTaskIds
     }
 }
+
+/**
+ * The first change which can be sent. Refused or failing ones are set aside, along with the ones relying on them.
+ *
+ * @return `null` if there is nothing to send for now.
+ */
+internal fun List<PendingChangeEntity>.findNextToSend(now: Instant): PendingChangeEntity? {
+    val waitingTaskIds = mutableSetOf<Long>()
+    // tasks not being where next changes expect them
+    val misplacedTaskIds = mutableSetOf<Long>()
+    val missingTaskListIds = mutableSetOf<Long>()
+    val waitingTaskListIds = mutableSetOf<Long?>()
+    val waitingRenamingIds = mutableSetOf<Long>()
+    val waitingDestinationIds = mutableSetOf<Long>()
+    // might wait for ever, until user fixes what was refused
+    val refusedTaskIds = mutableSetOf<Long>()
+    val refusedTaskListIds = mutableSetOf<Long>()
+    var isMoveWaiting = false
+    return firstOrNull { change ->
+        val nextAttemptDate = change.nextAttemptDate
+        val isRefused = change.isRejected && !hasNewerContent(change)
+                || change.taskLocalId in refusedTaskIds
+                || change.parentTaskLocalId in refusedTaskIds
+                || change.taskListLocalId in refusedTaskListIds
+        val isWaiting = change.isRejected && !hasNewerContent(change)
+                || nextAttemptDate != null && nextAttemptDate > now
+                || change.taskLocalId in waitingTaskIds
+                || change.parentTaskLocalId in misplacedTaskIds
+                || change.taskListLocalId in missingTaskListIds
+                || change.destinationTaskListLocalId in missingTaskListIds
+                || change.type == Type.DeleteTaskList && change.taskListLocalId in waitingTaskListIds
+                || change.type == Type.RenameTaskList && change.taskListLocalId in waitingRenamingIds
+                // it might be a subtask following its parent there
+                || change.isAboutExistingTask && change.taskListLocalId in waitingDestinationIds
+                // it would also apply to a subtask which should have left before
+                || change.appliesToSubtasks && isMoveWaiting
+        if (isWaiting) {
+            change.taskLocalId?.let(waitingTaskIds::add)
+            waitingTaskListIds += listOf(change.taskListLocalId, change.destinationTaskListLocalId)
+            if (isRefused && change.taskRemoteId == null) {
+                change.taskLocalId?.let(refusedTaskIds::add)
+                if (change.type == Type.CreateTaskList) {
+                    refusedTaskListIds += change.taskListLocalId
+                }
+            } else if (change.type == Type.MoveTask) {
+                isMoveWaiting = true
+                change.destinationTaskListLocalId?.let(waitingDestinationIds::add)
+            }
+            when (change.type) {
+                Type.CreateTaskList -> missingTaskListIds += change.taskListLocalId
+                Type.CreateTask, Type.MoveTask -> change.taskLocalId?.let(misplacedTaskIds::add)
+                Type.RenameTaskList -> waitingRenamingIds += change.taskListLocalId
+                Type.DeleteTaskList, Type.EditTask, Type.SetTaskCompletion, Type.DeleteTask -> Unit
+            }
+        }
+        !isWaiting
+    }
+}
+
+private val PendingChangeEntity.isAboutExistingTask: Boolean
+    get() = when (type) {
+        Type.EditTask, Type.SetTaskCompletion, Type.MoveTask, Type.DeleteTask -> true
+        Type.CreateTask -> parentTaskLocalId != null
+        Type.CreateTaskList, Type.RenameTaskList, Type.DeleteTaskList -> false
+    }
+
+private val PendingChangeEntity.appliesToSubtasks: Boolean
+    get() = when (type) {
+        Type.DeleteTaskList, Type.DeleteTask -> true
+        Type.SetTaskCompletion -> isCompleted
+        Type.MoveTask -> destinationTaskListLocalId != null
+        Type.CreateTaskList, Type.RenameTaskList, Type.CreateTask, Type.EditTask -> false
+    }
+
+private fun List<PendingChangeEntity>.hasNewerContent(change: PendingChangeEntity) = any { other ->
+    !other.isRejected && other.id > change.id && when (change.type) {
+        Type.CreateTaskList, Type.RenameTaskList -> other.type == Type.RenameTaskList && other.taskListLocalId == change.taskListLocalId
+        Type.CreateTask, Type.EditTask -> other.type == Type.EditTask && other.taskLocalId == change.taskLocalId
+        Type.DeleteTaskList, Type.SetTaskCompletion, Type.MoveTask, Type.DeleteTask -> false
+    }
+}

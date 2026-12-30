@@ -89,6 +89,14 @@ class TaskRepositoryConflictSyncTest {
     }
 
     @Test
+    fun `edit and remote move to another list are both kept`() = runSyncTest(flatTasks) {
+        offline { updateTaskTitle(taskId("t1"), "local") }
+        otherDevice.moveTask("t1", destinationTaskListTitle = "B")
+
+        assertStateAfterSync("A[t2, t3] B[local]")
+    }
+
+    @Test
     fun `completion and remote edit are both kept`() = runSyncTest(flatTasks) {
         offline { toggleTaskCompletionState(taskId("t1")) }
         otherDevice.renameTask("t1", "remote")

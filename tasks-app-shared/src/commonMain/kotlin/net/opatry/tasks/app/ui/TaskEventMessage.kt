@@ -23,6 +23,8 @@
 package net.opatry.tasks.app.ui
 
 import net.opatry.tasks.resources.Res
+import net.opatry.tasks.resources.task_event_error_sync_change_delayed
+import net.opatry.tasks.resources.task_event_error_sync_change_rejected
 import net.opatry.tasks.resources.task_event_error_task_create
 import net.opatry.tasks.resources.task_event_error_task_create_child
 import net.opatry.tasks.resources.task_event_error_task_delete
@@ -41,6 +43,9 @@ import org.jetbrains.compose.resources.StringResource
 
 val TaskEvent.Error.asLabel: StringResource
     get() = when (this) {
+        TaskEvent.Error.Sync.ChangeRejected -> Res.string.task_event_error_sync_change_rejected
+        TaskEvent.Error.Sync.ChangeDelayed -> Res.string.task_event_error_sync_change_delayed
+
         TaskEvent.Error.Task.Create -> Res.string.task_event_error_task_create
         TaskEvent.Error.Task.CreateChild -> Res.string.task_event_error_task_create_child
         TaskEvent.Error.Task.Delete -> Res.string.task_event_error_task_delete

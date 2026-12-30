@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -44,6 +45,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,14 +68,20 @@ import net.opatry.tasks.app.ui.component.ProfileIconTestTag.LOADING_INDICATOR
 import net.opatry.tasks.app.ui.component.ProfileIconTestTag.PROFILE_MENU_TOGGLE
 import net.opatry.tasks.app.ui.component.ProfileIconTestTag.SIGN_IN_EXPLANATION
 import net.opatry.tasks.app.ui.component.ProfileIconTestTag.SIGN_OUT_BUTTON
+import net.opatry.tasks.app.ui.component.ProfileIconTestTag.SIGN_OUT_CANCEL_BUTTON
+import net.opatry.tasks.app.ui.component.ProfileIconTestTag.SIGN_OUT_CONFIRM_BUTTON
 import net.opatry.tasks.app.ui.component.ProfileIconTestTag.UNSIGNED_ICON
 import net.opatry.tasks.app.ui.component.ProfileIconTestTag.USER_EMAIL
 import net.opatry.tasks.app.ui.component.ProfileIconTestTag.USER_NAME
 import net.opatry.tasks.app.ui.tooling.TaskfolioThemedPreview
 import net.opatry.tasks.resources.Res
+import net.opatry.tasks.resources.dialog_cancel
 import net.opatry.tasks.resources.profile_popup_no_email
 import net.opatry.tasks.resources.profile_popup_sign_explanation
 import net.opatry.tasks.resources.profile_popup_sign_out
+import net.opatry.tasks.resources.sign_out_confirm_dialog_confirm
+import net.opatry.tasks.resources.sign_out_confirm_dialog_message
+import net.opatry.tasks.resources.sign_out_confirm_dialog_title
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 
@@ -87,17 +95,21 @@ internal object ProfileIconTestTag {
     const val USER_NAME = "PROFILE_ICON_USER_NAME"
     const val USER_EMAIL = "PROFILE_ICON_USER_EMAIL"
     const val SIGN_OUT_BUTTON = "PROFILE_ICON_SIGN_OUT_BUTTON"
+    const val SIGN_OUT_CONFIRM_BUTTON = "PROFILE_ICON_SIGN_OUT_CONFIRM_BUTTON"
+    const val SIGN_OUT_CANCEL_BUTTON = "PROFILE_ICON_SIGN_OUT_CANCEL_BUTTON"
     const val SIGN_IN_EXPLANATION = "PROFILE_ICON_SIGN_IN_EXPLANATION"
 }
 
 @Composable
 fun ProfileIcon(viewModel: UserViewModel) {
     val userState by viewModel.state.collectAsStateWithLifecycle(null)
+    val hasUnsentChanges by viewModel.hasUnsentChanges.collectAsStateWithLifecycle(false)
     var showUserMenu by remember { mutableStateOf(false) }
 
     ProfileIcon(
         userState = userState,
         showUserMenu = showUserMenu,
+        hasUnsentChanges = hasUnsentChanges,
         onExpand = {
             showUserMenu = true
         },
@@ -123,11 +135,44 @@ fun ProfileIcon(viewModel: UserViewModel) {
 fun ProfileIcon(
     userState: UserState?,
     showUserMenu: Boolean = false,
+    hasUnsentChanges: Boolean = false,
     onExpand: () -> Unit = {},
     onCollapse: () -> Unit = {},
     onSignOut: () -> Unit = {},
     authorizeButton: @Composable ColumnScope.() -> Unit,
 ) {
+    var showSignOutConfirmation by remember { mutableStateOf(false) }
+
+    if (showSignOutConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showSignOutConfirmation = false },
+            title = {
+                Text(stringResource(Res.string.sign_out_confirm_dialog_title))
+            },
+            text = {
+                Text(stringResource(Res.string.sign_out_confirm_dialog_message))
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showSignOutConfirmation = false },
+                    modifier = Modifier.testTag(SIGN_OUT_CANCEL_BUTTON),
+                ) {
+                    Text(stringResource(Res.string.dialog_cancel))
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showSignOutConfirmation = false
+                        onSignOut()
+                    },
+                    modifier = Modifier.testTag(SIGN_OUT_CONFIRM_BUTTON),
+                ) {
+                    Text(stringResource(Res.string.sign_out_confirm_dialog_confirm))
+                }
+            },
+        )
+    }
 
     IconButton(
         onClick = onExpand,
@@ -198,12 +243,18 @@ fun ProfileIcon(
 
                                         Spacer(Modifier.size(8.dp))
                                         Button(
-                                            onClick = onSignOut,
+                                            onClick = {
+                                                if (hasUnsentChanges) {
+                                                    onCollapse()
+                                                    showSignOutConfirmation = true
+                                                } else {
+                                                    onSignOut()
+                                                }
+                                            },
                                             modifier = Modifier
                                                 .align(Alignment.CenterHorizontally)
                                                 .testTag(SIGN_OUT_BUTTON),
                                         ) {
-                                            // TODO confirmation dialog?
                                             Text(stringResource(Res.string.profile_popup_sign_out))
                                         }
                                     }

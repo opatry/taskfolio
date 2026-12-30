@@ -25,6 +25,7 @@ package net.opatry.tasks.data.util
 import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Instant
 
 /** Clock moving forward by one second at each call, so that two events never share the same date. */
@@ -33,4 +34,8 @@ class TickingClock(start: Instant = Instant.parse("2026-01-01T00:00:00Z")) : Clo
     private val seconds = AtomicLong(start.epochSeconds)
 
     override fun now(): Instant = Instant.fromEpochSeconds(seconds.addAndFetch(1))
+
+    fun advanceBy(duration: Duration) {
+        seconds.addAndFetch(duration.inWholeSeconds)
+    }
 }

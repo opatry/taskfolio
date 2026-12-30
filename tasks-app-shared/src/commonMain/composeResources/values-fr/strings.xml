@@ -43,6 +43,9 @@
     <string name="profile_popup_no_email">Aucune information sur l'email</string>
     <string name="profile_popup_sign_explanation">Connectez-vous et autorisez l'accès à vos tâches Google pour activer la synchronisation.</string>
     <string name="profile_popup_sign_out">Déconnexion</string>
+    <string name="sign_out_confirm_dialog_title">Modifications non synchronisées</string>
+    <string name="sign_out_confirm_dialog_message">Certaines modifications n'ont pas encore été envoyées à Google Tasks. Elles seront perdues si vous vous déconnectez maintenant.</string>
+    <string name="sign_out_confirm_dialog_confirm">Se déconnecter quand même</string>
 
     <string name="task_lists_screen_default_task_list_title">Mes tâches</string>
     <string name="task_lists_screen_empty_state_no_selection_title">Aucune liste de tâches sélectionnée</string>
@@ -78,6 +81,8 @@
     <string name="task_list_pane_completed_date_label">Completée le : %1$s</string>
     <string name="task_list_pane_delete_task_icon_content_desc">Supprimer la tâche</string>
     <string name="task_list_pane_task_options_icon_content_desc">Options de la tâche</string>
+    <string name="task_event_error_sync_change_rejected">Google Tasks a refusé une modification</string>
+    <string name="task_event_error_sync_change_delayed">Certaines modifications ne peuvent pas être synchronisées pour le moment, une nouvelle tentative aura lieu plus tard</string>
     <string name="task_event_error_task_create">Une erreur est survenue lors de la création de la tâche</string>
     <string name="task_event_error_task_create_child">Une erreur est survenue lors de la création de la sous-tâche</string>
     <string name="task_event_error_task_delete">Une erreur est survenue lors de la suppression de la tâche</string>

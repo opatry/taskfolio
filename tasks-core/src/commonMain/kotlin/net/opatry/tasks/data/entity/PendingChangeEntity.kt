@@ -45,6 +45,9 @@ import kotlin.time.Instant
  * @property isCompleted For [Type.SetTaskCompletion].
  * @property isAttempted For [Type.CreateTaskList] & [Type.CreateTask], it was already sent but the outcome is unknown.
  * It might exist remotely, with the exact same content.
+ * @property isRejected Refused by Google Tasks, it's only sent again along with a newer content.
+ * @property failureCount How many times Google Tasks failed to apply it.
+ * @property nextAttemptDate When to send it again after too many failures.
  */
 @Entity(tableName = "pending_change")
 data class PendingChangeEntity(
@@ -91,6 +94,12 @@ data class PendingChangeEntity(
     val isCompleted: Boolean = false,
     @ColumnInfo(name = "is_attempted", defaultValue = "0")
     val isAttempted: Boolean = false,
+    @ColumnInfo(name = "is_rejected", defaultValue = "0")
+    val isRejected: Boolean = false,
+    @ColumnInfo(name = "failure_count", defaultValue = "0")
+    val failureCount: Int = 0,
+    @ColumnInfo(name = "next_attempt_date")
+    val nextAttemptDate: Instant? = null,
 ) {
     enum class Type {
         CreateTaskList,

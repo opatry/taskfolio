@@ -26,7 +26,9 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
 import net.opatry.tasks.data.entity.PendingChangeEntity
+import kotlin.time.Instant
 
 @Dao
 interface PendingChangeDao {
@@ -45,8 +47,20 @@ interface PendingChangeDao {
     @Query("SELECT EXISTS(SELECT 1 FROM pending_change)")
     suspend fun hasAny(): Boolean
 
+    @Query("SELECT EXISTS(SELECT 1 FROM pending_change)")
+    fun hasAnyAsFlow(): Flow<Boolean>
+
     @Query("UPDATE pending_change SET is_attempted = false WHERE id = :id")
     suspend fun clearAttempt(id: Long)
+
+    @Query("UPDATE pending_change SET is_rejected = true WHERE id IN (:ids)")
+    suspend fun reject(ids: List<Long>)
+
+    @Query("UPDATE pending_change SET failure_count = :failureCount, next_attempt_date = :nextAttemptDate WHERE id = :id")
+    suspend fun setFailure(id: Long, failureCount: Int, nextAttemptDate: Instant?)
+
+    @Query("DELETE FROM pending_change")
+    suspend fun deleteAll()
 
     @Query("DELETE FROM pending_change WHERE id IN (:ids)")
     suspend fun delete(ids: List<Long>)

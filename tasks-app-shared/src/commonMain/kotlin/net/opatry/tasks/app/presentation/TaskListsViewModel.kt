@@ -54,6 +54,7 @@ import net.opatry.tasks.app.presentation.model.TaskListUIModel
 import net.opatry.tasks.app.presentation.model.TaskUIModel
 import net.opatry.tasks.app.presentation.model.compareTo
 import net.opatry.tasks.app.ui.TaskEvent
+import net.opatry.tasks.data.SyncIssue
 import net.opatry.tasks.data.TaskListSorting
 import net.opatry.tasks.data.TaskRepository
 import net.opatry.tasks.data.model.TaskDataModel
@@ -157,6 +158,19 @@ class TaskListsViewModel(
 
     private val autoRefreshIsEnabled = MutableStateFlow(false)
     private var autoRefreshJob: Job? = null
+
+    init {
+        viewModelScope.launch {
+            taskRepository.syncIssues.collect { issue ->
+                _eventFlow.emit(
+                    when (issue) {
+                        SyncIssue.ChangeRejected -> TaskEvent.Error.Sync.ChangeRejected
+                        SyncIssue.ChangeDelayed -> TaskEvent.Error.Sync.ChangeDelayed
+                    }
+                )
+            }
+        }
+    }
 
     fun enableAutoRefresh(enabled: Boolean) {
         autoRefreshIsEnabled.value = enabled

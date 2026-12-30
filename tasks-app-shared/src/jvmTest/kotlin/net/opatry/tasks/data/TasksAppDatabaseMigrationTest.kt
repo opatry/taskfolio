@@ -34,7 +34,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-private const val LATEST_VERSION = 5
+private const val LATEST_VERSION = 6
 
 class TasksAppDatabaseMigrationTest {
     private val databasePath = Files.createTempFile("tasks", ".db").also { it.deleteIfExists() }

@@ -35,6 +35,7 @@ import net.opatry.tasks.NowProvider
 import net.opatry.tasks.TokenCache
 import net.opatry.tasks.app.presentation.UserState
 import net.opatry.tasks.app.presentation.UserViewModel
+import net.opatry.tasks.data.TaskRepository
 import net.opatry.tasks.data.UserDao
 import net.opatry.tasks.data.entity.UserEntity
 import net.opatry.test.MainDispatcherRule
@@ -46,6 +47,7 @@ import org.mockito.BDDMockito.then
 import org.mockito.InjectMocks
 import org.mockito.Mock
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
 import org.mockito.junit.MockitoJUnitRunner
 import kotlin.test.assertEquals
@@ -72,6 +74,9 @@ class UserViewModelTest {
 
     @Mock
     private lateinit var logger: Logger
+
+    @Mock
+    private lateinit var taskRepository: TaskRepository
 
     @InjectMocks
     private lateinit var viewModel: UserViewModel
@@ -236,6 +241,7 @@ class UserViewModelTest {
         advanceUntilIdle()
 
         verify(credentialsStorage).store(TokenCache())
+        verify(taskRepository).discardUnsentChanges()
         verify(userDao).clearAllSignedInStatus()
         assertEquals(UserState.Unsigned, viewModel.state.value)
     }
@@ -278,5 +284,46 @@ class UserViewModelTest {
         advanceUntilIdle()
 
         assertEquals(UserState.SignedIn("name"), viewModel.state.value)
+    }
+
+    private suspend fun signInAfter(previousUserId: String?) {
+        given(nowProvider.now()).willReturn(Instant.fromEpochSeconds(0))
+        given(userDao.getCurrentUser()).willReturn(previousUserId?.let { UserEntity(remoteId = it, name = "name") })
+        given(userInfoApi.getUserInfo()).willReturn(UserInfo(id = "id", name = "name"))
+
+        viewModel.signIn(
+            GoogleAuthenticator.OAuthToken(
+                accessToken = "accessToken",
+                expiresIn = 10L,
+                idToken = "idToken",
+                refreshToken = "refreshToken",
+                scope = "scope",
+                tokenType = GoogleAuthenticator.OAuthToken.TokenType.Bearer,
+            )
+        )
+    }
+
+    @Test
+    fun `signIn with another account discards unsent changes`() = runTest {
+        signInAfter(previousUserId = "otherId")
+        advanceUntilIdle()
+
+        verify(taskRepository).discardUnsentChanges()
+    }
+
+    @Test
+    fun `signIn again with the same account keeps unsent changes`() = runTest {
+        signInAfter(previousUserId = "id")
+        advanceUntilIdle()
+
+        verify(taskRepository, never()).discardUnsentChanges()
+    }
+
+    @Test
+    fun `signIn for the first time keeps unsent changes`() = runTest {
+        signInAfter(previousUserId = null)
+        advanceUntilIdle()
+
+        verify(taskRepository, never()).discardUnsentChanges()
     }
 }

@@ -31,7 +31,6 @@ import net.opatry.tasks.data.TasksAppDatabase
 import net.opatry.tasks.data.model.TaskDataModel
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
-import kotlin.time.Clock
 
 internal val flatTasks: InMemoryGoogleTasks.() -> Unit = {
     seedTaskList("A") {
@@ -82,7 +81,7 @@ internal fun runSyncTest(
 internal class SyncTestScope(
     val testScope: TestScope,
     val database: TasksAppDatabase,
-    private val clock: Clock,
+    val clock: TickingClock,
     repository: TaskRepository,
     val app: InMemoryGoogleTasks.Connection,
     val otherDevice: OtherDevice,

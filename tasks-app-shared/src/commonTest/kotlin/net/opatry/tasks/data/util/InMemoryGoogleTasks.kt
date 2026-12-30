@@ -53,7 +53,8 @@ import kotlin.time.Instant
  * - `parent`, `position` and `updated` can't be written, the time part of `due` is dropped,
  * - an id which was never valid is rejected with a 400, the one of a missing task (deleted, hidden, in another list) with a 404,
  * - tasks can be nested deeper than one level,
- * - the default task list (the first one seeded) can't be deleted.
+ * - the default task list (the first one seeded) can't be deleted,
+ * - titles are limited to 1024 characters.
  *
  * Assumption, not verified on the real API: subtasks of a task moved under a completed task are completed too.
  */
@@ -146,6 +147,12 @@ class InMemoryGoogleTasks(private val clock: Clock = Clock.System) {
         tasksApiException(400, "invalid", "Invalid ID")
     }
 
+    private fun checkTitle(title: String) {
+        if (title.length > 1024) {
+            throw tasksApiException(400, "invalid", "Title is too long")
+        }
+    }
+
     private fun StoredTaskList.touch() {
         info = info.copy(updatedDate = clock.now(), etag = "etag-${nextRevision()}")
     }
@@ -195,6 +202,7 @@ class InMemoryGoogleTasks(private val clock: Clock = Clock.System) {
     private fun StoredTaskList.positioned(taskId: String): Task = positionedTasks().first { it.id == taskId }
 
     private fun createTaskList(title: String, isDefault: Boolean = false): TaskList {
+        checkTitle(title)
         val id = nextRevision()
         val taskList = TaskList(
             // TaskRepository relies on id length to find the default task list
@@ -232,6 +240,7 @@ class InMemoryGoogleTasks(private val clock: Clock = Clock.System) {
     // region Operations
 
     private fun insertTask(taskListId: String, task: Task, parentTaskId: String?, previousTaskId: String?): Task {
+        checkTitle(task.title)
         val taskList = findTaskList(taskListId)
         taskList.checkDestination(parentTaskId, previousTaskId)
         val isParentCompleted = parentTaskId != null && taskList.findTask(parentTaskId).isCompleted
@@ -255,6 +264,7 @@ class InMemoryGoogleTasks(private val clock: Clock = Clock.System) {
     }
 
     private fun updateTask(taskListId: String, taskId: String, task: Task): Task {
+        checkTitle(task.title)
         val taskList = findTaskList(taskListId)
         val initialTask = taskList.findTask(taskId).let {
             if (it.isDeleted && !task.isDeleted) taskList.restore(it) else it
@@ -363,6 +373,7 @@ class InMemoryGoogleTasks(private val clock: Clock = Clock.System) {
     }
 
     private fun updateTaskList(taskListId: String, title: String): TaskList {
+        checkTitle(title)
         val taskList = findTaskList(taskListId)
         taskList.info = taskList.info.copy(title = title)
         taskList.touch()

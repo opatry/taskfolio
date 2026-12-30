@@ -23,6 +23,7 @@
 package net.opatry.tasks.data
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.mapLatest
 import net.opatry.google.tasks.TaskListsApi
@@ -208,6 +209,14 @@ class TaskRepository(
         }
 
     suspend fun sync() = taskSynchronizer.sync()
+
+    /** Something prevents a local change from being synced, although Google Tasks is reachable. */
+    val syncIssues: Flow<SyncIssue> = taskSynchronizer.issues
+
+    val hasUnsentChanges: Flow<Boolean> = taskSynchronizer.hasPendingChanges
+
+    /** Forgets local changes not sent yet, including tasks and task lists which were never created remotely. */
+    suspend fun discardUnsentChanges() = taskSynchronizer.discardPendingChanges()
 
     /** Applies a change locally and keeps track of it as a whole, then sends it if possible. */
     private suspend fun <R> applyChange(change: suspend (date: Instant) -> R): R {

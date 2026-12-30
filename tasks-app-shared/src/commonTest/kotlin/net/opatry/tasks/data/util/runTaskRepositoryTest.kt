@@ -98,6 +98,7 @@ internal fun createTaskRepository(
             transactionRunner,
             connection.taskListsApi,
             connection.tasksApi,
+            NowProvider(clock::now),
         ),
     )
 }
