@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - 'assets/**'
+      - 'fastlane/metadata/store/en-US/images/phoneScreenshots/**'
       - 'website/**'
   workflow_dispatch:
 

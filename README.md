@@ -38,8 +38,8 @@ Refer to the root project's [`build.gradle.kts`](build.gradle.kts#L55-L90) for d
 
 > I set out to revisit the classical TODO app, ‘local-first’ syncing with Google Tasks—aiming for an <abbr title="Minimum Viable Experience">MVE</abbr> in 2 weeks, focusing on the 80/20 rule to nail the essentials.
 
-| ![](assets/screens/task_lists_light.png) | ![](assets/screens/groceries_light.png) | ![](assets/screens/add_task_light.png) | ![](assets/screens/home_dark.png)  |
-| --------------------------------------- |--------------------------------------- | ---------------------------------- | ---------------------------------- |
+| ![Task lists](fastlane/metadata/store/en-US/images/phoneScreenshots/1_lists.png) | ![Tasks by due date](fastlane/metadata/store/en-US/images/phoneScreenshots/2_work.png) | ![Subtasks](fastlane/metadata/store/en-US/images/phoneScreenshots/3_subtasks.png) | ![Task editor](fastlane/metadata/store/en-US/images/phoneScreenshots/4_edit.png) | ![All tasks complete](fastlane/metadata/store/en-US/images/phoneScreenshots/5_done.png) | ![Dark mode](fastlane/metadata/store/en-US/images/phoneScreenshots/6_dark.png) |
+| --- | --- | --- | --- | --- | --- |
 
 [![Taskfolio on Play Store](assets/GetItOnGooglePlay_Badge_Web_color_English.png)](https://play.google.com/store/apps/details?id=net.opatry.tasks.app)
 

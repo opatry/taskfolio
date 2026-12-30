@@ -169,6 +169,12 @@ dependencies {
 
     androidTestImplementation(libs.androidx.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.espresso) {
+        because("the version brought by Compose crashes on API 37")
+    }
+    androidTestImplementation(project(":tasks-core")) {
+        because("the store screenshots are captured with tasks written to the local database")
+    }
 }
 
 aboutLibraries {
