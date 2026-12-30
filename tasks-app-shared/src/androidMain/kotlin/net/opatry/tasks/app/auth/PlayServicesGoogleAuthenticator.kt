@@ -31,10 +31,8 @@ import io.ktor.client.call.body
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.CurlUserAgent
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.client.request.parameter
-import io.ktor.client.request.post
-import io.ktor.http.ContentType
-import io.ktor.http.contentType
+import io.ktor.client.request.forms.submitForm
+import io.ktor.http.parameters
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.withTimeout
 import net.opatry.google.auth.GoogleAuthenticator
@@ -105,23 +103,24 @@ class PlayServicesGoogleAuthenticator(
     }
 
     override suspend fun getToken(grant: GoogleAuthenticator.Grant): GoogleAuthenticator.OAuthToken {
-        val response = httpClient.post(config.tokenUri) {
-            parameter("client_id", config.clientId)
-            parameter("client_secret", config.clientSecret)
-            parameter("grant_type", grant.type)
-            when (grant) {
-                is GoogleAuthenticator.Grant.AuthorizationCode -> {
-                    parameter("code", grant.code)
-                    // TODO PKCE "code_verifier"
-                    parameter("redirect_uri", config.redirectUrl)
-                }
+        // the URL is part of errors and logs, secrets must only be in the body
+        val response = httpClient.submitForm(
+            url = config.tokenUri,
+            formParameters = parameters {
+                append("client_id", config.clientId)
+                append("client_secret", config.clientSecret)
+                append("grant_type", grant.type)
+                when (grant) {
+                    is GoogleAuthenticator.Grant.AuthorizationCode -> {
+                        append("code", grant.code)
+                        // TODO PKCE "code_verifier"
+                        append("redirect_uri", config.redirectUrl)
+                    }
 
-                is GoogleAuthenticator.Grant.RefreshToken -> {
-                    parameter("refresh_token", grant.refreshToken)
+                    is GoogleAuthenticator.Grant.RefreshToken -> append("refresh_token", grant.refreshToken)
                 }
-            }
-            contentType(ContentType.Application.FormUrlEncoded)
-        }
+            },
+        )
 
         return response.body()
     }

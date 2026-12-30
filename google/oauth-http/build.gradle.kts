@@ -38,5 +38,9 @@ kotlin {
             implementation(libs.ktor.server.htmlBuilder)
             implementation(libs.ktor.server.statusPages)
         }
+
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+        }
     }
 }
