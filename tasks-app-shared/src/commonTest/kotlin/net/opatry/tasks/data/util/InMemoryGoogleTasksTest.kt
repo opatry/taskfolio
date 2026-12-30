@@ -1,0 +1,346 @@
+/*
+ * Copyright (c) 2026 Olivier Patry
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining
+ * a copy of this software and associated documentation files (the "Software"),
+ * to deal in the Software without restriction, including without limitation
+ * the rights to use, copy, modify, merge, publish, distribute, sublicense,
+ * and/or sell copies of the Software, and to permit persons to whom the Software
+ * is furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+ * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+ * OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+ * IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+ * CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+ * TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE
+ * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+package net.opatry.tasks.data.util
+
+import kotlinx.coroutines.test.runTest
+import kotlinx.io.IOException
+import net.opatry.google.tasks.TasksApi
+import net.opatry.google.tasks.TasksApiException
+import net.opatry.google.tasks.listAll
+import net.opatry.google.tasks.model.Task
+import net.opatry.google.tasks.model.TaskList
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+
+/** Ensures the fake backend honors the Google Tasks behavior described in `sync_checklist.md`. */
+class InMemoryGoogleTasksTest {
+    private val connection = InMemoryGoogleTasks(TickingClock())
+        .seedTaskList("A") {
+            task("parent") {
+                task("child1") { task("grandchild") }
+                task("child2")
+            }
+            task("other")
+        }
+        .seedTaskList("B") { task("b") }
+        .connect()
+
+    private val api = connection.tasksApi
+
+    private suspend fun taskListId(title: String) = connection.taskListsApi.listAll().first { it.title == title }.id
+
+    private suspend fun tasks(taskListTitle: String, showDeleted: Boolean = false) =
+        api.listAll(taskListId(taskListTitle), showHidden = true, showDeleted = showDeleted)
+
+    private suspend fun task(title: String, taskListTitle: String = "A") =
+        tasks(taskListTitle, showDeleted = true).first { it.title == title }
+
+    private suspend fun taskListDate(title: String) = connection.taskListsApi.get(taskListId(title)).updatedDate
+
+    private suspend fun TasksApi.complete(title: String): Task =
+        update(taskListId("A"), task(title).id, task(title).copy(status = Task.Status.Completed))
+
+    private suspend fun TasksApi.reopen(title: String): Task =
+        update(taskListId("A"), task(title).id, task(title).copy(status = Task.Status.NeedsAction, completedDate = null))
+
+    private suspend fun assertApiError(code: Int, block: suspend () -> Unit) {
+        assertEquals(code, assertFailsWith<TasksApiException> { block() }.errorResponse.error.code)
+    }
+
+    private fun Int.asPosition() = toString().padStart(20, '0')
+
+    @Test
+    fun `connections share the same account`() = runTest {
+        val account = InMemoryGoogleTasks()
+        val taskList = account.connect().taskListsApi.insert(TaskList("list"))
+        account.connect().tasksApi.insert(taskList.id, Task("task"))
+
+        assertEquals("task", account.connect().tasksApi.listAll(taskList.id).single().title)
+    }
+
+    @Test
+    fun `insert puts task first or after previous task`() = runTest {
+        val listId = taskListId("A")
+        val first = api.insert(listId, Task("first"))
+        val second = api.insert(listId, Task("second"), previousTaskId = first.id)
+
+        assertEquals(0.asPosition(), first.position)
+        assertEquals(1.asPosition(), second.position)
+        assertEquals(2.asPosition(), task("parent").position)
+        assertEquals(0.asPosition(), task("child1").position, "subtasks have their own positions")
+    }
+
+    @Test
+    fun `insert under or after an invalid task is rejected`() = runTest {
+        val listId = taskListId("A")
+        val childId = task("child1").id
+        val otherListTaskId = task("b", "B").id
+
+        assertApiError(400) { api.insert(listId, Task("x"), parentTaskId = "unknown") }
+        assertApiError(400) { api.insert(listId, Task("x"), parentTaskId = otherListTaskId) }
+        assertApiError(400) { api.insert(listId, Task("x"), previousTaskId = childId) }
+        assertApiError(404) { api.insert("unknown", Task("x")) }
+    }
+
+    @Test
+    fun `update ignores read only fields and drops due time`() = runTest {
+        val child = task("child2")
+
+        val updated = api.update(
+            taskListId("A"),
+            child.id,
+            Task("edited", notes = "notes", dueDate = Instant.parse("2026-03-04T15:16:17Z")).copy(position = "42"),
+        )
+
+        assertEquals("edited", updated.title)
+        assertEquals("notes", updated.notes)
+        assertEquals(Instant.parse("2026-03-04T00:00:00Z"), updated.dueDate)
+        assertEquals(child.id, updated.id)
+        assertEquals(child.parent, updated.parent)
+        assertEquals(child.position, updated.position)
+        assertNotEquals(child.etag, updated.etag)
+    }
+
+    @Test
+    fun `update clears omitted fields`() = runTest {
+        val listId = taskListId("A")
+        val id = task("other").id
+        api.update(listId, id, Task("other", notes = "notes", dueDate = Instant.parse("2026-03-04T00:00:00Z")))
+
+        val updated = api.update(listId, id, Task("other"))
+
+        assertNull(updated.notes)
+        assertNull(updated.dueDate)
+    }
+
+    @Test
+    fun `update of an unknown task is rejected`() = runTest {
+        assertApiError(404) { api.update(taskListId("A"), "unknown", Task("x")) }
+    }
+
+    @Test
+    fun `edit changes task date but not list date`() = runTest {
+        val initialTask = task("other")
+        val initialListDate = taskListDate("A")
+
+        api.update(taskListId("A"), initialTask.id, Task("edited"))
+
+        assertTrue(task("edited").updatedDate > initialTask.updatedDate)
+        assertEquals(initialListDate, taskListDate("A"))
+    }
+
+    @Test
+    fun `reorder changes list date but not task dates`() = runTest {
+        val initialDates = tasks("A").associate { it.id to it.updatedDate }
+        val initialListDate = taskListDate("A")
+
+        api.move(taskListId("A"), task("other").id)
+
+        assertEquals(initialDates, tasks("A").associate { it.id to it.updatedDate })
+        assertTrue(taskListDate("A") > initialListDate)
+        assertEquals(0.asPosition(), task("other").position)
+        assertEquals(1.asPosition(), task("parent").position)
+    }
+
+    @Test
+    fun `move down puts task right after previous task`() = runTest {
+        val listId = taskListId("B")
+        val y = api.insert(listId, Task("y"))
+        val x = api.insert(listId, Task("x"))
+
+        api.move(listId, x.id, previousTaskId = y.id)
+
+        assertContentEquals(listOf("y", "x", "b"), tasks("B").sortedBy(Task::position).map(Task::title))
+    }
+
+    @Test
+    fun `move to another list carries descendants with same ids and no tombstone`() = runTest {
+        val initialTasks = tasks("A").associateBy(Task::title)
+        val initialListDates = listOf(taskListDate("A"), taskListDate("B"))
+
+        api.move(taskListId("A"), initialTasks.getValue("parent").id, destinationTaskListId = taskListId("B"))
+
+        assertContentEquals(listOf("other"), tasks("A", showDeleted = true).map(Task::title))
+        listOf("parent", "child1", "child2", "grandchild").forEach { title ->
+            val initialTask = initialTasks.getValue(title)
+            val movedTask = task(title, "B")
+            assertEquals(initialTask.id, movedTask.id)
+            assertEquals(initialTask.parent, movedTask.parent)
+            assertTrue(movedTask.updatedDate > initialTask.updatedDate)
+        }
+        assertEquals(0.asPosition(), task("parent", "B").position)
+        assertTrue(taskListDate("A") > initialListDates[0])
+        assertTrue(taskListDate("B") > initialListDates[1])
+    }
+
+    @Test
+    fun `subtask moved alone to another list becomes top level`() = runTest {
+        api.move(taskListId("A"), task("child2").id, destinationTaskListId = taskListId("B"))
+
+        assertNull(task("child2", "B").parent)
+    }
+
+    @Test
+    fun `move under an invalid task is rejected`() = runTest {
+        val listId = taskListId("A")
+        val parentId = task("parent").id
+
+        assertApiError(400) { api.move(listId, parentId, parentTaskId = parentId) }
+        assertApiError(400) { api.move(listId, parentId, parentTaskId = task("child1").id) }
+        assertApiError(400) { api.move(listId, parentId, parentTaskId = "unknown") }
+        assertApiError(404) { api.move(listId, "unknown") }
+    }
+
+    @Test
+    fun `delete applies to descendants`() = runTest {
+        api.delete(taskListId("A"), task("parent").id)
+
+        assertContentEquals(listOf("other"), tasks("A").map(Task::title))
+        assertEquals(0.asPosition(), task("other").position)
+        assertTrue(listOf("parent", "child1", "child2", "grandchild").all { task(it).isDeleted })
+    }
+
+    @Test
+    fun `delete twice succeeds`() = runTest {
+        val listId = taskListId("A")
+        val id = task("other").id
+
+        api.delete(listId, id)
+        api.delete(listId, id)
+
+        assertTrue(api.get(listId, id).isDeleted)
+        assertApiError(404) { api.delete(listId, "unknown") }
+    }
+
+    @Test
+    fun `complete applies to descendants`() = runTest {
+        api.complete("parent")
+
+        assertContentEquals(listOf("other"), tasks("A").filterNot(Task::isCompleted).map(Task::title))
+    }
+
+    @Test
+    fun `reopen puts task first and leaves subtasks completed`() = runTest {
+        api.insert(taskListId("A"), Task("first"))
+        api.complete("parent")
+
+        api.reopen("parent")
+
+        assertEquals(0.asPosition(), task("parent").position)
+        assertTrue(task("child1").isCompleted)
+        assertTrue(task("child2").isCompleted)
+    }
+
+    @Test
+    fun `subtask reopened under a completed parent becomes top level for good`() = runTest {
+        api.complete("parent")
+
+        api.reopen("child2")
+        assertNull(task("child2").parent)
+        assertEquals(0.asPosition(), task("child2").position)
+
+        api.reopen("parent")
+        assertNull(task("child2").parent)
+    }
+
+    @Test
+    fun `subtask reopened under an open parent joins it but deeper tasks are flattened`() = runTest {
+        api.complete("parent")
+
+        api.reopen("parent")
+        api.reopen("child1")
+        api.reopen("grandchild")
+
+        assertEquals(task("parent").id, task("child1").parent)
+        assertNull(task("grandchild").parent)
+    }
+
+    @Test
+    fun `clear hides completed tasks`() = runTest {
+        val listId = taskListId("A")
+        api.complete("other")
+        assertFalse(task("other").isHidden)
+
+        api.clear(listId)
+
+        assertTrue(task("other").isHidden)
+        assertTrue(task("other").position.startsWith("0999"), "hidden tasks are sorted by completion date, last")
+        assertFalse("other" in api.listAll(listId).map(Task::title))
+    }
+
+    @Test
+    fun `list filters by update date`() = runTest {
+        api.update(taskListId("A"), task("other").id, Task("edited"))
+
+        val updatedTasks = api.listAll(taskListId("A"), updatedMin = task("edited").updatedDate)
+
+        assertContentEquals(listOf("edited"), updatedTasks.map(Task::title))
+    }
+
+    @Test
+    fun `list is paginated`() = runTest {
+        val listId = taskListId("B")
+        repeat(249) { api.insert(listId, Task("task$it")) }
+
+        val firstPage = api.list(listId, maxResults = 1_000)
+        assertEquals(100, firstPage.items.size)
+        assertEquals(20, api.list(listId).items.size)
+        assertEquals(250, api.listAll(listId).distinctBy(Task::id).size)
+    }
+
+    @Test
+    fun `default list can not be deleted`() = runTest {
+        assertEquals("A", connection.taskListsApi.default().title)
+        assertApiError(400) { connection.taskListsApi.delete(taskListId("A")) }
+
+        connection.taskListsApi.delete(taskListId("B"))
+        assertContentEquals(listOf("A"), connection.taskListsApi.listAll().map { it.title })
+        assertApiError(404) { connection.taskListsApi.delete("unknown") }
+    }
+
+    @Test
+    fun `network issues can happen before or after the request is applied`() = runTest {
+        val listId = taskListId("B")
+
+        connection.isNetworkAvailable = false
+        assertFailsWith<IOException> { api.insert(listId, Task("offline")) }
+        connection.isNetworkAvailable = true
+
+        connection.beforeRequest = { name, _ -> if (name == "tasks.insert") throw tasksApiException(503, "backendError") }
+        assertApiError(503) { api.insert(listId, Task("refused")) }
+        connection.beforeRequest = { _, _ -> }
+
+        connection.beforeResponse = { name, _ -> if (name == "tasks.insert") throw IOException("Timeout") }
+        assertFailsWith<IOException> { api.insert(listId, Task("lost response")) }
+        connection.beforeResponse = { _, _ -> }
+
+        assertContentEquals(listOf("lost response", "b"), tasks("B").map(Task::title))
+    }
+}

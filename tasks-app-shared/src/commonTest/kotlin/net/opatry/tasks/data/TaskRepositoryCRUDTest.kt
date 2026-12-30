@@ -467,7 +467,8 @@ class TaskRepositoryCRUDTest {
     @Test
     fun sorting_tasks_by_due_date_should_put_no_due_date_last() = runTaskRepositoryTest { repository ->
         val (taskList, task1) = repository.createAndGetTask("list", "task1")
-        val t1 = Clock.System.now() + 1.days
+        // Google Tasks only keeps the date part
+        val t1 = Instant.parse("2025-12-24T00:00:00Z")
         repository.updateTaskDueDate(task1.id, t1)
         val task2 = repository.createAndGetTask(taskList.id, "task2")
         repository.updateTaskDueDate(task2.id, null)
@@ -486,8 +487,9 @@ class TaskRepositoryCRUDTest {
     @Test
     fun indent_a_task_should_keep_its_attributes_unchanged() = runTaskRepositoryTest { repository ->
         val (taskList, task1) = repository.createAndGetTask("list", "task1")
-        val now = Clock.System.now()
-        repository.updateTask(task1.id, "updateTitle1", "updatedNotes1", now)
+        // Google Tasks only keeps the date part
+        val dueDate = Instant.parse("2025-12-24T00:00:00Z")
+        repository.updateTask(task1.id, "updateTitle1", "updatedNotes1", dueDate)
         repository.createAndGetTask(taskList.id, "task2")
 
         repository.indentTask(task1.id)
@@ -499,7 +501,7 @@ class TaskRepositoryCRUDTest {
         assertEquals(task1.id, tasks[1].id)
         assertEquals("updateTitle1", tasks[1].title)
         assertEquals("updatedNotes1", tasks[1].notes)
-        assertEquals(now, tasks[1].dueDate)
+        assertEquals(dueDate, tasks[1].dueDate)
         assertEquals(1, tasks[1].indent)
         assertEquals("00000000000000000000", tasks[1].position)
     }

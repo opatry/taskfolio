@@ -23,9 +23,8 @@
 package net.opatry.tasks.data
 
 import kotlinx.coroutines.flow.firstOrNull
-import net.opatry.tasks.data.util.InMemoryTasksApi
 import net.opatry.tasks.data.model.TaskListDataModel
-import net.opatry.tasks.data.util.InMemoryTaskListsApi
+import net.opatry.tasks.data.util.InMemoryGoogleTasks
 import net.opatry.tasks.data.util.runTaskRepositoryTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -36,19 +35,18 @@ import kotlin.test.assertNotNull
 class TaskRepositorySyncTest {
     @Test
     fun sync_remote_task_lists() {
-        val taskListsApi = InMemoryTaskListsApi("My tasks", "Other tasks")
-        val tasksApi = InMemoryTasksApi("1" to listOf("First task TODO"), "2" to listOf("Another task"))
+        val connection = InMemoryGoogleTasks()
+            .seedTaskList("My tasks") { task("First task TODO") }
+            .seedTaskList("Other tasks") { task("Another task") }
+            .connect()
 
-        runTaskRepositoryTest(taskListsApi, tasksApi) { repository ->
+        runTaskRepositoryTest(connection) { repository ->
             val initialTaskLists = repository.getTaskLists().firstOrNull()
             assertEquals(0, initialTaskLists?.size, "There shouldn't be any task list at start")
 
             repository.sync()
 
-            assertEquals(1, taskListsApi.requestCount)
-            assertContentEquals(listOf("list"), taskListsApi.requests)
-            assertEquals(2, tasksApi.requestCount)
-            assertContentEquals(listOf("list", "list"), tasksApi.requests)
+            assertContentEquals(listOf("tasklists.list", "tasks.list", "tasks.list"), connection.requests)
 
             val taskLists = repository.getTaskLists().firstOrNull()
             assertNotNull(taskLists)
@@ -67,35 +65,34 @@ class TaskRepositorySyncTest {
 
     @Test
     fun task_list_CRUD_without_network_should_create_a_local_only_task_list() {
-        val taskListsApi = InMemoryTaskListsApi()
+        val connection = InMemoryGoogleTasks().connect()
 
-        runTaskRepositoryTest(taskListsApi) { repository ->
-            taskListsApi.isNetworkAvailable = false
+        runTaskRepositoryTest(connection) { repository ->
+            connection.isNetworkAvailable = false
             repository.createTaskList("Task list")
             // TODO check remote id is null somehow
             assertEquals(1, repository.getTaskLists().firstOrNull()?.size)
         }
 
-        assertEquals(0, taskListsApi.requestCount)
+        assertContentEquals(emptyList(), connection.requests)
     }
 
     @Test
     fun local_only_task_lists_are_synced_at_next_sync() {
-        val taskListsApi = InMemoryTaskListsApi()
+        val connection = InMemoryGoogleTasks().connect()
 
-        runTaskRepositoryTest(taskListsApi) { repository ->
+        runTaskRepositoryTest(connection) { repository ->
             // for first request, no network
-            taskListsApi.isNetworkAvailable = false
+            connection.isNetworkAvailable = false
             repository.createTaskList("Task list")
             val taskList = repository.getTaskLists().firstOrNull()?.firstOrNull()
             assertNotNull(taskList)
-            assertEquals(0, taskListsApi.requestCount)
+            assertContentEquals(emptyList(), connection.requests)
 
             // network is considered back, sync should trigger fetch & push requests
-            taskListsApi.isNetworkAvailable = true
+            connection.isNetworkAvailable = true
             repository.sync()
-            assertEquals(2, taskListsApi.requestCount)
-            assertContentEquals(listOf("list", "insert"), taskListsApi.requests)
+            assertContentEquals(listOf("tasklists.list", "tasklists.insert"), connection.requests)
         }
     }
 }

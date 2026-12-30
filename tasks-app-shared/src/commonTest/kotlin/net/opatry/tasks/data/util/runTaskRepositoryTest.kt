@@ -26,8 +26,6 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
-import net.opatry.google.tasks.TaskListsApi
-import net.opatry.google.tasks.TasksApi
 import net.opatry.tasks.NowProvider
 import net.opatry.tasks.data.TaskRepository
 import kotlin.time.Clock
@@ -49,8 +47,8 @@ internal suspend fun TaskRepository.printTaskTree() {
 }
 
 internal fun runTaskRepositoryTest(
-    taskListsApi: TaskListsApi = InMemoryTaskListsApi(),
-    tasksApi: TasksApi = InMemoryTasksApi(),
+    connection: InMemoryGoogleTasks.Connection = InMemoryGoogleTasks().connect(),
+    clock: Clock = Clock.System,
     test: suspend TestScope.(TaskRepository) -> Unit
 ) = runTest {
     val db = inMemoryTasksAppDatabaseBuilder()
@@ -58,7 +56,7 @@ internal fun runTaskRepositoryTest(
         .setQueryCoroutineContext(backgroundScope.coroutineContext)
         .build()
 
-    val repository = TaskRepository(db.getTaskListDao(), db.getTaskDao(), taskListsApi, tasksApi, NowProvider(Clock.System::now))
+    val repository = TaskRepository(db.getTaskListDao(), db.getTaskDao(), connection.taskListsApi, connection.tasksApi, NowProvider(clock::now))
     try {
         test(repository)
     } catch (e: AssertionError) {
