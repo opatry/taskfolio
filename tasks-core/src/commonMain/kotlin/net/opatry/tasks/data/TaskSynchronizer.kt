@@ -22,6 +22,7 @@
 
 package net.opatry.tasks.data
 
+import io.ktor.util.network.UnresolvedAddressException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -139,10 +140,17 @@ class TaskSynchronizer(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: TasksApiException) {
+                if (e.errorResponse.error.code < 500) {
+                    clearAttempt(change)
+                }
                 if (!e.isRejection) return false
                 pendingChangeDao.delete(listOf(change.id))
             } catch (_: InvalidChangeException) {
                 pendingChangeDao.delete(listOf(change.id))
+            } catch (_: UnresolvedAddressException) {
+                // no network
+                clearAttempt(change)
+                return false
             } catch (_: Exception) {
                 // most likely no network
                 return false
@@ -150,9 +158,20 @@ class TaskSynchronizer(
         }
     }
 
+    /**
+     * The last attempt to send a creation didn't reach Google Tasks for sure.
+     *
+     * @param change The change prior to the attempt, there could already be an unknown outcome from a previous one.
+     */
+    private suspend fun clearAttempt(change: PendingChangeEntity) {
+        if (!change.isAttempted) {
+            pendingChangeDao.clearAttempt(change.id)
+        }
+    }
+
     private suspend fun send(change: PendingChangeEntity, changes: List<PendingChangeEntity>) {
         when (change.type) {
-            Type.CreateTaskList -> sendTaskListCreation(change)
+            Type.CreateTaskList -> sendTaskListCreation(change, changes)
             Type.RenameTaskList -> sendTaskListRenaming(change, changes)
             Type.DeleteTaskList -> {
                 change.taskListRemoteId?.let { taskListsApi.delete(it) }
@@ -174,8 +193,13 @@ class TaskSynchronizer(
         }
     }
 
-    private suspend fun sendTaskListCreation(change: PendingChangeEntity) {
-        val remoteTaskList = taskListsApi.insert(validate { TaskList(change.title) })
+    private suspend fun sendTaskListCreation(change: PendingChangeEntity, changes: List<PendingChangeEntity>) {
+        val taskList = validate { TaskList(change.title) }
+        val createdTaskList = if (change.isAttempted) findCreatedTaskList(change, changes) else null
+        val remoteTaskList = createdTaskList ?: run {
+            pendingChangeDao.update(change.copy(isAttempted = true))
+            taskListsApi.insert(taskList)
+        }
         onTaskListSent(listOf(change), remoteTaskList)
     }
 
@@ -194,22 +218,79 @@ class TaskSynchronizer(
         onTaskListSent(renamings, updatedTaskList)
     }
 
+    /** Ids can't be chosen, a task list unknown so far with the same title is the one already sent. */
+    private suspend fun findCreatedTaskList(change: PendingChangeEntity, changes: List<PendingChangeEntity>): TaskList? =
+        taskListsApi.listAll()
+            .filter { it.title.trim() == change.title.trim() && taskListDao.getByRemoteId(it.id) == null }
+            .firstOrNull { taskList -> changes.none { it.taskListRemoteId == taskList.id } }
+
     private suspend fun sendTaskCreation(change: PendingChangeEntity, changes: List<PendingChangeEntity>) {
         val taskListRemoteId = change.taskListRemoteId ?: return pendingChangeDao.delete(listOf(change.id))
+
+        if (change.isAttempted) {
+            // following changes, if any, weren't part of what was sent
+            val (createdTask, createdTaskListRemoteId) = withDefaultTaskListFallback(taskListRemoteId) {
+                findCreatedTask(it, change, changes)
+            }
+            if (createdTask != null) {
+                return onTaskSent(listOf(change), createdTask, createdTaskListRemoteId)
+            }
+            val uselessChanges = changes
+                .map { if (it.id == change.id) it.copy(isAttempted = false) else it }
+                .findUselessChanges()
+            if (uselessChanges.any { it.id == change.id }) {
+                return pendingChangeDao.delete(uselessChanges.map(PendingChangeEntity::id))
+            }
+        }
+
         val editions = changes.filter { it.type == Type.EditTask && it.taskLocalId == change.taskLocalId }
         val content = editions.lastOrNull() ?: change
         val task = validate { Task(title = content.title, notes = content.notes, dueDate = content.dueDate) }
-
-        val (remoteTask, finalTaskListRemoteId) = try {
-            insertTopLevelOnRejection(taskListRemoteId, task, change.parentTaskRemoteId) to taskListRemoteId
-        } catch (e: TasksApiException) {
-            if (e.errorResponse.error.code != 404) throw e
-            // the task list was deleted remotely, don't lose the task
-            val defaultTaskListRemoteId = taskListsApi.default().id
-            tasksApi.insert(defaultTaskListRemoteId, task) to defaultTaskListRemoteId
+        // keep what is sent, it's needed to recognize it later
+        transactionRunner.runInTransaction {
+            pendingChangeDao.update(
+                change.copy(
+                    title = content.title,
+                    notes = content.notes,
+                    dueDate = content.dueDate,
+                    isAttempted = true,
+                )
+            )
+            pendingChangeDao.delete(editions.map(PendingChangeEntity::id))
         }
-        onTaskSent(listOf(change) + editions, remoteTask, finalTaskListRemoteId)
+
+        val (remoteTask, finalTaskListRemoteId) = withDefaultTaskListFallback(taskListRemoteId) {
+            insertTopLevelOnRejection(it, task, change.parentTaskRemoteId)
+        }
+        onTaskSent(listOf(change), remoteTask, finalTaskListRemoteId)
     }
+
+    /** When a task list was deleted remotely, its new tasks go to the default one to not lose them. */
+    private suspend fun <R> withDefaultTaskListFallback(taskListRemoteId: String, request: suspend (String) -> R): Pair<R, String> = try {
+        request(taskListRemoteId) to taskListRemoteId
+    } catch (e: TasksApiException) {
+        if (e.errorResponse.error.code != 404) throw e
+        val defaultTaskListRemoteId = taskListsApi.default().id
+        request(defaultTaskListRemoteId) to defaultTaskListRemoteId
+    }
+
+    /** Ids can't be chosen, a task unknown so far with the same content is the one already sent. */
+    private suspend fun findCreatedTask(
+        taskListRemoteId: String,
+        change: PendingChangeEntity,
+        changes: List<PendingChangeEntity>,
+    ): Task? {
+        val remoteTasks = tasksApi.listAll(taskListRemoteId, showHidden = true, showCompleted = true)
+            .filter { it.isCreatedBy(change) && taskDao.getByRemoteId(it.id) == null }
+            .filterNot { task -> changes.any { it.taskRemoteId == task.id } }
+        // the parent task might have been deleted remotely, the task is then created as a top level one
+        return remoteTasks.firstOrNull { it.parent == change.parentTaskRemoteId }
+            ?: remoteTasks.firstOrNull { it.parent == null }
+    }
+
+    private fun Task.isCreatedBy(change: PendingChangeEntity) = title.trim() == change.title.trim()
+            && notes.orEmpty().trim() == change.notes.trim()
+            && dueDate == change.dueDate
 
     private suspend fun insertTopLevelOnRejection(taskListRemoteId: String, task: Task, parentTaskRemoteId: String?): Task = try {
         tasksApi.insert(taskListRemoteId, task, parentTaskRemoteId)

@@ -162,6 +162,7 @@ internal fun List<PendingChangeEntity>.findUselessChanges(): List<PendingChangeE
     val deletedTaskIds = filter { it.type == Type.DeleteTask }.mapNotNull(PendingChangeEntity::taskLocalId).toSet()
     val neverCreatedTaskId = firstOrNull { creation ->
         creation.type == Type.CreateTask
+                && !creation.isAttempted
                 && creation.taskLocalId in deletedTaskIds
                 && none { it.parentTaskLocalId == creation.taskLocalId || it.previousTaskLocalId == creation.taskLocalId }
     }?.taskLocalId

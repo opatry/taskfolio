@@ -34,6 +34,9 @@ interface PendingChangeDao {
     suspend fun insert(item: PendingChangeEntity): Long
 
     @Update
+    suspend fun update(item: PendingChangeEntity)
+
+    @Update
     suspend fun updateAll(items: List<PendingChangeEntity>)
 
     @Query("SELECT * FROM pending_change ORDER BY id ASC")
@@ -41,6 +44,9 @@ interface PendingChangeDao {
 
     @Query("SELECT EXISTS(SELECT 1 FROM pending_change)")
     suspend fun hasAny(): Boolean
+
+    @Query("UPDATE pending_change SET is_attempted = false WHERE id = :id")
+    suspend fun clearAttempt(id: Long)
 
     @Query("DELETE FROM pending_change WHERE id IN (:ids)")
     suspend fun delete(ids: List<Long>)

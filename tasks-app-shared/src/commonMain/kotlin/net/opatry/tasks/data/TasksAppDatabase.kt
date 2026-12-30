@@ -63,11 +63,12 @@ object Converters {
         UserEntity::class,
         PendingChangeEntity::class,
     ],
-    version = 4,
+    version = 5,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), // add user table
         AutoMigration(from = 2, to = 3), // add sorting column in task_list table
         AutoMigration(from = 3, to = 4), // add pending_change table
+        AutoMigration(from = 4, to = 5), // add is_attempted column in pending_change table
     ],
 )
 @ConstructedBy(TasksAppDatabaseConstructor::class)

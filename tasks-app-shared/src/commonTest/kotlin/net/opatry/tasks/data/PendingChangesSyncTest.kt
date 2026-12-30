@@ -193,7 +193,13 @@ class PendingChangesSyncTest {
     }
 
     @Test
-    fun `any sequence of offline changes gives the same state once synced`() {
+    fun `any sequence of offline changes gives the same state once synced`() = checkRandomChanges(lostResponseRate = 0.0)
+
+    @Test
+    fun `any sequence of offline changes gives the same state once synced even when responses are lost`() =
+        checkRandomChanges(lostResponseRate = 0.3)
+
+    private fun checkRandomChanges(lostResponseRate: Double) {
         repeat(200) { seed ->
             runSyncTest(tasksWithSubtasks) {
                 val random = Random(seed)
@@ -232,6 +238,16 @@ class PendingChangesSyncTest {
                 }
                 val expectedState = localState()
 
+                app.beforeResponse = { _, _ -> if (random.nextDouble() < lostResponseRate) throw IOException("Timeout") }
+                for (attempt in 1..200) {
+                    if (attempt > 1 && !hasPendingChanges()) break
+                    try {
+                        repository.sync()
+                    } catch (_: IOException) {
+                        // listing tasks failed
+                    }
+                }
+                app.beforeResponse = { _, _ -> }
                 repository.sync()
 
                 assertFalse(hasPendingChanges())

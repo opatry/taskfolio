@@ -117,9 +117,6 @@ class TaskRepositoryConcurrencySyncTest {
 
         createTask("A", "n")
 
-        assertStateAfterSync(
-            expected = "A[n, t1, t2, t3] B[]",
-            currently = "A[n, n, t1, t2, t3] B[]",
-        )
+        assertStateAfterSync("A[n, t1, t2, t3] B[]")
     }
 }

@@ -43,6 +43,8 @@ import kotlin.time.Instant
  * @property title New title of the task or task list, along with [notes] & [dueDate] for a task.
  * @property baseTitle Title before the change, along with [baseNotes] & [baseDueDate], to detect it was also changed remotely.
  * @property isCompleted For [Type.SetTaskCompletion].
+ * @property isAttempted For [Type.CreateTaskList] & [Type.CreateTask], it was already sent but the outcome is unknown.
+ * It might exist remotely, with the exact same content.
  */
 @Entity(tableName = "pending_change")
 data class PendingChangeEntity(
@@ -87,6 +89,8 @@ data class PendingChangeEntity(
     val baseDueDate: Instant? = null,
     @ColumnInfo(name = "is_completed", defaultValue = "0")
     val isCompleted: Boolean = false,
+    @ColumnInfo(name = "is_attempted", defaultValue = "0")
+    val isAttempted: Boolean = false,
 ) {
     enum class Type {
         CreateTaskList,

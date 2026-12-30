@@ -34,6 +34,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
+private const val LATEST_VERSION = 5
+
 class TasksAppDatabaseMigrationTest {
     private val databasePath = Files.createTempFile("tasks", ".db").also { it.deleteIfExists() }
 
@@ -68,6 +70,21 @@ class TasksAppDatabaseMigrationTest {
             connection.prepare("SELECT COUNT(*) FROM pending_change").use { statement ->
                 assertTrue(statement.step())
                 assertEquals(0, statement.getLong(0))
+            }
+        }
+    }
+
+    @Test
+    fun `migration from 4 to latest keeps pending changes`() {
+        migrationTestHelper.createDatabase(4).use { connection ->
+            connection.execSQL("INSERT INTO pending_change (type, date, task_list_local_id, title) VALUES ('CreateTask', '2025-01-01T00:00:00Z', 1, 'task')")
+        }
+
+        migrationTestHelper.runMigrationsAndValidate(LATEST_VERSION).use { connection ->
+            connection.prepare("SELECT title, is_attempted FROM pending_change").use { statement ->
+                assertTrue(statement.step())
+                assertEquals("task", statement.getText(0))
+                assertEquals(0, statement.getLong(1))
             }
         }
     }
