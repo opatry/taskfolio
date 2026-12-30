@@ -141,6 +141,7 @@ class Api:
     def __init__(self, token):
         self._token = token
         self.owned_list_ids = []
+        self.deleted_list_ids = []
         self.request_count = 0
 
     def _call(self, method, path, query=None, body=None, headers=None):
@@ -176,7 +177,7 @@ class Api:
         match = re.fullmatch(r"/users/@me/lists/([^/]+)|/lists/([^/]+)/.+", path)
         list_id = match and (match[1] or match[2])
         destination = query.get("destinationTasklist")
-        is_unknown = list_id == UNKNOWN_ID
+        is_unknown = list_id == UNKNOWN_ID or list_id in self.deleted_list_ids
         if not (list_id in self.owned_list_ids or is_unknown) or not (destination is None or destination in self.owned_list_ids):
             raise AssertionError(f"Refusing to write to a task list not created by this script: {method} {path}")
 
@@ -191,6 +192,7 @@ class Api:
         response = self._call("DELETE", f"/users/@me/lists/{list_id}")
         if response.is_success:
             self.owned_list_ids.remove(list_id)
+            self.deleted_list_ids.append(list_id)
         return response
 
     def list_date(self, list_id):
@@ -263,6 +265,8 @@ class Api:
 
 
 UNKNOWN_ID = "dW5rbm93bi1pZA"
+# same format as real ids, encodes 16 characters
+WELL_FORMED_ID = "ekFrOW1RMnhXN2VSNHRZOA"
 
 
 def parse_json(data):
@@ -392,16 +396,44 @@ def check_deletion(c):
     date = c.api.get(a, p)["updated"]
     c.accepted("deleting twice", c.api.try_delete(a, p))
     c.same("deleting twice changes the task date", True, c.api.get(a, p)["updated"] > date)
-    c.refused("deleting an unknown task", 404, c.api.try_delete(a, UNKNOWN_ID))
-
-    if c.accepted("updating a deleted task", c.api.try_update(a, p, {"title": "edited", "status": "needsAction"})):
-        updated = c.api.get(a, p)
-        c.same("updated deleted task stays deleted", ("edited", True), (updated["title"], updated.get("deleted", False)))
     c.refused("moving a deleted task", 400, c.api.try_move(a, p))
-    c.refused("updating an unknown task", 404, c.api.try_update(a, UNKNOWN_ID, {"title": "x"}))
-    c.refused("moving an unknown task", 404, c.api.try_move(a, UNKNOWN_ID))
-    response = c.api.try_patch(a, p, {"deleted": False})
-    c.info("patching deleted=false on a deleted task", f"{response}, deleted={c.api.get(a, p).get('deleted', False)}")
+    c.same("moving a deleted task doesn't restore it", True, c.api.get(a, p).get("deleted", False))
+
+    for name, code, task_id in (("malformed", 400, UNKNOWN_ID), ("missing", 404, WELL_FORMED_ID)):
+        c.refused(f"deleting a task, {name} id", code, c.api.try_delete(a, task_id))
+        c.refused(f"updating a task, {name} id", code, c.api.try_update(a, task_id, {"title": "x"}))
+        c.refused(f"moving a task, {name} id", code, c.api.try_move(a, task_id))
+    b = c.new_list()
+    c.api.delete_list(b)
+    c.refused("inserting in a deleted list", 404, c.api.try_insert(b, "n"))
+
+
+@check("G1", "Restoration")
+def check_restoration(c):
+    a = c.new_list()
+    c.api.insert(a, "z")
+    p, p1, p2 = c.family(a)
+    c.api.insert(a, "y")
+
+    def is_deleted(task_id):
+        return c.api.get(a, task_id).get("deleted", False)
+
+    c.api.delete(a, p)
+    c.api.update(a, p, {"title": "p", "deleted": True})
+    c.same("update sending deleted=true keeps the task deleted", True, is_deleted(p))
+    expect_success(c.api.try_patch(a, p, {"title": "p"}))
+    c.info("patch without the deleted field keeps the task deleted", is_deleted(p))
+    c.api.update(a, p, {"title": "p"})
+    c.same("update without the deleted field restores the task", False, is_deleted(p))
+    c.same("subtasks stay deleted", True, is_deleted(p1))
+    c.same("restored task gets its place back", "y p z", tree(c.api.list(a)))
+    c.api.update(a, p2, app_body(c.api.get(a, p2)))
+    c.same("subtask restored by the app is under its parent", "y p >p2 z", tree(c.api.list(a)))
+    c.api.delete(a, p)
+    c.api.update(a, p1, {"title": "p1"})
+    c.info("subtask restored while its parent is deleted", {
+        "parent kept": c.api.get(a, p1).get("parent") == p, "parent deleted": is_deleted(p), "list": tree(c.api.list(a)),
+    })
 
 
 @check("G2 G3 G7", "Completion")
@@ -417,17 +449,19 @@ def check_completion(c):
     c.info("completed task", {k: completed.get(k) for k in ("hidden", "position", "completed")})
 
     c.api.update(a, p2, reopened(c.api.get(a, p2)))
-    c.same("subtask reopened under a completed parent is first, at top level", (None, position(0)),
+    c.same("subtask reopened under a completed parent stays in place", (p, position(1)),
            (c.api.get(a, p2).get("parent"), c.api.get(a, p2)["position"]))
     c.api.update(a, p, reopened(c.api.get(a, p)))
     c.same("reopening a parent leaves its subtasks completed", "completed", c.api.get(a, p1)["status"])
-    c.same("reopened parent is first", position(0), c.api.get(a, p)["position"])
-    c.same("other tasks are shifted", position(2), c.api.get(a, x["id"])["position"])
+    c.same("other tasks aren't shifted", position(1), c.api.get(a, x["id"])["position"])
+    c.api.update(a, x["id"], done(x))
+    c.api.update(a, x["id"], reopened(x))
+    c.same("reopened task stays in place", position(1), c.api.get(a, x["id"])["position"])
     c.api.update(a, p1, reopened(c.api.get(a, p1)))
     c.same("subtask reopened under an open parent joins it", p, c.api.get(a, p1).get("parent"))
     if p1a.is_success:
         c.api.update(a, p1a.body["id"], reopened(c.api.get(a, p1a.body["id"])))
-        c.same("deeper subtask reopened is flattened", None, c.api.get(a, p1a.body["id"]).get("parent"))
+        c.same("deeper subtask reopened stays under its parent", p1, c.api.get(a, p1a.body["id"]).get("parent"))
 
 
 @check("G7 G12", "Completed and hidden tasks")
@@ -442,15 +476,13 @@ def check_hidden(c):
     task = c.api.insert(a, "app")
     c.api.update(a, task["id"], app_body(task, status="completed", completed="2026-01-02T03:04:05.678Z"))
     updated = view(task["id"])
-    c.same("hidden sent by the app is honored on update of a completed task", True, bool(updated["hidden"]))
+    c.same("hidden sent by the app is ignored on update of a completed task", False, bool(updated["hidden"]))
     c.same("completion date sent by the app is kept", "2026-01-02T03:04:05", (updated["completed"] or "")[:19])
     c.info("completed by the app", updated)
 
     inserted = c.api.insert(a, app_body({"title": "inserted"}, status="completed", completed="2026-01-02T03:04:05.678Z"))
-    c.same("hidden sent by the app is honored on insert of a completed task", True, inserted.get("hidden", False))
+    c.same("hidden sent by the app is ignored on insert of a completed task", False, inserted.get("hidden", False))
     c.info("inserted as completed by the app", view(inserted["id"]))
-    epoch = int(datetime(2026, 1, 2, 3, 4, 5, tzinfo=timezone.utc).timestamp() * 1000)
-    c.same("position of a hidden task depends on its completion date", str(9999999999999999999 - epoch).zfill(20), inserted["position"])
 
     plain = c.api.insert(a, "plain")
     c.api.update(a, plain["id"], done(plain))
@@ -459,18 +491,49 @@ def check_hidden(c):
     cleared = view(plain["id"])
     c.same("clear hides completed tasks", True, bool(cleared["hidden"]))
     c.info("completed without hidden, after clear", cleared)
+    epoch = int(datetime(2026, 1, 2, 3, 4, 5, tzinfo=timezone.utc).timestamp()) * 1000 + 678
+    c.same("position of a hidden task depends on its completion date, in milliseconds", str(9999999999999999999 - epoch).zfill(20),
+           view(inserted["id"])["position"])
     c.same("hidden tasks aren't listed without showHidden", "todo", tree(c.api.list(a, showHidden="false")))
 
     c.refused("moving a hidden task after another one", 400, c.api.try_move(a, plain["id"], previous=c.api.list(a, showCompleted="false")[0]["id"]))
-    c.refused("inserting after a hidden task", 400, c.api.try_insert(a, "n", previous=plain["id"]))
-    c.refused("inserting under a hidden task", 400, c.api.try_insert(a, "n", parent=plain["id"]))
+    c.refused("inserting after a hidden task", 404, c.api.try_insert(a, "n", previous=plain["id"]))
+    c.refused("inserting under a hidden task", 404, c.api.try_insert(a, "n", parent=plain["id"]))
 
+    c.api.insert(a, "newer")
     c.api.update(a, plain["id"], reopened(c.api.get(a, plain["id"])))
     after = view(plain["id"])
     c.same("reopened hidden task is first and visible", (position(0), False), (after["position"], bool(after["hidden"])))
     todo = c.api.insert(a, "hidden?")
     c.api.update(a, todo["id"], app_body(todo, hidden=True))
     c.same("hidden is ignored on a task which isn't completed", False, c.api.get(a, todo["id"]).get("hidden", False))
+
+
+@check("G3 G7", "Hidden subtasks")
+def check_hidden_subtasks(c):
+    a = c.new_list()
+    p, p1, p2 = c.family(a)
+    p1a = c.api.insert(a, "p1a", parent=p1)["id"]
+    c.api.insert(a, "x")
+
+    def reopen(task_id):
+        c.api.update(a, task_id, reopened(c.api.get(a, task_id)))
+        return tree(c.api.list(a))
+
+    c.api.update(a, p, done(c.api.get(a, p)))
+    c.api.clear(a)
+    c.same("subtasks are hidden too", [True] * 4, [c.api.get(a, i).get("hidden", False) for i in (p, p1, p2, p1a)])
+    c.info("hidden subtasks keep their parent", c.api.get(a, p1).get("parent") == p)
+    reopen(p2)
+    c.same("hidden subtask reopened under a completed parent is first, at top level", (None, position(0)),
+           (c.api.get(a, p2).get("parent"), c.api.get(a, p2)["position"]))
+    c.info("then", tree(c.api.list(a)))
+    c.info("after the parent is reopened", reopen(p))
+    reopen(p1)
+    c.same("hidden subtask reopened under an open parent joins it", p, c.api.get(a, p1).get("parent"))
+    reopen(p1a)
+    c.same("hidden deeper subtask reopened is at top level", None, c.api.get(a, p1a).get("parent"))
+    c.info("finally", tree(c.api.list(a)))
 
 
 @check("G5", "Invalid parent or previous task")
@@ -484,13 +547,14 @@ def check_placement(c):
     completed = c.api.insert(a, "completed")
     c.api.update(a, completed["id"], done(completed))
 
-    for name, task_id in (("deleted", deleted), ("unknown", UNKNOWN_ID), ("other list's", other)):
+    ids = ("deleted", 404, deleted), ("malformed", 400, UNKNOWN_ID), ("missing", 404, WELL_FORMED_ID), ("other list's", 404, other)
+    for name, code, task_id in ids:
         for kind in ("parent", "previous"):
             inserted = c.api.try_insert(a, "n", **{kind: task_id})
-            c.refused(f"insert, {name} {kind}", 400, inserted)
+            c.refused(f"insert, {name} {kind}", code, inserted)
             if inserted.is_success:
                 c.info(f"insert, {name} {kind}: result", {k: inserted.body.get(k) for k in ("parent", "position")})
-            c.refused(f"move, {name} {kind}", 400, c.api.try_move(a, target, **{kind: task_id}))
+            c.refused(f"move, {name} {kind}", code, c.api.try_move(a, target, **{kind: task_id}))
     c.refused("insert, previous is a subtask of another task", 400, c.api.try_insert(a, "n", previous=child))
     c.refused("move, parent is the task itself", 400, c.api.try_move(a, parent, parent=parent))
     c.refused("move, parent is a subtask of the task", 400, c.api.try_move(a, parent, parent=child))
@@ -501,8 +565,10 @@ def check_placement(c):
             "task": {k: under_completed.body.get(k) for k in ("parent", "status")},
             "parent status": c.api.get(a, completed["id"])["status"],
         })
-    c.accepted("move under a completed task, not hidden", c.api.try_move(a, target, parent=completed["id"]))
-    c.refused("insert in an unknown list", 404, c.api.try_insert(UNKNOWN_ID, "n"))
+        c.same("task inserted under a completed task is completed", "completed", under_completed.body["status"])
+    if c.accepted("move under a completed task, not hidden", c.api.try_move(a, target, parent=completed["id"])):
+        c.same("task moved under a completed task isn't completed", "needsAction", c.api.get(a, target)["status"])
+    c.refused("insert in a list, malformed id", 400, c.api.try_insert(UNKNOWN_ID, "n"))
 
 
 @check("G6", "Nesting deeper than one level")
@@ -587,7 +653,10 @@ def check_etag(c):
     y = c.api.insert(a, "y")
     etag = c.api.get(a, y["id"])["etag"]
     c.api.insert(a, "z")
-    c.info("etag changes when position does", c.api.get(a, y["id"])["etag"] != etag)
+    c.info("etag changes when position does, after an insertion", c.api.get(a, y["id"])["etag"] != etag)
+    etags = {t["title"]: t["etag"] for t in c.api.list(a)}
+    c.api.move(a, y["id"])
+    c.info("tasks with another etag after moving y first", sorted(t["title"] for t in c.api.list(a) if t["etag"] != etags[t["title"]]))
 
 
 @check("G12", "Fields sent on update")
@@ -633,6 +702,8 @@ def check_retention(c):
     if list_id is None:
         c.info("deleted tasks", f"no list named {OLD_DELETION_LIST}")
         return
+    completed = [t for t in c.api.list(list_id) if t["status"] == "completed"]
+    c.info("tasks completed with Google's MCP server", [{k: t.get(k) for k in ("title", "hidden", "position")} for t in completed])
     deleted = [f"{t['title']} ({t['updated'][:10]})" for t in c.api.list(list_id, showDeleted="true") if t.get("deleted")]
     c.info(f"tasks still returned as deleted, on {datetime.now(timezone.utc):%Y-%m-%d}", deleted)
 
