@@ -77,6 +77,8 @@ function web() {
   const [icon, maskable] = draw([tile(main, 512), square(main, 512, 84)]);
   save(icon, "website/icon.png");
   save(maskable, "website/icon-maskable.png", { opaque: true });
+  // Next to the title of the landing page, straight on its dark background: no tile.
+  write("website/_includes/app-icon.svg", `<svg xmlns="http://www.w3.org/2000/svg" viewBox="30 30 48 48" aria-hidden="true">${svgPaths(symbol(main))}</svg>\n`);
 }
 
 /** The project in the lists of IntelliJ IDEA and Android Studio, always shown small. */
