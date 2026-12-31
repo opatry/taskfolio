@@ -39,9 +39,22 @@ class AppUpdateViewModel(
     private val _nextStep = MutableStateFlow<AppUpdateStep>(AppUpdateStep.None)
     val nextStep: StateFlow<AppUpdateStep> = _nextStep.asStateFlow()
 
+    private val _isIdle = MutableStateFlow(false)
+
+    /**
+     * No update asks for attention, nor is about to: the store was asked first, and nothing was offered since the app
+     * started. [nextStep] doesn't tell, there is nothing to do while the store shows its prompt or downloads.
+     */
+    val isIdle: StateFlow<Boolean> = _isIdle.asStateFlow()
+
+    private var hasStoreAnswered = false
+
     init {
         viewModelScope.launch {
-            updates.downloads.collect { _nextStep.value = AppUpdateStep.Restart }
+            updates.downloads.collect {
+                _isIdle.value = false
+                _nextStep.value = AppUpdateStep.Restart
+            }
         }
     }
 
@@ -49,12 +62,19 @@ class AppUpdateViewModel(
     fun checkForUpdate() {
         viewModelScope.launch {
             try {
-                _nextStep.value = offers.nextStep(updates.check())
+                val report = updates.check()
+                val step = offers.nextStep(report)
+                hasStoreAnswered = true
+                _isIdle.value = step == AppUpdateStep.None && report.status != AppUpdateStatus.InProgress && !offers.hasOffered
+                _nextStep.value = step
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 // Always so for an app that Google Play did not install.
                 logger.logError("Can't check for an app update", e)
+                if (!hasStoreAnswered) {
+                    _isIdle.value = _nextStep.value == AppUpdateStep.None && !offers.hasOffered
+                }
             }
         }
     }
@@ -62,6 +82,7 @@ class AppUpdateViewModel(
     /** The store flow of [offer] is started: it is not made again for this version until the next launch. */
     fun acceptOffer(offer: AppUpdateStep.Offer) {
         offers.record(offer)
+        _isIdle.value = false
         _nextStep.value = AppUpdateStep.None
     }
 }

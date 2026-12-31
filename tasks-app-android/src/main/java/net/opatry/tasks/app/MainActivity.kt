@@ -45,6 +45,7 @@ import net.opatry.tasks.app.ui.screen.AboutApp
 import net.opatry.tasks.app.ui.screen.AuthorizationScreen
 import net.opatry.tasks.app.ui.theme.TaskfolioTheme
 import net.opatry.tasks.app.update.AppUpdatePrompt
+import net.opatry.tasks.app.update.AppUpdateViewModel
 import net.opatry.tasks.app.util.readText
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -68,7 +69,8 @@ class MainActivity : AppCompatActivity() {
             }
 
             val snackbarHostState = remember { SnackbarHostState() }
-            AppUpdatePrompt(snackbarHostState)
+            val appUpdateViewModel = koinViewModel<AppUpdateViewModel>()
+            AppUpdatePrompt(snackbarHostState, appUpdateViewModel)
 
             TaskfolioTheme {
                 Surface(Modifier.statusBarsPadding()) {
@@ -86,7 +88,8 @@ class MainActivity : AppCompatActivity() {
                             }
                             val tasksViewModel = koinViewModel<TaskListsViewModel>()
                             TasksApp(aboutApp, userViewModel, tasksViewModel, snackbarHostState)
-                            ReviewPrompt(tasksViewModel)
+                            val isAppUpdateIdle by appUpdateViewModel.isIdle.collectAsStateWithLifecycle()
+                            ReviewPrompt(tasksViewModel, isBlocked = !isAppUpdateIdle)
                         }
 
                         UserState.Newcomer -> AuthorizationScreen(userViewModel::skipSignIn) {

@@ -100,7 +100,7 @@ class ReviewViewModel(
     }
 
     private suspend fun getSkipReason(today: LocalDate): String? = when (val status = reviewSchedule.getStatus(today)) {
-        ReviewStatus.Due -> if (isHeldBack) "another prompt or app is in front" else null
+        ReviewStatus.Due -> if (isHeldBack) "an app update, a dialog or another app comes first" else null
         is ReviewStatus.NotDue.TooFewActiveDays -> "${status.count} of ${status.required} days of use"
         is ReviewStatus.NotDue.AskedRecently -> "already requested on ${status.date}"
         ReviewStatus.NotDue.ErrorToday -> "an error occurred today"

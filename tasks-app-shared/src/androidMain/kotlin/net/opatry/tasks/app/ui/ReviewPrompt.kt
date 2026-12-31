@@ -36,12 +36,12 @@ import org.koin.compose.viewmodel.koinViewModel
 /**
  * Shows the rating card of Google Play at a good moment.
  *
- * @param isBlocked another prompt is displayed in the window of the app, the card must not add to it.
+ * @param isBlocked another prompt is displayed, or about to be: the card must not add to it.
  */
 @Composable
 fun ReviewPrompt(
     tasksViewModel: TaskListsViewModel,
-    isBlocked: Boolean = false,
+    isBlocked: Boolean,
     reviewViewModel: ReviewViewModel = koinViewModel(),
     playReviews: PlayReviews = koinInject(),
 ) {

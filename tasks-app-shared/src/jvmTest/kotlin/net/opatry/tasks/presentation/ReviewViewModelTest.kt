@@ -130,7 +130,7 @@ class ReviewViewModelTest {
         viewModel.holdBack(false)
         advanceUntilIdle()
         assertEquals(0, shownCards)
-        then(logger).should().logInfo("Review skipped: another prompt or app is in front")
+        then(logger).should().logInfo("Review skipped: an app update, a dialog or another app comes first")
 
         viewModel.onSuccessfulAction(TaskCompleted)
         advanceUntilIdle()

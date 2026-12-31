@@ -37,6 +37,9 @@ class AppUpdateOffers {
     // The store does not say which kind is in progress, and only an immediate one has a flow to go back to.
     private var startedKind: AppUpdateKind? = null
 
+    val hasOffered: Boolean
+        get() = startedKind != null
+
     fun nextStep(report: AppUpdateReport): AppUpdateStep = when (report.status) {
         AppUpdateStatus.None -> AppUpdateStep.None
         AppUpdateStatus.Downloaded -> AppUpdateStep.Restart
