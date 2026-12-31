@@ -58,7 +58,11 @@ import kotlin.time.Instant
  *
  * Assumption, not verified on the real API: subtasks of a task moved under a completed task are completed too.
  */
-class InMemoryGoogleTasks(private val clock: Clock = Clock.System) {
+class InMemoryGoogleTasks(
+    private val clock: Clock = Clock.System,
+    /** Makes ids different from the ones of another account. */
+    private val idPrefix: String = "",
+) {
     private class StoredTaskList(var info: TaskList) {
         /** Siblings are in display order, deleted tasks included. */
         val tasks = mutableListOf<Task>()
@@ -206,7 +210,7 @@ class InMemoryGoogleTasks(private val clock: Clock = Clock.System) {
         val id = nextRevision()
         val taskList = TaskList(
             // TaskRepository relies on id length to find the default task list
-            id = if (isDefault) "default-$id".padEnd(32, '-') else "list-$id".padEnd(22, '-'),
+            id = if (isDefault) "${idPrefix}default-$id".padEnd(32, '-') else "${idPrefix}list-$id".padEnd(22, '-'),
             etag = "etag-$id",
             title = title,
             updatedDate = clock.now(),
@@ -220,7 +224,7 @@ class InMemoryGoogleTasks(private val clock: Clock = Clock.System) {
         val id = nextRevision()
         val now = clock.now()
         val newTask = Task(
-            id = "task-$id".also(knownIds::add),
+            id = "${idPrefix}task-$id".also(knownIds::add),
             etag = "etag-$id",
             title = task.title,
             notes = task.notes,

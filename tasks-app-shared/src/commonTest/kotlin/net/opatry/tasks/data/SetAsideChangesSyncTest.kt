@@ -28,6 +28,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
+import net.opatry.tasks.data.util.InMemoryGoogleTasks
+import net.opatry.tasks.data.util.OtherDevice
+import net.opatry.tasks.data.util.createTaskRepository
 import net.opatry.tasks.data.util.SyncTestScope
 import net.opatry.tasks.data.util.flatTasks
 import net.opatry.tasks.data.util.runSyncTest
@@ -349,5 +352,24 @@ class SetAsideChangesSyncTest {
         // all requests of the sync are done with the same account
         assertEquals("account changed", events.last())
         assertTrue(events.size > 1)
+    }
+
+    @Test
+    fun `changes made while signed out go to the next account except the ones about previous account tasks`() = runSyncTest(flatTasks) {
+        repository.changeAccount { true }
+        app.beforeRequest = { _, _ -> throw tasksApiException(401, "required") }
+        repository.updateTaskTitle(taskId("t1"), "edited")
+        repository.toggleTaskCompletionState(taskId("t2"))
+        createTask("A", "new task")
+        repository.createTask(repository.createTaskList("new list"), title = "other new task")
+
+        val nextAccount = InMemoryGoogleTasks(clock, idPrefix = "next-").apply { seedTaskList("Default") { task("d") } }
+        val nextRepository = createTaskRepository(database, nextAccount.connect(), clock)
+        repeat(3) { nextRepository.sync() }
+
+        assertEquals("Default[new task, d] new list[other new task]", OtherDevice(nextAccount.connect()).state())
+        assertEquals(listOf("Default", "new list"), nextRepository.getTaskLists().first().map { it.title }.sorted())
+        assertEquals("A[t1, t2, t3] B[]", otherDevice.state())
+        assertFalse(nextRepository.hasUnsentChanges.first())
     }
 }

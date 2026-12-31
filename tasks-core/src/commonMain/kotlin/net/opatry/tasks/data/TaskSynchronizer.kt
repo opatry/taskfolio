@@ -85,6 +85,9 @@ private fun <R> validate(createResource: () -> R): R = try {
     throw InvalidChangeException(e)
 }
 
+/** What a change is about doesn't exist for the current account: deleted, or belonging to another account. */
+private class MissingResourceException(cause: TasksApiException) : Exception(cause)
+
 /** Something prevents a local change from being synced, although Google Tasks is reachable. */
 enum class SyncIssue {
     /** Google Tasks refused the change, sending it again would give the same result. */
@@ -229,6 +232,8 @@ class TaskSynchronizer(
                     e.errorResponse.error.code >= 500 -> if (!setAsideOnFailure(change, changes)) return false
                     else -> return false
                 }
+            } catch (_: MissingResourceException) {
+                reject(change, changes, isMissing = true)
             } catch (_: InvalidChangeException) {
                 reject(change, changes, isMissing = false)
             } catch (_: SerializationException) {
@@ -297,11 +302,20 @@ class TaskSynchronizer(
         try {
             send(change, changes)
         } catch (e: TasksApiException) {
+            // the error isn't always a 404 when it belongs to another account
+            if (!e.isRejection) throw e
             val taskRemoteId = change.taskRemoteId
-            if (e.errorResponse.error.code != 404 || taskRemoteId == null) throw e
+            if (taskRemoteId == null) {
+                val isAboutTaskList = change.type == Type.RenameTaskList || change.type == Type.DeleteTaskList
+                if (isAboutTaskList && change.taskListRemoteId?.let { isTaskListMissing(it) } == true) {
+                    throw MissingResourceException(e)
+                }
+                throw e
+            }
             val taskListRemoteId = findTaskListOf(taskRemoteId, change.taskListRemoteId, changes)
             when (taskListRemoteId) {
-                null, change.taskListRemoteId -> throw e
+                null -> throw MissingResourceException(e)
+                change.taskListRemoteId -> throw e
                 // already moved, the response was lost
                 change.destinationTaskListRemoteId -> onTaskSent(
                     listOf(change),
@@ -312,6 +326,14 @@ class TaskSynchronizer(
                 else -> pendingChangeDao.update(change.copy(taskListRemoteId = taskListRemoteId))
             }
         }
+    }
+
+    private suspend fun isTaskListMissing(taskListRemoteId: String): Boolean = try {
+        taskListsApi.get(taskListRemoteId)
+        false
+    } catch (e: TasksApiException) {
+        if (!e.isRejection) throw e
+        true
     }
 
     private suspend fun findTaskListOf(
@@ -441,11 +463,11 @@ class TaskSynchronizer(
         onTaskSent(listOf(change), remoteTask, finalTaskListRemoteId)
     }
 
-    /** When a task list was deleted remotely, its new tasks go to the default one to not lose them. */
+    /** When a task list was deleted remotely, or belongs to another account, its new tasks go to the default one to not lose them. */
     private suspend fun <R> withDefaultTaskListFallback(taskListRemoteId: String, request: suspend (String) -> R): Pair<R, String> = try {
         request(taskListRemoteId) to taskListRemoteId
     } catch (e: TasksApiException) {
-        if (e.errorResponse.error.code != 404) throw e
+        if (!e.isRejection || !isTaskListMissing(taskListRemoteId)) throw e
         val defaultTaskListRemoteId = taskListsApi.default().id
         request(defaultTaskListRemoteId) to defaultTaskListRemoteId
     }
