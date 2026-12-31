@@ -26,6 +26,8 @@ import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -92,30 +94,32 @@ class MainActivity : AppCompatActivity() {
             }
 
             TaskfolioTheme(darkTheme = darkTheme) {
-                Surface(Modifier.statusBarsPadding()) {
-                    when (userState) {
-                        null -> LoadingPane()
+                Surface(Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxSize().statusBarsPadding()) {
+                        when (userState) {
+                            null -> LoadingPane()
 
-                        UserState.Unsigned,
-                        is UserState.SignedIn -> {
-                            val settingsApp = SettingsApp(
-                                name = getString(R.string.app_name),
-                                version = "${BuildConfig.VERSION_NAME}.${BuildConfig.VERSION_CODE}",
-                                storeUrl = PLAY_STORE_URL,
-                                onAddWidget = homeScreenWidget.takeIf { it.isPinningSupported }?.let { it::requestPin },
-                                themeMode = themeMode,
-                                onThemeModeSelected = themeViewModel::selectThemeMode,
-                            ) {
-                                assets.readText("licenses_android.json")
+                            UserState.Unsigned,
+                            is UserState.SignedIn -> {
+                                val settingsApp = SettingsApp(
+                                    name = getString(R.string.app_name),
+                                    version = "${BuildConfig.VERSION_NAME}.${BuildConfig.VERSION_CODE}",
+                                    storeUrl = PLAY_STORE_URL,
+                                    onAddWidget = homeScreenWidget.takeIf { it.isPinningSupported }?.let { it::requestPin },
+                                    themeMode = themeMode,
+                                    onThemeModeSelected = themeViewModel::selectThemeMode,
+                                ) {
+                                    assets.readText("licenses_android.json")
+                                }
+                                val tasksViewModel = koinViewModel<TaskListsViewModel>()
+                                TasksApp(settingsApp, userViewModel, tasksViewModel, snackbarHostState)
+                                val isAppUpdateIdle by appUpdateViewModel.isIdle.collectAsStateWithLifecycle()
+                                ReviewPrompt(tasksViewModel, isBlocked = !isAppUpdateIdle)
                             }
-                            val tasksViewModel = koinViewModel<TaskListsViewModel>()
-                            TasksApp(settingsApp, userViewModel, tasksViewModel, snackbarHostState)
-                            val isAppUpdateIdle by appUpdateViewModel.isIdle.collectAsStateWithLifecycle()
-                            ReviewPrompt(tasksViewModel, isBlocked = !isAppUpdateIdle)
-                        }
 
-                        UserState.Newcomer -> AuthorizationScreen(userViewModel::skipSignIn) {
-                            AuthorizeGoogleTasksButton(onSuccess = userViewModel::signIn)
+                            UserState.Newcomer -> AuthorizationScreen(userViewModel::skipSignIn) {
+                                AuthorizeGoogleTasksButton(onSuccess = userViewModel::signIn)
+                            }
                         }
                     }
                 }

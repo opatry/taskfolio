@@ -23,6 +23,8 @@
 package net.opatry.tasks.app.ui.screen
 
 import ChevronRight
+import Check
+import Copy
 import Copyright
 import Earth
 import Github
@@ -41,20 +43,19 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -62,12 +63,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import net.opatry.tasks.app.presentation.ThemeMode
 import net.opatry.tasks.app.ui.component.MyBackHandler
@@ -82,9 +86,11 @@ import net.opatry.tasks.resources.about_screen_rate_item
 import net.opatry.tasks.resources.about_screen_website_item
 import net.opatry.tasks.resources.app_icon
 import net.opatry.tasks.resources.navigation_settings
+import net.opatry.tasks.resources.settings_copy_version
 import net.opatry.tasks.resources.settings_section_about
 import net.opatry.tasks.resources.settings_section_appearance
-import net.opatry.tasks.resources.settings_section_get_the_app
+import net.opatry.tasks.resources.settings_section_privacy_credits
+import net.opatry.tasks.resources.settings_theme
 import net.opatry.tasks.resources.settings_theme_dark
 import net.opatry.tasks.resources.settings_theme_light
 import net.opatry.tasks.resources.settings_theme_system
@@ -96,6 +102,7 @@ import androidx.compose.ui.tooling.preview.Preview
 
 @VisibleForTesting
 object SettingsScreenTestTag {
+    const val THEME = "SETTINGS_SCREEN_THEME"
     const val ADD_WIDGET = "SETTINGS_SCREEN_ADD_WIDGET"
 
     fun themeMode(mode: ThemeMode) = "SETTINGS_SCREEN_THEME_${mode.name}"
@@ -173,42 +180,39 @@ private fun SettingsScreenContent(
 
         LazyColumn {
             item {
-                SettingsSectionHeader(stringResource(Res.string.settings_section_appearance))
+                SettingsSectionHeader(stringResource(Res.string.settings_section_appearance), first = true)
             }
             item {
-                ThemeModePicker(
+                ThemeModeItem(
                     selected = settingsApp.themeMode,
                     compact = compact,
                     onSelected = settingsApp.onThemeModeSelected,
                 )
             }
-
-            if (settingsApp.storeUrl != null || settingsApp.onAddWidget != null) {
+            settingsApp.onAddWidget?.let { onAddWidget ->
                 item {
-                    SettingsSectionHeader(stringResource(Res.string.settings_section_get_the_app))
-                }
-                settingsApp.storeUrl?.let { storeUrl ->
-                    item {
-                        AboutExternalLink(stringResource(Res.string.about_screen_rate_item), LucideIcons.Star) {
-                            uriHandler.openUri(storeUrl)
-                        }
-                    }
-                }
-                settingsApp.onAddWidget?.let { onAddWidget ->
-                    item {
-                        ListItem(
-                            modifier = Modifier
-                                .testTag(SettingsScreenTestTag.ADD_WIDGET)
-                                .clickable(onClick = onAddWidget),
-                            leadingContent = { Icon(LucideIcons.Grid2x2Plus, null) },
-                            headlineContent = { Text(stringResource(Res.string.about_screen_add_widget_item)) },
-                        )
-                    }
+                    ListItem(
+                        modifier = Modifier
+                            .testTag(SettingsScreenTestTag.ADD_WIDGET)
+                            .clickable(onClick = onAddWidget),
+                        leadingContent = { Icon(LucideIcons.Grid2x2Plus, null) },
+                        headlineContent = { Text(stringResource(Res.string.about_screen_add_widget_item)) },
+                    )
                 }
             }
 
             item {
                 SettingsSectionHeader(stringResource(Res.string.settings_section_about))
+            }
+            item {
+                AppInfoItem(settingsApp.name, settingsApp.version)
+            }
+            settingsApp.storeUrl?.let { storeUrl ->
+                item {
+                    AboutExternalLink(stringResource(Res.string.about_screen_rate_item), LucideIcons.Star) {
+                        uriHandler.openUri(storeUrl)
+                    }
+                }
             }
             item {
                 AboutExternalLink(stringResource(Res.string.about_screen_website_item), LucideIcons.Earth) {
@@ -219,6 +223,10 @@ private fun SettingsScreenContent(
                 AboutExternalLink(stringResource(Res.string.about_screen_github_item), LucideIcons.Github) {
                     uriHandler.openUri(TASKFOLIO_GITHUB_URL)
                 }
+            }
+
+            item {
+                SettingsSectionHeader(stringResource(Res.string.settings_section_privacy_credits))
             }
             item {
                 AboutExternalLink(stringResource(Res.string.about_screen_privacy_policy_item), LucideIcons.ShieldCheck) {
@@ -233,37 +241,52 @@ private fun SettingsScreenContent(
                     trailingContent = { Icon(LucideIcons.ChevronRight, null) },
                 )
             }
-            item {
-                AppFooter(settingsApp.name, settingsApp.version)
-            }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ThemeModePicker(
+private fun ThemeModeItem(
     selected: ThemeMode,
     compact: Boolean,
     onSelected: (ThemeMode) -> Unit,
 ) {
-    val modes = ThemeMode.entries
-    SingleChoiceSegmentedButtonRow(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-    ) {
-        modes.forEachIndexed { index, mode ->
-            SegmentedButton(
-                selected = mode == selected,
-                onClick = { onSelected(mode) },
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = modes.size),
-                modifier = Modifier.testTag(SettingsScreenTestTag.themeMode(mode)),
-                icon = {
-                    Icon(themeModeIcon(mode, compact), null, Modifier.size(18.dp))
-                },
-            ) {
-                Text(stringResource(mode.labelRes()))
+    var expanded by remember { mutableStateOf(false) }
+
+    Box {
+        ListItem(
+            modifier = Modifier
+                .testTag(SettingsScreenTestTag.THEME)
+                .clickable { expanded = true },
+            leadingContent = { Icon(themeModeIcon(selected, compact), null) },
+            headlineContent = { Text(stringResource(Res.string.settings_theme)) },
+            supportingContent = { Text(stringResource(selected.labelRes())) },
+            trailingContent = { Icon(LucideIcons.ChevronRight, null) },
+        )
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            ThemeMode.entries.forEach { mode ->
+                val isSelected = mode == selected
+                val emphasis = if (isSelected) MaterialTheme.colorScheme.primary else Color.Unspecified
+                DropdownMenuItem(
+                    modifier = Modifier.testTag(SettingsScreenTestTag.themeMode(mode)),
+                    text = {
+                        Text(
+                            text = stringResource(mode.labelRes()),
+                            color = emphasis,
+                            fontWeight = if (isSelected) FontWeight.Bold else null,
+                        )
+                    },
+                    leadingIcon = { Icon(themeModeIcon(mode, compact), null, tint = emphasis) },
+                    trailingIcon = if (isSelected) {
+                        { Icon(LucideIcons.Check, null, tint = emphasis) }
+                    } else {
+                        null
+                    },
+                    onClick = {
+                        expanded = false
+                        onSelected(mode)
+                    },
+                )
             }
         }
     }
@@ -283,43 +306,47 @@ internal fun ThemeMode.labelRes(): StringResource = when (this) {
 }
 
 @Composable
-private fun SettingsSectionHeader(title: String) {
+private fun SettingsSectionHeader(title: String, first: Boolean = false) {
     Text(
         text = title,
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, top = 24.dp, end = 16.dp, bottom = 4.dp),
+        modifier = Modifier.padding(start = 16.dp, top = if (first) 8.dp else 24.dp, end = 16.dp, bottom = 4.dp),
     )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SettingsScreenTopAppBar() {
-    TopAppBar(title = { Text(stringResource(Res.string.navigation_settings)) })
+    TopAppBar(
+        title = { Text(stringResource(Res.string.navigation_settings)) },
+        // the app already pads its content below the status bar, the bar must not add it again
+        windowInsets = WindowInsets(0),
+    )
 }
 
 @Composable
-private fun AppFooter(appName: String, appVersion: String) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 32.dp, bottom = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Image(
-            painterResource(Res.drawable.app_icon),
-            null,
-            Modifier
-                .size(64.dp)
-                .clip(MaterialTheme.shapes.medium),
-        )
-        Text(appName, style = MaterialTheme.typography.titleMedium)
-        Text(
-            stringResource(Res.string.about_screen_app_version_subtitle, appVersion),
-            style = MaterialTheme.typography.labelSmall,
-        )
-    }
+private fun AppInfoItem(appName: String, appVersion: String) {
+    val clipboard = LocalClipboardManager.current
+
+    ListItem(
+        leadingContent = {
+            Image(
+                painterResource(Res.drawable.app_icon),
+                null,
+                Modifier
+                    .size(40.dp)
+                    .clip(MaterialTheme.shapes.small),
+            )
+        },
+        headlineContent = { Text(appName) },
+        supportingContent = { Text(stringResource(Res.string.about_screen_app_version_subtitle, appVersion)) },
+        trailingContent = {
+            IconButton(onClick = { clipboard.setText(AnnotatedString("$appName $appVersion")) }) {
+                Icon(LucideIcons.Copy, stringResource(Res.string.settings_copy_version))
+            }
+        },
+    )
 }
 
 @Composable

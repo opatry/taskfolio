@@ -115,6 +115,7 @@ class SettingsScreenTest {
         val selected = mutableListOf<ThemeMode>()
         setSettingsScreen(onThemeModeSelected = { selected += it })
 
+        onNodeWithTag(SettingsScreenTestTag.THEME).performClick()
         onNodeWithText(darkLabel).performClick()
 
         assertEquals(listOf(ThemeMode.Dark), selected)
