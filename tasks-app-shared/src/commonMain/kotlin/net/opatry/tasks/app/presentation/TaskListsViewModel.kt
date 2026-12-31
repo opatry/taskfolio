@@ -202,6 +202,9 @@ class TaskListsViewModel(
         }
     }.shareIn(viewModelScope, started = SharingStarted.Lazily, replay = 1)
 
+    /** Until true, the tasks of a task list might not be known yet, even when it looks empty. */
+    val hasFetchedAllTasks: Flow<Boolean> = taskRepository.hasFetchedAllTasks
+
     private val _eventFlow = MutableSharedFlow<TaskEvent>()
     val eventFlow = _eventFlow.asSharedFlow()
 

@@ -222,6 +222,9 @@ class TaskRepository(
 
     val hasUnsentChanges: Flow<Boolean> = taskSynchronizer.hasPendingChanges
 
+    /** @see TaskSynchronizer.hasFetchedAllTasks */
+    val hasFetchedAllTasks: Flow<Boolean> = taskSynchronizer.hasFetchedAllTasks
+
     /** @see TaskSynchronizer.changeAccount */
     suspend fun changeAccount(change: suspend () -> Boolean) = taskSynchronizer.changeAccount(change)
 

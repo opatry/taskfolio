@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
@@ -147,6 +148,11 @@ class TaskSynchronizer(
      */
     private val fetchedETags = mutableMapOf<Long, String>()
 
+    private val _hasFetchedAllTasks = MutableStateFlow(false)
+
+    /** Whether a fetch got the tasks of every task list since the account was set, before that local tasks may be missing. */
+    val hasFetchedAllTasks = _hasFetchedAllTasks.asStateFlow()
+
     // all are only modified by the ongoing exchange
     private var quotaFailureCount = 0
     private val nextExchangeDate = MutableStateFlow<Instant?>(null)
@@ -196,6 +202,7 @@ class TaskSynchronizer(
         mutex.withLock {
             val shouldDiscardChanges = change()
             fetchedETags.clear()
+            _hasFetchedAllTasks.value = false
             if (shouldDiscardChanges) {
                 transactionRunner.runInTransaction {
                     pendingChangeDao.deleteAll()
@@ -757,6 +764,7 @@ class TaskSynchronizer(
         val changedTaskLists = taskListIds.filter { (localListId, remoteListId) ->
             fetchedETags[localListId] != etags.getValue(remoteListId)
         }
+        var areAllTaskListsFetched = true
         changedTaskLists.forEach { (localListId, remoteListId) ->
             // TODO deal with showDeleted, showHidden, etc.
             // TODO updatedMin could be used to filter out unchanged tasks since last sync
@@ -774,6 +782,7 @@ class TaskSynchronizer(
                     return true
                 }
                 // don't prevent other lists from being synced
+                areAllTaskListsFetched = false
                 return@forEach
             }
             val areTasksApplied = applyUnlessLocallyChanged(changesSetAside) {
@@ -793,6 +802,9 @@ class TaskSynchronizer(
 
             remoteTaskIds.keys.forEach { localListId ->
                 fetchedETags[localListId] = etags.getValue(taskListIds.getValue(localListId))
+            }
+            if (areAllTaskListsFetched) {
+                _hasFetchedAllTasks.value = true
             }
         }
     }

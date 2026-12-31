@@ -68,6 +68,7 @@ fun TaskListScaffold(
     onTaskAction: (TaskAction) -> Unit = {},
     isRefreshing: Boolean = false,
     onRefresh: () -> Unit = {},
+    hasFetchedAllTasks: Boolean = true,
     scrollToTaskId: TaskId? = null,
     onScrolledToTask: () -> Unit = {},
 ) {
@@ -111,6 +112,7 @@ fun TaskListScaffold(
                 onDeleteList = onDeleteList,
                 onRepairList = onRepairList,
                 onTaskAction = onTaskAction,
+                hasFetchedAllTasks = hasFetchedAllTasks,
                 scrollToTaskId = scrollToTaskId,
                 onScrolledToTask = onScrolledToTask,
             )
