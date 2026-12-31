@@ -133,30 +133,22 @@ fun TaskListDetail(
     var showNewSubTaskSheet by remember { mutableStateOf(false) }
     var showNewTaskListAlert by remember { mutableStateOf(false) }
 
-    var showUndoTaskDeletionSnackbar by remember { mutableStateOf(false) }
+    val pendingTaskDeletion by viewModel.pendingTaskDeletion.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    val enableUndoTaskDeletion = false
-    if (enableUndoTaskDeletion && showUndoTaskDeletionSnackbar) {
+    pendingTaskDeletion?.let { pendingId ->
         val taskDeletedMessage = stringResource(Res.string.task_list_pane_task_deleted_snackbar)
         val taskDeletedUndo = stringResource(Res.string.task_list_pane_task_deleted_undo_snackbar)
-        val taskRestoredMessage = stringResource(Res.string.task_list_pane_task_restored_snackbar)
-        LaunchedEffect(Unit) {
-            taskOfInterest?.let { task ->
-                val result = snackbarHostState.showSnackbar(
-                    message = taskDeletedMessage,
-                    actionLabel = taskDeletedUndo,
-                    duration = SnackbarDuration.Short
-                )
-                taskOfInterest = null
-                showUndoTaskDeletionSnackbar = false
-                when (result) {
-                    SnackbarResult.Dismissed -> viewModel.confirmTaskDeletion(task.id)
-                    SnackbarResult.ActionPerformed -> {
-                        viewModel.restoreTask(task.id)
-                        snackbarHostState.showSnackbar(taskRestoredMessage, duration = SnackbarDuration.Short)
-                    }
-                }
+        // keyed on the task, a new deletion shows a new snackbar
+        LaunchedEffect(pendingId) {
+            val result = snackbarHostState.showSnackbar(
+                message = taskDeletedMessage,
+                actionLabel = taskDeletedUndo,
+                duration = SnackbarDuration.Short
+            )
+            when (result) {
+                SnackbarResult.Dismissed -> viewModel.confirmTaskDeletion(pendingId)
+                SnackbarResult.ActionPerformed -> viewModel.restoreTask(pendingId)
             }
         }
     }
@@ -233,8 +225,6 @@ fun TaskListDetail(
                 }
 
                 is TaskAction.Delete -> {
-                    taskOfInterest = action.task
-                    showUndoTaskDeletionSnackbar = true
                     viewModel.deleteTask(action.task.id)
                 }
             }

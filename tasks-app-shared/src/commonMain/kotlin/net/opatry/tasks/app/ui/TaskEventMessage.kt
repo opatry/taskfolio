@@ -52,7 +52,6 @@ val TaskEvent.Error.asLabel: StringResource
         TaskEvent.Error.Task.Unindent -> Res.string.task_event_error_task_unindent
         TaskEvent.Error.Task.Indent -> Res.string.task_event_error_task_indent
         TaskEvent.Error.Task.Move -> Res.string.task_event_error_task_move
-        TaskEvent.Error.Task.Restore -> Res.string.task_event_error_task_restore
         TaskEvent.Error.Task.ToggleCompletionState,
         TaskEvent.Error.Task.Update -> Res.string.task_event_error_task_update
 

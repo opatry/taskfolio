@@ -41,7 +41,6 @@ sealed interface TaskEvent {
             Create,
             CreateChild,
             Delete,
-            Restore,
             ToggleCompletionState,
             Update,
             Unindent,

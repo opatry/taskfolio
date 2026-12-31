@@ -318,10 +318,6 @@ class TaskRepository(
         pendingChangeRecorder.recordTaskDeletion(taskEntity, now)
     }
 
-    suspend fun restoreTask(taskId: Long) {
-        // TODO pending deletion
-    }
-
     private suspend fun editTask(taskId: Long, edit: (TaskEntity) -> TaskEntity) = applyChange { now ->
         val taskEntity = requireNotNull(taskDao.getById(taskId)) { "Invalid task id $taskId" }
         val editedTaskEntity = edit(taskEntity).copy(lastUpdateDate = now)
