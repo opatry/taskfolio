@@ -48,6 +48,8 @@ import net.opatry.tasks.app.update.AppUpdatePrompt
 import net.opatry.tasks.app.util.readText
 import org.koin.compose.viewmodel.koinViewModel
 
+// not the current application id, the `dev` flavor isn't on Google Play
+private const val PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=net.opatry.tasks.app"
 
 class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -77,7 +79,8 @@ class MainActivity : AppCompatActivity() {
                         is UserState.SignedIn -> {
                             val aboutApp = AboutApp(
                                 name = getString(R.string.app_name),
-                                version = "${BuildConfig.VERSION_NAME}.${BuildConfig.VERSION_CODE}"
+                                version = "${BuildConfig.VERSION_NAME}.${BuildConfig.VERSION_CODE}",
+                                storeUrl = PLAY_STORE_URL,
                             ) {
                                 assets.readText("licenses_android.json")
                             }

@@ -152,6 +152,7 @@
     <string name="about_screen_app_version_subtitle">Version %1$s</string>
     <string name="about_screen_website_item">Website</string>
     <string name="about_screen_github_item">Github</string>
+    <string name="about_screen_rate_item">Rate us</string>
     <string name="about_screen_privacy_policy_item">Privacy Policy</string>
     <string name="about_screen_credits_item">Credits</string>
 
