@@ -37,6 +37,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import net.opatry.tasks.app.presentation.TaskListsViewModel
 import net.opatry.tasks.app.presentation.UserState
 import net.opatry.tasks.app.presentation.UserViewModel
+import net.opatry.tasks.app.ui.ReviewPrompt
 import net.opatry.tasks.app.ui.TasksApp
 import net.opatry.tasks.app.ui.component.AuthorizeGoogleTasksButton
 import net.opatry.tasks.app.ui.component.LoadingPane
@@ -82,6 +83,7 @@ class MainActivity : AppCompatActivity() {
                             }
                             val tasksViewModel = koinViewModel<TaskListsViewModel>()
                             TasksApp(aboutApp, userViewModel, tasksViewModel, snackbarHostState)
+                            ReviewPrompt(tasksViewModel)
                         }
 
                         UserState.Newcomer -> AuthorizationScreen(userViewModel::skipSignIn) {

@@ -30,6 +30,7 @@ import net.opatry.tasks.app.di.authModule
 import net.opatry.tasks.app.di.dataModule
 import net.opatry.tasks.app.di.networkModule
 import net.opatry.tasks.app.di.platformModule
+import net.opatry.tasks.app.di.reviewModule
 import net.opatry.tasks.app.di.tasksAppModule
 import net.opatry.tasks.app.di.utilModule
 import org.koin.android.ext.koin.androidContext
@@ -56,6 +57,7 @@ open class TasksApplication : Application(), KoinStartup {
             networkModule,
             tasksAppModule,
             appUpdateModule,
+            reviewModule,
         )
     }
 

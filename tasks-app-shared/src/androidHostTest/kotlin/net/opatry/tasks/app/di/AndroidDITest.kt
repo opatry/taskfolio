@@ -22,6 +22,8 @@
 
 package net.opatry.tasks.app.di
 
+import android.content.Context
+import com.google.android.play.core.review.ReviewManager
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.HttpClientEngine
@@ -32,8 +34,10 @@ import net.opatry.logging.Logger
 import net.opatry.logging.PrintLogger
 import net.opatry.tasks.CredentialsStorage
 import net.opatry.tasks.NowProvider
+import net.opatry.tasks.app.presentation.ReviewViewModel
 import net.opatry.tasks.app.presentation.TaskListsViewModel
 import net.opatry.tasks.app.presentation.UserViewModel
+import net.opatry.tasks.app.review.PlayReviews
 import net.opatry.tasks.data.PendingChangeDao
 import net.opatry.tasks.data.PendingChangeRecorder
 import net.opatry.tasks.data.TaskDao
@@ -63,6 +67,7 @@ class AndroidDITest {
                 authModule("some_id"),
                 networkModule,
                 tasksAppModule,
+                reviewModule,
             )
         }
         allModules.verify(
@@ -126,6 +131,17 @@ class AndroidDITest {
                 ),
                 definition<TaskListsViewModel>(Duration::class, Logger::class),
                 definition<UserViewModel>(Logger::class, UserDao::class, CredentialsStorage::class, UserInfoApi::class, NowProvider::class),
+            )
+        )
+    }
+
+    @Test
+    fun `verify review module`() {
+        reviewModule.verify(
+            injections = injectedParameters(
+                definition<ReviewManager>(Context::class),
+                definition<PlayReviews>(Logger::class),
+                definition<ReviewViewModel>(NowProvider::class, Logger::class),
             )
         )
     }

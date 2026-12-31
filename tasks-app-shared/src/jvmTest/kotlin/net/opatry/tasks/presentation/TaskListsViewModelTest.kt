@@ -46,6 +46,7 @@ import net.opatry.tasks.DoneTaskPosition
 import net.opatry.tasks.TodoTaskPosition
 import net.opatry.tasks.app.presentation.TaskListsViewModel
 import net.opatry.tasks.app.presentation.model.DateRange
+import net.opatry.tasks.app.presentation.model.SuccessfulAction
 import net.opatry.tasks.app.presentation.model.TaskId
 import net.opatry.tasks.app.presentation.model.TaskListId
 import net.opatry.tasks.app.presentation.model.TaskListUIModel
@@ -670,6 +671,8 @@ class TaskListsViewModelTest {
 
     @Test
     fun `toggleTaskCompletionState should update repository`() = runTest {
+        given(taskRepository.toggleTaskCompletionState(100)).willReturn(true)
+
         viewModel.toggleTaskCompletionState(TaskId(100))
         advanceUntilIdle()
 
@@ -1081,5 +1084,49 @@ class TaskListsViewModelTest {
 
         assertEquals(listOf<TaskEvent>(TaskEvent.Error.Sync.ChangeRejected, TaskEvent.Error.Sync.ChangeDelayed), events)
         collectorJob.cancel()
+    }
+
+    private fun assertSuccessfulActions(vararg expected: SuccessfulAction, block: suspend () -> Unit) = runTest {
+        val successfulActions = mutableListOf<SuccessfulAction>()
+        val collectorJob = launch { viewModel.successfulActions.toList(successfulActions) }
+        advanceUntilIdle()
+
+        block()
+        advanceUntilIdle()
+
+        assertEquals(expected.toList(), successfulActions)
+        collectorJob.cancel()
+    }
+
+    @Test
+    fun `completing a task is a successful action`() = assertSuccessfulActions(SuccessfulAction.TaskCompleted) {
+        given(taskRepository.toggleTaskCompletionState(100)).willReturn(true)
+        viewModel.toggleTaskCompletionState(TaskId(100))
+    }
+
+    @Test
+    fun `reopening a task is not a successful action`() = assertSuccessfulActions {
+        given(taskRepository.toggleTaskCompletionState(100)).willReturn(false)
+        viewModel.toggleTaskCompletionState(TaskId(100))
+    }
+
+    @Test
+    fun `creating a list, a task and a subtask are successful actions`() = assertSuccessfulActions(
+        SuccessfulAction.TaskListCreated,
+        SuccessfulAction.TaskCreated,
+        SuccessfulAction.TaskCreated,
+    ) {
+        given(taskRepository.createTaskList("list")).willReturn(1)
+        given(taskRepository.createTask(1, null, "task", "", null)).willReturn(2)
+        given(taskRepository.createTask(1, 2, "subtask", "", null)).willReturn(3)
+        viewModel.createTaskList("list")
+        viewModel.createTask(TaskListId(1), "task")
+        viewModel.createSubTask(TaskListId(1), TaskId(2), "subtask")
+    }
+
+    @Test
+    fun `failing to create a task is not a successful action`() = assertSuccessfulActions {
+        given(taskRepository.createTask(1, null, "task", "", null)).willThrow(RuntimeException())
+        viewModel.createTask(TaskListId(1), "task")
     }
 }
