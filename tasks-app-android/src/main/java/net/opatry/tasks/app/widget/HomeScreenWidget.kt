@@ -31,6 +31,10 @@ class HomeScreenWidget(private val context: Context) {
     private val manager: AppWidgetManager
         get() = AppWidgetManager.getInstance(context)
 
+    /** Whether the widget is already on a home screen. */
+    val isAdded: Boolean
+        get() = manager.getAppWidgetIds(ComponentName(context, TaskWidgetReceiver::class.java)).isNotEmpty()
+
     /** It's up to the launcher. */
     val isPinningSupported: Boolean
         get() = manager.isRequestPinAppWidgetSupported

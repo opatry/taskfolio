@@ -56,11 +56,6 @@ android {
         testInstrumentationRunner = "net.opatry.tasks.app.test.TaskfolioTestRunner"
     }
 
-    androidResources {
-        @Suppress("UnstableApiUsage")
-        generateLocaleConfig = true
-    }
-
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -166,6 +161,7 @@ dependencies {
     implementation(libs.androidx.activity.compose)
 
     implementation(libs.androidx.appcompat)
+    implementation(libs.androidx.browser)
 
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.glance.material3)

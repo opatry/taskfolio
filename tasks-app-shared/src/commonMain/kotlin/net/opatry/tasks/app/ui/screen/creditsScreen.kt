@@ -22,7 +22,7 @@
 
 package net.opatry.tasks.app.ui.screen
 
-import ArrowLeft
+import ChevronLeft
 import LucideIcons
 import SquareArrowOutUpRight
 import androidx.compose.foundation.background
@@ -93,7 +93,7 @@ fun CreditsScreenTopAppBar(onBack: () -> Unit) {
         },
         navigationIcon = {
             IconButton(onClick = onBack) {
-                Icon(LucideIcons.ArrowLeft, null)
+                Icon(LucideIcons.ChevronLeft, null)
             }
         }
     )

@@ -27,6 +27,7 @@ import net.opatry.google.profile.UserInfoApi
 import net.opatry.tasks.app.auth.SignInExpiration
 import net.opatry.tasks.app.presentation.TaskListsViewModel
 import net.opatry.tasks.app.presentation.ThemeViewModel
+import net.opatry.tasks.app.presentation.LanguageViewModel
 import net.opatry.tasks.app.presentation.UserViewModel
 import net.opatry.tasks.data.PendingChangeRecorder
 import net.opatry.tasks.data.TaskRepository
@@ -54,4 +55,5 @@ val tasksAppModule = module {
 
     viewModelOf(::UserViewModel)
     viewModelOf(::ThemeViewModel)
+    viewModelOf(::LanguageViewModel)
 }

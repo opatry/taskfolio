@@ -184,12 +184,12 @@ private fun TaskLists(taskLists: List<TaskListUIModel>, shownTaskList: TaskListU
                 GlanceModifier
                     .fillMaxWidth()
                     .height(48.dp)
-                    .padding(horizontal = 16.dp)
                     .clickable(
                         actionRunCallback<ChooseTaskListAction>(
                             actionParametersOf(ChooseTaskListAction.TaskListIdKey to taskList.id.value)
                         )
-                    ),
+                    )
+                    .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(

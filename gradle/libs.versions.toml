@@ -32,6 +32,7 @@ kotlinx-datetime = "0.9.1"
 kotlinx-serialization = "1.13.0"
 slf4j = "2.0.20"
 androidx-appcompat = "1.8.0"
+androidx-browser = "1.10.0"
 glance = "1.2.0"
 androidx-work = "2.12.0"
 robolectric = "4.18.1"
@@ -111,6 +112,7 @@ coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" 
 coil-network = { module = "io.coil-kt.coil3:coil-network-ktor3", version.ref = "coil" }
 
 androidx-appcompat = { module = "androidx.appcompat:appcompat", version.ref = "androidx-appcompat" }
+androidx-browser = { module = "androidx.browser:browser", version.ref = "androidx-browser" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity-compose" }
 
 androidx-glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = "glance" }

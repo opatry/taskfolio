@@ -35,6 +35,7 @@ import Monitor
 import Smartphone
 import LucideIcons
 import kotlinx.coroutines.runBlocking
+import net.opatry.tasks.app.presentation.AppLanguage
 import net.opatry.tasks.app.presentation.ThemeMode
 import net.opatry.tasks.app.ui.screen.SettingsApp
 import net.opatry.tasks.app.ui.screen.SettingsScreen
@@ -56,7 +57,9 @@ class SettingsScreenTest {
     private fun ComposeUiTest.setSettingsScreen(
         storeUrl: String? = null,
         onAddWidget: (() -> Unit)? = null,
+        isWidgetAdded: Boolean = false,
         onThemeModeSelected: (ThemeMode) -> Unit = {},
+        onLanguageSelected: (AppLanguage) -> Unit = {},
     ) = setContent {
         val uriHandler = object : UriHandler {
             override fun openUri(uri: String) {
@@ -70,7 +73,9 @@ class SettingsScreenTest {
                     version = "1.0",
                     storeUrl = storeUrl,
                     onAddWidget = onAddWidget,
+                    isWidgetAdded = isWidgetAdded,
                     onThemeModeSelected = onThemeModeSelected,
+                    onLanguageSelected = onLanguageSelected,
                     aboutLibrariesJsonProvider = { "" },
                 )
             )
@@ -119,6 +124,24 @@ class SettingsScreenTest {
         onNodeWithText(darkLabel).performClick()
 
         assertEquals(listOf(ThemeMode.Dark), selected)
+    }
+
+    @Test
+    fun given_a_widget_already_added_then_should_not_offer_to_add_one() = runComposeUiTest {
+        setSettingsScreen(onAddWidget = {}, isWidgetAdded = true)
+
+        onNodeWithTag(SettingsScreenTestTag.ADD_WIDGET).assertDoesNotExist()
+    }
+
+    @Test
+    fun given_a_language_when_clicking_it_then_should_select_it() = runComposeUiTest {
+        val selected = mutableListOf<AppLanguage>()
+        setSettingsScreen(onLanguageSelected = { selected += it })
+
+        onNodeWithTag(SettingsScreenTestTag.LANGUAGE).performClick()
+        onNodeWithTag(SettingsScreenTestTag.language(AppLanguage.French)).performClick()
+
+        assertEquals(listOf(AppLanguage.French), selected)
     }
 
     @Test

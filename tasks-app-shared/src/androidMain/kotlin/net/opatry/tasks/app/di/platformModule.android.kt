@@ -32,6 +32,8 @@ import io.ktor.client.engine.HttpClientEngineFactory
 import io.ktor.client.engine.cio.CIO
 import net.opatry.tasks.CredentialsStorage
 import net.opatry.tasks.FileCredentialsStorage
+import net.opatry.tasks.app.presentation.AppCompatLanguageRepository
+import net.opatry.tasks.app.presentation.AppLanguageRepository
 import net.opatry.tasks.app.presentation.DataStoreThemeModeStorage
 import net.opatry.tasks.app.presentation.ThemeModeStorage
 import net.opatry.tasks.data.TasksAppDatabase
@@ -44,6 +46,10 @@ private const val THEME_DATA_STORE = "theme"
 actual fun platformModule(target: String): Module = module {
     single<HttpClientEngineFactory<*>> {
         CIO
+    }
+
+    single<AppLanguageRepository> {
+        AppCompatLanguageRepository()
     }
 
     single<ThemeModeStorage> {

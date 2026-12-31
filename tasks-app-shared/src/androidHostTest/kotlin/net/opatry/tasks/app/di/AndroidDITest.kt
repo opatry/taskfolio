@@ -36,6 +36,8 @@ import net.opatry.tasks.CredentialsStorage
 import net.opatry.tasks.NowProvider
 import net.opatry.tasks.app.presentation.ReviewViewModel
 import net.opatry.tasks.app.presentation.TaskListsViewModel
+import net.opatry.tasks.app.presentation.AppLanguageRepository
+import net.opatry.tasks.app.presentation.LanguageViewModel
 import net.opatry.tasks.app.presentation.ThemeModeStorage
 import net.opatry.tasks.app.presentation.ThemeViewModel
 import net.opatry.tasks.app.presentation.UserViewModel
@@ -121,6 +123,7 @@ class AndroidDITest {
             injections = injectedParameters(
                 definition<PendingChangeRecorder>(TaskListDao::class, TaskDao::class, PendingChangeDao::class),
                 definition<ThemeViewModel>(ThemeModeStorage::class),
+                definition<LanguageViewModel>(AppLanguageRepository::class),
                 definition<TaskRepository>(TaskListDao::class, TaskDao::class, TransactionRunner::class, NowProvider::class),
                 definition<TaskSynchronizer>(
                     Logger::class,
