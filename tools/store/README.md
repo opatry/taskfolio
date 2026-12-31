@@ -15,7 +15,7 @@ shows both listings as they would be uploaded. Then `_ci/playstore.sh` publishes
 | Captions and order of the screenshots | `captions.json` (`\n` breaks the line) |
 | Phones, colours, layout of the screenshots | `templates/screenshots.html` |
 | Feature graphic | `templates/feature-graphic.html` |
-| Background pattern | `worms.mjs`, and its size and seed in `generate.mjs` |
+| Background pattern | `folds.mjs`, and its size and seed in `generate.mjs` |
 | Tasks shown in the app | `StoreContent.kt` in `tasks-app-android/src/androidTest` |
 | Screens captured | `StoreScreenCaptureTest.kt`, same place |
 
@@ -23,10 +23,10 @@ shows both listings as they would be uploaded. Then `_ci/playstore.sh` publishes
 
 ## The idea
 
-The screenshots are cut from one wide scene. Giant worms run across the cuts, over a green that brightens and then turns
-to night. The first and last phones lean and mirror each other: a lower corner of each reaches into its neighbour. The
-feature graphic uses the same worms, lit from above. They are drawn by code from a fixed seed: the pattern is our own,
-inspired by the "worms" of Subtle Patterns used before. Another `seed` in `generate.mjs` gives another arrangement.
+The screenshots are cut from one wide scene. Large facets of folded paper run across the cuts, over a green that
+brightens and then turns to night. The first and last phones lean and mirror each other: a lower corner of each reaches
+into its neighbour. The feature graphic uses the same folds, lit from above. They are drawn by code from a fixed seed:
+another `seed` in `generate.mjs` gives another arrangement.
 
 ## Good to know
 
