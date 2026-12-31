@@ -1,7 +1,7 @@
 [versions]
 tasksApp-name = "1.4.3"
 compileSdk = "36"
-minSdk = "24"
+minSdk = "26"
 targetSdk = "36"
 agp = "8.13.2"
 kotlin = "2.3.0"
