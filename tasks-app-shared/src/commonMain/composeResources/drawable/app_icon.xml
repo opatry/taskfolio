@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/icons/generate.mjs -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="72dp"
+    android:height="72dp"
+    android:viewportWidth="72"
+    android:viewportHeight="72">
+  <group
+      android:translateX="-18"
+      android:translateY="-18">
+    <path
+        android:fillColor="#FF045249"
+        android:pathData="M0,0H108V108H0Z" />
+    <path
+        android:fillColor="#1A81FFDE"
+        android:pathData="M45.36,50.4L0,37.24L0,0L71.3,0Z" />
+    <path
+        android:fillColor="#29000000"
+        android:pathData="M45.36,50.4L71.3,0L108,0L108,43.32Z" />
+    <path
+        android:fillColor="#2B81FFDE"
+        android:pathData="M45.36,50.4L108,43.32L108,108L74.69,108Z" />
+    <path
+        android:fillColor="#0D81FFDE"
+        android:pathData="M45.36,50.4L74.69,108L26.51,108Z" />
+    <path
+        android:fillColor="#1A000000"
+        android:pathData="M45.36,50.4L26.51,108L0,108L0,37.24Z" />
+    <path
+        android:fillColor="#FF81FFDE"
+        android:pathData="M75.44,45.6A23.03,23.03 0,1,1 67.95,35.67L63.54,40.08A16.87,16.87 0,1,0 70.51,50.53Z" />
+    <path
+        android:fillColor="#FFE2FFF7"
+        android:pathData="M51.49,65.2L40.77,54.48L45.13,50.12L51.49,56.48L72.85,35.12L77.21,39.48Z" />
+  </group>
+</vector>

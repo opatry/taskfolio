@@ -13,6 +13,7 @@ This repository is self-contained: it never assumes any other checkout exists on
 - `:tasks-app-android`, `:tasks-app-desktop`, `:tasks-app-ios`: thin platform layers over `:tasks-app-shared`. `tasks-app-ios` is an Xcode project in Swift.
 - `website/`: Jekyll static site on GitHub Pages.
 - `tools/store/`: generates the Google Play screenshots and feature graphic (see its `README.md`).
+- `tools/icons/`: generates the app icon for every platform (see its `README.md`).
 
 ## Commands
 

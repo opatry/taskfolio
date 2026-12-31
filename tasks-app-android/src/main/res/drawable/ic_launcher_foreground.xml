@@ -1,15 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/icons/generate.mjs -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24"
-    android:tint="#81FFDE">
-  <group android:scaleX="0.4466"
-      android:scaleY="0.4466"
-      android:translateX="6.6408"
-      android:translateY="6.6408">
-    <path
-        android:fillColor="@android:color/white"
-        android:pathData="M22,5.18L10.59,16.6l-4.24,-4.24l1.41,-1.41l2.83,2.83l10,-10L22,5.18zM19.79,10.22C19.92,10.79 20,11.39 20,12c0,4.42 -3.58,8 -8,8s-8,-3.58 -8,-8c0,-4.42 3.58,-8 8,-8c1.58,0 3.04,0.46 4.28,1.25l1.44,-1.44C16.1,2.67 14.13,2 12,2C6.48,2 2,6.48 2,12c0,5.52 4.48,10 10,10s10,-4.48 10,-10c0,-1.19 -0.22,-2.33 -0.6,-3.39L19.79,10.22z"/>
-  </group>
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+  <path
+      android:fillColor="#FF81FFDE"
+      android:pathData="M75.44,45.6A23.03,23.03 0,1,1 67.95,35.67L63.54,40.08A16.87,16.87 0,1,0 70.51,50.53Z" />
+  <path
+      android:fillColor="#FFE2FFF7"
+      android:pathData="M51.49,65.2L40.77,54.48L45.13,50.12L51.49,56.48L72.85,35.12L77.21,39.48Z" />
 </vector>

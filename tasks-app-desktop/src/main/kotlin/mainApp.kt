@@ -65,6 +65,7 @@ import ro.cosminmihu.ktor.monitor.KtorMonitorWindow
 import java.awt.Dimension
 import java.awt.Toolkit
 import java.io.File
+import javax.imageio.ImageIO
 import javax.swing.UIManager
 
 private const val GCP_CLIENT_ID = "191682949161-esokhlfh7uugqptqnu3su9vgqmvltv95.apps.googleusercontent.com"
@@ -73,6 +74,13 @@ private const val GCP_CLIENT_ID = "191682949161-esokhlfh7uugqptqnu3su9vgqmvltv95
 private val debugLogFile = File(System.getProperty("user.home"), ".taskfolio/logs/debug.log")
 
 object MainApp
+
+// Windows and Linux pick the closest size for the title bar and the task bar. macOS uses the icon of the app bundle.
+private val windowIcons by lazy {
+    listOf(16, 32, 48, 256).map { size ->
+        ImageIO.read(MainApp::class.java.getResource("/icon/$size.png"))
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 fun main() {
@@ -111,6 +119,7 @@ fun main() {
             title = "$appName$versionLabel",
         ) {
             if (window.minimumSize != minSize) window.minimumSize = minSize
+            LaunchedEffect(window) { window.iconImages = windowIcons }
 
             if (windowState.placement == WindowPlacement.Floating) {
                 val insets = window.insets

@@ -11,7 +11,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { worms } from "./worms.mjs";
+import { flavors, svgPaths, symbol } from "../icons/drawing.mjs";
+import { folds } from "./folds.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "../..");
@@ -33,8 +34,8 @@ mkdirSync(build, { recursive: true });
 for (const [name, start] of Object.entries(steps)) if (wanted.length === 0 || wanted.includes(name)) await start();
 
 async function graphic() {
-  const pattern = worms({ width: 1024, height: 500, gap: 130, seed: 12 });
-  await render("feature-graphic", { WORMS: pattern }, 1024, 500, join(defaultImages, "featureGraphic.png"));
+  const pattern = folds({ width: 1024, height: 500, size: 300, seed: 11 });
+  await render("feature-graphic", { FOLDS: pattern, ICON: svgPaths(symbol(flavors.main)) }, 1024, 500, join(defaultImages, "featureGraphic.png"));
 }
 
 /** One wide scene per language: each screenshot is the next 1080 px of it. */
@@ -46,7 +47,7 @@ async function screenshots() {
     if (missing.length > 0) throw new Error(`no ${locale} capture of ${missing.join(", ")}: run tools/store/capture.sh`);
 
     const width = WIDTH * screens.length;
-    const pattern = worms({ width, height: HEIGHT, gap: 270, seed: 5 });
+    const pattern = folds({ width, height: HEIGHT, size: 860, seed: 15 });
     const phones = screens.map((screen, index) => {
       const image = join(raw, `${screen}.png`);
       const [red, green, blue] = topColor(image);
@@ -61,7 +62,7 @@ async function screenshots() {
     mkdirSync(target, { recursive: true });
     for (const old of readdirSync(target)) if (old.endsWith(".png")) rmSync(join(target, old));
     await Promise.all(screens.map((screen, index) => {
-      const values = { LANG: locale.slice(0, 2), SHIFT: index * WIDTH, WIDTH: width, WORMS: pattern, PHONES: phones.join("\n") };
+      const values = { LANG: locale.slice(0, 2), SHIFT: index * WIDTH, WIDTH: width, FOLDS: pattern, PHONES: phones.join("\n") };
       return render("screenshots", values, WIDTH, HEIGHT, join(target, `${index + 1}_${screen}.png`));
     }));
   }
