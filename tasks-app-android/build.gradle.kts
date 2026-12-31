@@ -108,11 +108,10 @@ android {
             signingConfig = signingConfigs.getByName("dev")
         }
         getByName("release") {
-            manifestPlaceholders["crashlyticsEnabled"] = true
-
             val ciBuild = (findProperty("ci") as? String).toBoolean()
+            // builds made on dev machine aren't distributed, their crashes would be mixed with the ones of the published app
+            manifestPlaceholders["crashlyticsEnabled"] = ciBuild
             configure<CrashlyticsExtension> {
-                // builds made on dev machine aren't distributed
                 mappingFileUploadEnabled = ciBuild
             }
 
