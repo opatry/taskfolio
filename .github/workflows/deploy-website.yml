@@ -28,19 +28,19 @@ jobs:
 
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 1
 
       # allows Bundler gem installation (used for jekyll gem)
-      - name: 💎 Setup Ruby 3.2
+      - name: 💎 Setup Ruby 3.4
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: 3.2
+          ruby-version: 3.4
           bundler-cache: true
 
       - name: 🐙 Setup Github Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
 
       - name: 🧪 Build with Jekyll
         run: |

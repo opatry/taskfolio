@@ -47,7 +47,7 @@ jobs:
       contents: write
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - uses: ./.github/actions/setup-jdk-gradle
 
     - name: 🔓 Decrypt secrets
@@ -69,10 +69,10 @@ jobs:
               -Pplaystore.keystore.key_password="${KEYSTORE_KEY_PASSWORD}"
 
     # allows Bundler gem installation (used for fastlane gem)
-    - name: 💎 Setup Ruby 3.2
+    - name: 💎 Setup Ruby 3.4
       uses: ruby/setup-ruby@v1
       with:
-        ruby-version: 3.2
+        ruby-version: 3.4
         bundler-cache: true
 
     - name: 🚀 Play Store publish

@@ -64,7 +64,7 @@ import net.opatry.tasks.resources.dialog_cancel
 import net.opatry.tasks.resources.edit_text_dialog_empty_title_error
 import net.opatry.tasks.resources.edit_text_dialog_title
 import org.jetbrains.compose.resources.stringResource
-import org.jetbrains.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.Preview
 
 @VisibleForTesting
 object EditTextDialogTestTag {

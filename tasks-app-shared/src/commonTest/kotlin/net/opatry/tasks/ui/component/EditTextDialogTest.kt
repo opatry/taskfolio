@@ -51,7 +51,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class EditTextDialogTest {
     @Test
-    fun `when providing validate label then validate button should use this label`() = runComposeUiTest {
+    fun when_providing_validate_label_then_validate_button_should_use_this_label() = runComposeUiTest {
         setContent {
             EditTextDialog(
                 onDismissRequest = {},
@@ -66,7 +66,7 @@ class EditTextDialogTest {
     }
 
     @Test
-    fun `when clicking validate with text then should trigger callback with text`() = runComposeUiTest {
+    fun when_clicking_validate_with_text_then_should_trigger_callback_with_text() = runComposeUiTest {
         var text: String? = null
         setContent {
             EditTextDialog(
@@ -92,7 +92,7 @@ class EditTextDialogTest {
     }
 
     @Test
-    fun `when input is blank and blank is not allowed then validate button should be disabled`() = runComposeUiTest {
+    fun when_input_is_blank_and_blank_is_not_allowed_then_validate_button_should_be_disabled() = runComposeUiTest {
         setContent {
             EditTextDialog(
                 onDismissRequest = {},
@@ -108,7 +108,7 @@ class EditTextDialogTest {
     }
 
     @Test
-    fun `when input is blank and blank allowed then validate button should be enabled`() = runComposeUiTest {
+    fun when_input_is_blank_and_blank_allowed_then_validate_button_should_be_enabled() = runComposeUiTest {
         setContent {
             EditTextDialog(
                 onDismissRequest = {},
@@ -124,7 +124,7 @@ class EditTextDialogTest {
     }
 
     @Test
-    fun `when dialog title is provided then title node should be displayed with provided title`() = runComposeUiTest {
+    fun when_dialog_title_is_provided_then_title_node_should_be_displayed_with_provided_title() = runComposeUiTest {
         setContent {
             EditTextDialog(
                 dialogTitle = "toto",
@@ -140,7 +140,7 @@ class EditTextDialogTest {
     }
 
     @Test
-    fun `when dialog title is null then no title node should be displayed`() = runComposeUiTest {
+    fun when_dialog_title_is_null_then_no_title_node_should_be_displayed() = runComposeUiTest {
         setContent {
             EditTextDialog(
                 dialogTitle = null,
@@ -156,7 +156,7 @@ class EditTextDialogTest {
     }
 
     @Test
-    fun `when dismissed then should trigger dismiss callback`() = runComposeUiTest {
+    fun when_dismissed_then_should_trigger_dismiss_callback() = runComposeUiTest {
         var isDismissed = false
         setContent {
             Column {
@@ -178,7 +178,7 @@ class EditTextDialogTest {
     }
 
     @Test
-    fun `when canceled then should trigger dismiss callback`() = runComposeUiTest {
+    fun when_canceled_then_should_trigger_dismiss_callback() = runComposeUiTest {
         var isDismissed = false
         setContent {
             EditTextDialog(
@@ -195,7 +195,7 @@ class EditTextDialogTest {
     }
 
     @Test
-    fun `when initial text is provided then text field should contain it and validate button be enabled`() = runComposeUiTest {
+    fun when_initial_text_is_provided_then_text_field_should_contain_it_and_validate_button_be_enabled() = runComposeUiTest {
         setContent {
             EditTextDialog(
                 initialText = "initial text",
@@ -219,7 +219,7 @@ class EditTextDialogTest {
     }
 
     @Test
-    fun `when text is considered invalid then supporting text should be displayed`() = runComposeUiTest {
+    fun when_text_is_considered_invalid_then_supporting_text_should_be_displayed() = runComposeUiTest {
         setContent {
             EditTextDialog(
                 initialText = "initial text",
@@ -238,7 +238,7 @@ class EditTextDialogTest {
     }
 
     @Test
-    fun `when initial text is blank and blank is not allowed then supporting text should be hidden`() = runComposeUiTest {
+    fun when_initial_text_is_blank_and_blank_is_not_allowed_then_supporting_text_should_be_hidden() = runComposeUiTest {
         setContent {
             EditTextDialog(
                 initialText = "",

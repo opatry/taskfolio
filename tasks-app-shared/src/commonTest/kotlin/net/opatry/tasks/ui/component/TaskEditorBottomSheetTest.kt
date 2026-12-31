@@ -67,7 +67,7 @@ import kotlin.time.Clock
 @OptIn(ExperimentalTestApi::class, ExperimentalMaterial3Api::class)
 class TaskEditorBottomSheetTest {
     @Test
-    fun `when editMode is NewTask then title should be for new task`() = runComposeUiTest {
+    fun when_editMode_is_NewTask_then_title_should_be_for_new_task() = runComposeUiTest {
         lateinit var newTaskSheetTitle: String
         setContent {
             newTaskSheetTitle = stringResource(Res.string.task_editor_sheet_new_task_title)
@@ -99,7 +99,7 @@ class TaskEditorBottomSheetTest {
     }
 
     @Test
-    fun `when editMode is Edit then title should be for task edit`() = runComposeUiTest {
+    fun when_editMode_is_Edit_then_title_should_be_for_task_edit() = runComposeUiTest {
         lateinit var editTaskSheetTitle: String
         setContent {
             editTaskSheetTitle = stringResource(Res.string.task_editor_sheet_edit_title)
@@ -135,7 +135,7 @@ class TaskEditorBottomSheetTest {
     }
 
     @Test
-    fun `when editMode is NewSubTask then title should be for new subtask`() = runComposeUiTest {
+    fun when_editMode_is_NewSubTask_then_title_should_be_for_new_subtask() = runComposeUiTest {
         lateinit var editTaskSheetTitle: String
         setContent {
             editTaskSheetTitle = stringResource(Res.string.task_editor_sheet_new_subtask_title)
@@ -156,7 +156,7 @@ class TaskEditorBottomSheetTest {
     }
 
     @Test
-    fun `when editing task with title and notes and due date then all fields should be displayed`() = runComposeUiTest {
+    fun when_editing_task_with_title_and_notes_and_due_date_then_all_fields_should_be_displayed() = runComposeUiTest {
         val task = TaskUIModel.Todo(
             id = TaskId(1L),
             title = "Task title",
@@ -191,7 +191,7 @@ class TaskEditorBottomSheetTest {
     }
 
     @Test
-    fun `when emptying title then error message should be displayed and validate button disabled`() = runComposeUiTest {
+    fun when_emptying_title_then_error_message_should_be_displayed_and_validate_button_disabled() = runComposeUiTest {
         val task = TaskUIModel.Todo(
             id = TaskId(1L),
             title = "Task title",
@@ -219,7 +219,7 @@ class TaskEditorBottomSheetTest {
     }
 
     @Test
-    fun `when validating update then updated values should be notified`() = runComposeUiTest {
+    fun when_validating_update_then_updated_values_should_be_notified() = runComposeUiTest {
         val task = TaskUIModel.Todo(
             id = TaskId(1L),
             title = "Task title",
@@ -260,7 +260,7 @@ class TaskEditorBottomSheetTest {
     }
 
     @Test
-    fun `when canceling then sheet should be dismissed`() = runComposeUiTest {
+    fun when_canceling_then_sheet_should_be_dismissed() = runComposeUiTest {
         val task = TaskUIModel.Todo(
             id = TaskId(1L),
             title = "Task title",

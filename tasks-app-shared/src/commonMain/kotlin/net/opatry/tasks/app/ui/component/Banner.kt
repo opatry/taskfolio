@@ -51,9 +51,9 @@ import net.opatry.tasks.app.ui.component.BannerTestTag.CLOSE_ICON
 import net.opatry.tasks.app.ui.component.BannerTestTag.ICON
 import net.opatry.tasks.app.ui.component.BannerTestTag.MESSAGE
 import net.opatry.tasks.app.ui.tooling.TaskfolioThemedPreview
-import org.jetbrains.compose.ui.tooling.preview.Preview
-import org.jetbrains.compose.ui.tooling.preview.PreviewParameter
-import org.jetbrains.compose.ui.tooling.preview.PreviewParameterProvider
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 
 @VisibleForTesting
 object BannerTestTag {

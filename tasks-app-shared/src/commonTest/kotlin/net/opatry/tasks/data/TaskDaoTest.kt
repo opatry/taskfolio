@@ -58,7 +58,7 @@ class TaskDaoTest {
     fun closeDb() = db.close()
 
     @Test
-    fun `when insert then getById task should return created TaskEntity`() = runTest {
+    fun when_insert_then_getById_task_should_return_created_TaskEntity() = runTest {
         val giveNow = now
         val taskId = taskDao.insert(
             TaskEntity(
@@ -79,7 +79,7 @@ class TaskDaoTest {
 
 
     @Test
-    fun `when insertAll local tasks then getLocalOnlyTasks should return all local tasks`() = runTest {
+    fun when_insertAll_local_tasks_then_getLocalOnlyTasks_should_return_all_local_tasks() = runTest {
         val tasks = listOf(
             TaskEntity(
                 id = 1L,
@@ -108,7 +108,7 @@ class TaskDaoTest {
     }
 
     @Test
-    fun `when upsert with updated title then getById taskId should return updated task`() = runTest {
+    fun when_upsert_with_updated_title_then_getById_taskId_should_return_updated_task() = runTest {
         val original = TaskEntity(
             id = 1L,
             parentListLocalId = 1L,
@@ -126,7 +126,7 @@ class TaskDaoTest {
     }
 
     @Test
-    fun `when upsert with new task then getById taskId should return created task`() = runTest {
+    fun when_upsert_with_new_task_then_getById_taskId_should_return_created_task() = runTest {
         val entity = TaskEntity(
             id = 1L,
             parentListLocalId = 1L,
@@ -143,7 +143,7 @@ class TaskDaoTest {
     }
 
     @Test
-    fun `when upsertAll then getLocalOnlyTaskLists should return updated task lists`() = runTest {
+    fun when_upsertAll_then_getLocalOnlyTaskLists_should_return_updated_task_lists() = runTest {
         val items = listOf(
             TaskEntity(
                 id = 1L,
@@ -174,7 +174,7 @@ class TaskDaoTest {
     }
 
     @Test
-    fun `when deleteTask then getById taskId should return null`() = runTest {
+    fun when_deleteTask_then_getById_taskId_should_return_null() = runTest {
         val task = TaskEntity(
             id = 1L,
             parentListLocalId = 1L,
@@ -190,7 +190,7 @@ class TaskDaoTest {
     }
 
     @Test
-    fun `when deleteTasks then getById taskId should return null for all deleted tasks`() = runTest {
+    fun when_deleteTasks_then_getById_taskId_should_return_null_for_all_deleted_tasks() = runTest {
         taskDao.insertAll(
             listOf(
                 TaskEntity(
@@ -217,7 +217,7 @@ class TaskDaoTest {
     }
 
     @Test
-    fun `when getCompletedTasks then should return completed tasks only`() = runTest {
+    fun when_getCompletedTasks_then_should_return_completed_tasks_only() = runTest {
         taskDao.insertAll(
             listOf(
                 TaskEntity(
@@ -262,7 +262,7 @@ class TaskDaoTest {
     }
 
     @Test
-    fun `when deleteStaleTasks then should delete all tasks not in the list of valid remote ids`() = runTest {
+    fun when_deleteStaleTasks_then_should_delete_all_tasks_not_in_the_list_of_valid_remote_ids() = runTest {
         taskDao.insertAll(
             listOf(
                 TaskEntity(
@@ -291,7 +291,7 @@ class TaskDaoTest {
     }
 
     @Test
-    fun `when getAllAsFlow then should emit value for new tasks when collecting`() = runTest {
+    fun when_getAllAsFlow_then_should_emit_value_for_new_tasks_when_collecting() = runTest {
         val task = TaskEntity(
             id = 1L,
             parentListLocalId = 1L,
@@ -308,7 +308,7 @@ class TaskDaoTest {
     }
 
     @Test
-    fun `given position p1 when getTasksUpToPosition then should return tasks with position lower or equal to p1`() = runTest {
+    fun given_position_p1_when_getTasksUpToPosition_then_should_return_tasks_with_position_lower_or_equal_to_p1() = runTest {
         val firstTaskId = taskDao.insert(
             TaskEntity(
                 title = "first",
@@ -346,7 +346,7 @@ class TaskDaoTest {
     }
 
     @Test
-    fun `given position p1 when getTasksFromPositionOnward then should return tasks with position greater or equal to p1`() = runTest {
+    fun given_position_p1_when_getTasksFromPositionOnward_then_should_return_tasks_with_position_greater_or_equal_to_p1() = runTest {
         taskDao.insert(
             TaskEntity(
                 title = "first",
@@ -390,7 +390,7 @@ class TaskDaoTest {
     }
 
     @Test
-    fun `when getTasksUpToPosition with no parent position then should return created TaskEntity`() = runTest {
+    fun when_getTasksUpToPosition_with_no_parent_position_then_should_return_created_TaskEntity() = runTest {
         val now = Clock.System.now()
         val taskId = taskDao.insert(
             TaskEntity(
@@ -411,7 +411,7 @@ class TaskDaoTest {
     }
 
     @Test
-    fun `when getTasksUpToPosition with parent position then should return created child TaskEntity`() = runTest {
+    fun when_getTasksUpToPosition_with_parent_position_then_should_return_created_child_TaskEntity() = runTest {
         val parentTaskId = taskDao.insert(
             TaskEntity(
                 title = "parent",
@@ -441,7 +441,7 @@ class TaskDaoTest {
     }
 
     @Test
-    fun `when getTasksFromPositionOnward with no parent position then should return created TaskEntity`() = runTest {
+    fun when_getTasksFromPositionOnward_with_no_parent_position_then_should_return_created_TaskEntity() = runTest {
         val now = Clock.System.now()
         val taskId = taskDao.insert(
             TaskEntity(
@@ -462,7 +462,7 @@ class TaskDaoTest {
     }
 
     @Test
-    fun `when getTasksFromPositionOnward with parent position then should return created child TaskEntity`() = runTest {
+    fun when_getTasksFromPositionOnward_with_parent_position_then_should_return_created_child_TaskEntity() = runTest {
         val parentTaskId = taskDao.insert(
             TaskEntity(
                 title = "parent",
@@ -492,7 +492,7 @@ class TaskDaoTest {
     }
 
     @Test
-    fun `when getPreviousSiblingTask task with mixed tasks and subtasks then should return root level task before task`() = runTest {
+    fun when_getPreviousSiblingTask_task_with_mixed_tasks_and_subtasks_then_should_return_root_level_task_before_task() = runTest {
         val task1 = TaskEntity(
             parentListLocalId = 0L,
             title = "task1",
@@ -525,7 +525,7 @@ class TaskDaoTest {
     }
 
     @Test
-    fun `when getPreviousSiblingTask task without previous sibling then should return null`() = runTest {
+    fun when_getPreviousSiblingTask_task_without_previous_sibling_then_should_return_null() = runTest {
         val task = TaskEntity(
             parentListLocalId = 0L,
             title = "task",
@@ -542,7 +542,7 @@ class TaskDaoTest {
     }
 
     @Test
-    fun `when getPreviousSiblingTask subtask with mixed tasks and subtasks then should return indented task before task`() = runTest {
+    fun when_getPreviousSiblingTask_subtask_with_mixed_tasks_and_subtasks_then_should_return_indented_task_before_task() = runTest {
         val task1 = TaskEntity(
             parentListLocalId = 0L,
             title = "task1",
@@ -576,7 +576,7 @@ class TaskDaoTest {
     }
 
     @Test
-    fun `when getPreviousSiblingTask subtask without previous sibling then should return null`() = runTest {
+    fun when_getPreviousSiblingTask_subtask_without_previous_sibling_then_should_return_null() = runTest {
         val task = TaskEntity(
             parentListLocalId = 0L,
             title = "task",

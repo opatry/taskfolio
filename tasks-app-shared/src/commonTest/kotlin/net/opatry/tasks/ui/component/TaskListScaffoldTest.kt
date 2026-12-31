@@ -44,7 +44,7 @@ import net.opatry.tasks.app.ui.component.TaskListTopAppBarTestTag.TITLE as TASK_
 @OptIn(ExperimentalTestApi::class)
 class TaskListScaffoldTest {
     @Test
-    fun `when list is broken then menu should be hidden`() = runComposeUiTest {
+    fun when_list_is_broken_then_menu_should_be_hidden() = runComposeUiTest {
         val brokenList = TaskListUIModel(
             id = TaskListId(value = 1),
             title = "broken list",
@@ -74,7 +74,7 @@ class TaskListScaffoldTest {
     }
 
     @Test
-    fun `when list is broken then add task FAB should be hidden`() = runComposeUiTest {
+    fun when_list_is_broken_then_add_task_FAB_should_be_hidden() = runComposeUiTest {
         val brokenList = TaskListUIModel(
             id = TaskListId(value = 1),
             title = "broken list",
@@ -97,7 +97,7 @@ class TaskListScaffoldTest {
     }
 
     @Test
-    fun `when add task FAB is clicked then add task action should be triggered`() = runComposeUiTest {
+    fun when_add_task_FAB_is_clicked_then_add_task_action_should_be_triggered() = runComposeUiTest {
         val list = createTaskList()
         var addTaskClicked = false
         setContent {

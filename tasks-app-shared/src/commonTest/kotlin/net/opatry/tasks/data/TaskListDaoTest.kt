@@ -59,7 +59,7 @@ class TaskListDaoTest {
     fun closeDb() = db.close()
 
     @Test
-    fun `when insert then GetById should return the created task list`() = runTest {
+    fun when_insert_then_GetById_should_return_the_created_task_list() = runTest {
         val entity = TaskListEntity(
             id = 1L,
             title = "Test",
@@ -74,7 +74,7 @@ class TaskListDaoTest {
     }
 
     @Test
-    fun `when insertAll local task lists then getLocalOnlyTaskLists should return all local task lists`() = runTest {
+    fun when_insertAll_local_task_lists_then_getLocalOnlyTaskLists_should_return_all_local_task_lists() = runTest {
         val items = listOf(
             TaskListEntity(
                 id = 1L,
@@ -97,7 +97,7 @@ class TaskListDaoTest {
     }
 
     @Test
-    fun `when upsert with updated title then getById should return updated task list`() = runTest {
+    fun when_upsert_with_updated_title_then_getById_should_return_updated_task_list() = runTest {
         val original = TaskListEntity(
             id = 1L,
             title = "Old",
@@ -113,7 +113,7 @@ class TaskListDaoTest {
     }
 
     @Test
-    fun `when upsert with new task list then getById should return created task list`() = runTest {
+    fun when_upsert_with_new_task_list_then_getById_should_return_created_task_list() = runTest {
         val entity = TaskListEntity(
             id = 1L,
             title = "List",
@@ -128,7 +128,7 @@ class TaskListDaoTest {
     }
 
     @Test
-    fun `when upsertAll then getLocalOnlyTaskLists should return updated task lists`() = runTest {
+    fun when_upsertAll_then_getLocalOnlyTaskLists_should_return_updated_task_lists() = runTest {
         val items = listOf(
             TaskListEntity(
                 id = 1L,
@@ -155,7 +155,7 @@ class TaskListDaoTest {
     }
 
     @Test
-    fun `when deleteTaskList then getById should return null`() = runTest {
+    fun when_deleteTaskList_then_getById_should_return_null() = runTest {
         val entity = TaskListEntity(
             id = 1L,
             title = "ToDelete",
@@ -170,7 +170,7 @@ class TaskListDaoTest {
     }
 
     @Test
-    fun `when deleteStaleTaskLists then should delete all task lists not in the list of valid remote ids`() = runTest {
+    fun when_deleteStaleTaskLists_then_should_delete_all_task_lists_not_in_the_list_of_valid_remote_ids() = runTest {
         taskListDao.insertAll(
             listOf(
                 TaskListEntity(
@@ -197,7 +197,7 @@ class TaskListDaoTest {
     }
 
     @Test
-    fun `when sortTasksBy DueDate then sorting should be updated to DueDate`() = runTest {
+    fun when_sortTasksBy_DueDate_then_sorting_should_be_updated_to_DueDate() = runTest {
         val entity = TaskListEntity(
             id = 1L,
             title = "Sortable",
@@ -214,7 +214,7 @@ class TaskListDaoTest {
     }
 
     @Test
-    fun `when sortTasksBy UserDefined then sorting should be updated to UserDefined`() = runTest {
+    fun when_sortTasksBy_UserDefined_then_sorting_should_be_updated_to_UserDefined() = runTest {
         val entity = TaskListEntity(
             id = 1L,
             title = "Sortable",
@@ -231,7 +231,7 @@ class TaskListDaoTest {
     }
 
     @Test
-    fun `when getAllAsFlow then should emit value for new task lists when collecting`() = runTest {
+    fun when_getAllAsFlow_then_should_emit_value_for_new_task_lists_when_collecting() = runTest {
         val entity = TaskListEntity(
             id = 1L,
             title = "List",
@@ -245,7 +245,7 @@ class TaskListDaoTest {
     }
 
     @Test
-    fun `when getAllTaskListsWithTasksAsFlow then should return task lists with tasks in order`() = runTest {
+    fun when_getAllTaskListsWithTasksAsFlow_then_should_return_task_lists_with_tasks_in_order() = runTest {
         val taskList1 = TaskListEntity(
             id = 1L,
             title = "List 1",

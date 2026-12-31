@@ -34,6 +34,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runAndroidComposeUiTest
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import androidx.compose.ui.test.waitUntilExactlyOneExists
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import net.opatry.tasks.app.MainActivity
 import net.opatry.tasks.app.ui.component.EmptyStatesTestTag.NO_TASKS_EMPTY_STATE
@@ -110,6 +111,8 @@ class TaskfolioE2ETest {
         onNodeWithTag(TASK_NOTES_FIELD)
             .performTextInput(taskNotes)
 
+        // the keyboard moves the sheet while animating, which can swallow the click
+        Espresso.closeSoftKeyboard()
         waitUntilExactlyOneExists(hasTestTag(CREATE_TASK_SHEET_VALIDATE_BUTTON))
         onNodeWithTag(CREATE_TASK_SHEET_VALIDATE_BUTTON)
             .performClick()

@@ -36,7 +36,7 @@ class TaskRepositorySortingTest {
         get() = Clock.System.now()
 
     @Test
-    fun `sort tasks by due date with nulls put last`() = runTaskRepositoryTest { repository ->
+    fun sort_tasks_by_due_date_with_nulls_put_last() = runTaskRepositoryTest { repository ->
         val task1 = TaskEntity(
             id = 1,
             parentListLocalId = 1,
@@ -64,7 +64,7 @@ class TaskRepositorySortingTest {
     }
 
     @Test
-    fun `sort tasks by due date put remaining tasks before completed tasks`() {
+    fun sort_tasks_by_due_date_put_remaining_tasks_before_completed_tasks() {
         val completedTask = TaskEntity(
             id = 1,
             parentListLocalId = 1,
@@ -93,7 +93,7 @@ class TaskRepositorySortingTest {
     }
 
     @Test
-    fun `sort tasks by due date still sorts completed tasks by position`() {
+    fun sort_tasks_by_due_date_still_sorts_completed_tasks_by_position() {
         val completedTaskFirst = TaskEntity(
             id = 1,
             parentListLocalId = 1,
@@ -133,7 +133,7 @@ class TaskRepositorySortingTest {
     }
 
     @Test
-    fun `sort tasks by title ignore case`() = runTaskRepositoryTest { repository ->
+    fun sort_tasks_by_title_ignore_case() = runTaskRepositoryTest { repository ->
         val task1Lower = TaskEntity(
             id = 1,
             parentListLocalId = 1,
@@ -181,7 +181,7 @@ class TaskRepositorySortingTest {
     }
 
     @Test
-    fun `sort tasks by title ignore case and fallbacks to lower before upper if same`() = runTaskRepositoryTest { repository ->
+    fun sort_tasks_by_title_ignore_case_and_fallbacks_to_lower_before_upper_if_same() = runTaskRepositoryTest { repository ->
         val task1Lower = TaskEntity(
             id = 1,
             parentListLocalId = 1,
@@ -209,7 +209,7 @@ class TaskRepositorySortingTest {
     }
 
     @Test
-    fun `sort tasks by title put remaining tasks before completed tasks`() {
+    fun sort_tasks_by_title_put_remaining_tasks_before_completed_tasks() {
         val completedTask = TaskEntity(
             id = 1,
             parentListLocalId = 1,
@@ -238,7 +238,7 @@ class TaskRepositorySortingTest {
     }
 
     @Test
-    fun `sort tasks by title still sorts completed tasks by position`() {
+    fun sort_tasks_by_title_still_sorts_completed_tasks_by_position() {
         val completedTaskFirst = TaskEntity(
             id = 1,
             parentListLocalId = 1,
@@ -278,7 +278,7 @@ class TaskRepositorySortingTest {
     }
 
     @Test
-    fun `sorting completed tasks should throw IllegalArgumentException when providing uncompleted tasks`() {
+    fun sorting_completed_tasks_should_throw_IllegalArgumentException_when_providing_uncompleted_tasks() {
         assertFailsWith<IllegalArgumentException>("Only completed tasks can be sorted") {
             sortCompletedTasks(
                 listOf(
@@ -307,7 +307,7 @@ class TaskRepositorySortingTest {
     }
 
     @Test
-    fun `sorting completed tasks should sort last completed tasks first`() {
+    fun sorting_completed_tasks_should_sort_last_completed_tasks_first() {
         val completedTaskFirst = TaskEntity(
             id = 1,
             parentListLocalId = 1,

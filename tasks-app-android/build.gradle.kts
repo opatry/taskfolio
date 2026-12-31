@@ -26,7 +26,6 @@ import com.mikepenz.aboutlibraries.plugin.StrictMode
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.jetbrains.kotlin.android)
     alias(libs.plugins.jetbrains.kotlin.compose.compiler)
     alias(libs.plugins.jetbrains.compose)
     alias(libs.plugins.google.services)
@@ -38,7 +37,11 @@ val versionCodeValue = System.getenv("CI_BUILD_NUMBER")?.toIntOrNull() ?: 1
 
 android {
     namespace = "net.opatry.tasks.app"
-    compileSdk = libs.versions.compileSdk.get().toInt()
+    compileSdk {
+        version = release(libs.versions.compileSdk.get().toInt()) {
+            minorApiLevel = libs.versions.compileSdkMinor.get().toInt()
+        }
+    }
 
     defaultConfig {
         applicationId = "net.opatry.tasks.app"
@@ -149,7 +152,7 @@ dependencies {
     implementation(libs.koin.compose)
     implementation(libs.koin.compose.viewmodel)
 
-    implementation(compose.material3)
+    implementation(libs.jetbrains.compose.material3)
     implementation(libs.androidx.activity.compose)
 
     implementation(libs.androidx.appcompat)

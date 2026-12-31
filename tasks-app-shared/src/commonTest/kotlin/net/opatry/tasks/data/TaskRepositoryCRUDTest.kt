@@ -64,7 +64,7 @@ private suspend fun TaskRepository.findTaskListById(id: Long): TaskListDataModel
 class TaskRepositoryCRUDTest {
 
     @Test
-    fun `create task list`() = runTaskRepositoryTest { repository ->
+    fun create_task_list() = runTaskRepositoryTest { repository ->
         val taskListId = repository.createTaskList("My tasks")
 
         val taskLists = repository.getTaskLists().firstOrNull()
@@ -75,7 +75,7 @@ class TaskRepositoryCRUDTest {
     }
 
     @Test
-    fun `rename task list`() = runTaskRepositoryTest { repository ->
+    fun rename_task_list() = runTaskRepositoryTest { repository ->
         val taskList = repository.createAndGetTaskList("My tasks")
 
         repository.renameTaskList(taskList.id, "My renamed list")
@@ -86,14 +86,14 @@ class TaskRepositoryCRUDTest {
     }
 
     @Test
-    fun `rename unavailable task list should throw IllegalArgumentException`() = runTaskRepositoryTest { repository ->
+    fun rename_unavailable_task_list_should_throw_IllegalArgumentException() = runTaskRepositoryTest { repository ->
         assertFailsWith<IllegalArgumentException>("Invalid task list id 42") {
             repository.renameTaskList(42L, "toto")
         }
     }
 
     @Test
-    fun `delete task list`() = runTaskRepositoryTest { repository ->
+    fun delete_task_list() = runTaskRepositoryTest { repository ->
         val taskList = repository.createAndGetTaskList("My tasks")
 
         repository.deleteTaskList(taskList.id)
@@ -104,14 +104,14 @@ class TaskRepositoryCRUDTest {
     }
 
     @Test
-    fun `delete unavailable task list should throw IllegalArgumentException`() = runTaskRepositoryTest { repository ->
+    fun delete_unavailable_task_list_should_throw_IllegalArgumentException() = runTaskRepositoryTest { repository ->
         assertFailsWith<IllegalArgumentException>("Invalid task list id 42") {
             repository.deleteTaskList(42L)
         }
     }
 
     @Test
-    fun `create task`() = runTaskRepositoryTest { repository ->
+    fun create_task() = runTaskRepositoryTest { repository ->
         val taskList = repository.createAndGetTaskList("My tasks")
 
         val taskId = repository.createTask(taskList.id, null, "My task")
@@ -125,7 +125,7 @@ class TaskRepositoryCRUDTest {
     }
 
     @Test
-    fun `create 2 tasks puts the second at start`() = runTaskRepositoryTest { repository ->
+    fun create_2_tasks_puts_the_second_at_start() = runTaskRepositoryTest { repository ->
         val taskList = repository.createAndGetTaskList("My tasks")
 
         repository.createTask(taskList.id, null, "task1")
@@ -143,14 +143,14 @@ class TaskRepositoryCRUDTest {
     }
 
     @Test
-    fun `create task in an unavailable task list should throw IllegalArgumentException`() = runTaskRepositoryTest { repository ->
+    fun create_task_in_an_unavailable_task_list_should_throw_IllegalArgumentException() = runTaskRepositoryTest { repository ->
         assertFailsWith<IllegalArgumentException>("Invalid task list id 42") {
             repository.createTask(42L, null, "toto")
         }
     }
 
     @Test
-    fun `create task with an unavailable parent task should throw IllegalArgumentException`() = runTaskRepositoryTest { repository ->
+    fun create_task_with_an_unavailable_parent_task_should_throw_IllegalArgumentException() = runTaskRepositoryTest { repository ->
         val taskList = repository.createAndGetTaskList("My tasks")
         assertFailsWith<IllegalArgumentException>("Invalid parent task id 42") {
             repository.createTask(taskList.id, 42L, "toto")
@@ -158,7 +158,7 @@ class TaskRepositoryCRUDTest {
     }
 
     @Test
-    fun `rename task`() = runTaskRepositoryTest { repository ->
+    fun rename_task() = runTaskRepositoryTest { repository ->
         val (taskList, task) = repository.createAndGetTask("My tasks", "My task")
 
         repository.updateTaskTitle(task.id, "My renamed task")
@@ -170,14 +170,14 @@ class TaskRepositoryCRUDTest {
     }
 
     @Test
-    fun `rename unavailable task should throw IllegalArgumentException`() = runTaskRepositoryTest { repository ->
+    fun rename_unavailable_task_should_throw_IllegalArgumentException() = runTaskRepositoryTest { repository ->
         assertFailsWith<IllegalArgumentException>("Invalid task id 42") {
             repository.updateTaskTitle(42L, "toto")
         }
     }
 
     @Test
-    fun `edit task with all parameters`() = runTaskRepositoryTest { repository ->
+    fun edit_task_with_all_parameters() = runTaskRepositoryTest { repository ->
         val (taskList, task) = repository.createAndGetTask("My tasks", "My task")
 
         val updatedDate = Instant.DISTANT_FUTURE
@@ -192,14 +192,14 @@ class TaskRepositoryCRUDTest {
     }
 
     @Test
-    fun `edit unavailable task should throw IllegalArgumentException`() = runTaskRepositoryTest { repository ->
+    fun edit_unavailable_task_should_throw_IllegalArgumentException() = runTaskRepositoryTest { repository ->
         assertFailsWith<IllegalArgumentException>("Invalid task id 42") {
             repository.updateTask(42L, "toto", "titi", null)
         }
     }
 
     @Test
-    fun `edit task notes`() = runTaskRepositoryTest { repository ->
+    fun edit_task_notes() = runTaskRepositoryTest { repository ->
         val (taskList, task) = repository.createAndGetTask("My tasks", "My task")
 
         repository.updateTaskNotes(task.id, "These are some notes")
@@ -211,14 +211,14 @@ class TaskRepositoryCRUDTest {
     }
 
     @Test
-    fun `edit unavailable task notes should throw IllegalArgumentException`() = runTaskRepositoryTest { repository ->
+    fun edit_unavailable_task_notes_should_throw_IllegalArgumentException() = runTaskRepositoryTest { repository ->
         assertFailsWith<IllegalArgumentException>("Invalid task id 42") {
             repository.updateTaskNotes(42L, "toto")
         }
     }
 
     @Test
-    fun `edit task due date`() = runTaskRepositoryTest { repository ->
+    fun edit_task_due_date() = runTaskRepositoryTest { repository ->
         val (taskList, task) = repository.createAndGetTask("My tasks", "My task")
 
         val updatedDate = Instant.DISTANT_FUTURE
@@ -231,7 +231,7 @@ class TaskRepositoryCRUDTest {
     }
 
     @Test
-    fun `reset task due date`() = runTaskRepositoryTest { repository ->
+    fun reset_task_due_date() = runTaskRepositoryTest { repository ->
         val (taskList, task) = repository.createAndGetTask("My tasks", "My task")
 
         repository.updateTaskDueDate(task.id, null)
@@ -243,14 +243,14 @@ class TaskRepositoryCRUDTest {
     }
 
     @Test
-    fun `edit unavailable task due date should throw IllegalArgumentException`() = runTaskRepositoryTest { repository ->
+    fun edit_unavailable_task_due_date_should_throw_IllegalArgumentException() = runTaskRepositoryTest { repository ->
         assertFailsWith<IllegalArgumentException>("Invalid task id 42") {
             repository.updateTaskDueDate(42L, null)
         }
     }
 
     @Test
-    fun `complete task`() = runTaskRepositoryTest { repository ->
+    fun complete_task() = runTaskRepositoryTest { repository ->
         val (taskList, task) = repository.createAndGetTask("My tasks", "My task")
 
         repository.toggleTaskCompletionState(task.id)
@@ -262,14 +262,14 @@ class TaskRepositoryCRUDTest {
     }
 
     @Test
-    fun `toggle unavailable task completion state should throw IllegalArgumentException`() = runTaskRepositoryTest { repository ->
+    fun toggle_unavailable_task_completion_state_should_throw_IllegalArgumentException() = runTaskRepositoryTest { repository ->
         assertFailsWith<IllegalArgumentException>("Invalid task id 42") {
             repository.toggleTaskCompletionState(42L)
         }
     }
 
     @Test
-    fun `delete task`() = runTaskRepositoryTest { repository ->
+    fun delete_task() = runTaskRepositoryTest { repository ->
         val (taskList, task) = repository.createAndGetTask("My tasks", "My task")
 
         repository.deleteTask(task.id)
@@ -280,14 +280,14 @@ class TaskRepositoryCRUDTest {
     }
 
     @Test
-    fun `delete unavailable task should throw IllegalArgumentException`() = runTaskRepositoryTest { repository ->
+    fun delete_unavailable_task_should_throw_IllegalArgumentException() = runTaskRepositoryTest { repository ->
         assertFailsWith<IllegalArgumentException>("Invalid task id 42") {
             repository.deleteTask(42L)
         }
     }
 
     @Test
-    fun `delete task should recompute remaining tasks positions`() = runTaskRepositoryTest { repository ->
+    fun delete_task_should_recompute_remaining_tasks_positions() = runTaskRepositoryTest { repository ->
         val (taskList, task1) = repository.createAndGetTask("My tasks", "task1")
         val task2 = repository.createAndGetTask(taskList.id, "task2")
 
@@ -301,7 +301,7 @@ class TaskRepositoryCRUDTest {
     }
 
     @Test
-    fun `move task to top`() = runTaskRepositoryTest { repository ->
+    fun move_task_to_top() = runTaskRepositoryTest { repository ->
         val (taskList, task1) = repository.createAndGetTask("tasks", "t1")
         val task2 = repository.createAndGetTask(taskList.id, "t2")
 
@@ -317,14 +317,14 @@ class TaskRepositoryCRUDTest {
     }
 
     @Test
-    fun `move unavailable task to top should throw IllegalArgumentException`() = runTaskRepositoryTest { repository ->
+    fun move_unavailable_task_to_top_should_throw_IllegalArgumentException() = runTaskRepositoryTest { repository ->
         assertFailsWith<IllegalArgumentException>("Invalid task id 42") {
             repository.moveToTop(42L)
         }
     }
 
     @Test
-    fun `move completed task to top should throw IllegalArgumentException`() = runTaskRepositoryTest { repository ->
+    fun move_completed_task_to_top_should_throw_IllegalArgumentException() = runTaskRepositoryTest { repository ->
         val (_, task1) = repository.createAndGetTask("tasks", "t1")
         repository.toggleTaskCompletionState(task1.id)
 
@@ -334,7 +334,7 @@ class TaskRepositoryCRUDTest {
     }
 
     @Test
-    fun `move task to list`() = runTaskRepositoryTest { repository ->
+    fun move_task_to_list() = runTaskRepositoryTest { repository ->
         val (taskList1, task1) = repository.createAndGetTask("list1", "t1")
         val task2 = repository.createAndGetTask(taskList1.id, "t2")
         val task3 = repository.createAndGetTask(taskList1.id, "t3")
@@ -360,7 +360,7 @@ class TaskRepositoryCRUDTest {
     }
 
     @Test
-    fun `move unavailable task to list should throw IllegalArgumentException`() = runTaskRepositoryTest { repository ->
+    fun move_unavailable_task_to_list_should_throw_IllegalArgumentException() = runTaskRepositoryTest { repository ->
         val taskList = repository.createAndGetTaskList("list1")
         assertFailsWith<IllegalArgumentException>("Invalid task id 42") {
             repository.moveToList(42L, taskList.id)
@@ -368,7 +368,7 @@ class TaskRepositoryCRUDTest {
     }
 
     @Test
-    fun `move task to unavailable list should throw IllegalArgumentException`() = runTaskRepositoryTest { repository ->
+    fun move_task_to_unavailable_list_should_throw_IllegalArgumentException() = runTaskRepositoryTest { repository ->
         val (_, task) = repository.createAndGetTask("list1", "task1")
         assertFailsWith<IllegalArgumentException>("Invalid task list id 42") {
             repository.moveToList(task.id, 42L)
@@ -376,7 +376,7 @@ class TaskRepositoryCRUDTest {
     }
 
     @Test
-    fun `move task to new list`() = runTaskRepositoryTest { repository ->
+    fun move_task_to_new_list() = runTaskRepositoryTest { repository ->
         val (taskList1, task1) = repository.createAndGetTask("list1", "t1")
         val task2 = repository.createAndGetTask(taskList1.id, "t2")
 
@@ -398,14 +398,14 @@ class TaskRepositoryCRUDTest {
     }
 
     @Test
-    fun `move unavailable task to new list should throw IllegalArgumentException`() = runTaskRepositoryTest { repository ->
+    fun move_unavailable_task_to_new_list_should_throw_IllegalArgumentException() = runTaskRepositoryTest { repository ->
         assertFailsWith<IllegalArgumentException>("Invalid task id 42") {
             repository.moveToNewList(42L, "toto")
         }
     }
 
     @Test
-    fun `clear list completed tasks should remove completed tasks from list`() = runTaskRepositoryTest { repository ->
+    fun clear_list_completed_tasks_should_remove_completed_tasks_from_list() = runTaskRepositoryTest { repository ->
         val (taskList1, task1) = repository.createAndGetTask("list1", "t1")
         val task2 = repository.createAndGetTask(taskList1.id, "t2")
         repository.toggleTaskCompletionState(task2.id)
@@ -419,14 +419,14 @@ class TaskRepositoryCRUDTest {
     }
 
     @Test
-    fun `clear unavailable list completed tasks should throw IllegalArgumentException`() = runTaskRepositoryTest { repository ->
+    fun clear_unavailable_list_completed_tasks_should_throw_IllegalArgumentException() = runTaskRepositoryTest { repository ->
         assertFailsWith<IllegalArgumentException>("Invalid task list id 42") {
             repository.clearTaskListCompletedTasks(42L)
         }
     }
 
     @Test
-    fun `sorting tasks by title should honor title ignore case and ignore parent task link and indentation`() =
+    fun sorting_tasks_by_title_should_honor_title_ignore_case_and_ignore_parent_task_link_and_indentation() =
         runTaskRepositoryTest { repository ->
             val (taskList, task1) = repository.createAndGetTask("list", "t1")
             val task2 = repository.createAndGetTask(taskList.id, "T1")
@@ -465,7 +465,7 @@ class TaskRepositoryCRUDTest {
         }
 
     @Test
-    fun `sorting tasks by due date should put no due date last`() = runTaskRepositoryTest { repository ->
+    fun sorting_tasks_by_due_date_should_put_no_due_date_last() = runTaskRepositoryTest { repository ->
         val (taskList, task1) = repository.createAndGetTask("list", "task1")
         val t1 = Clock.System.now() + 1.days
         repository.updateTaskDueDate(task1.id, t1)
@@ -484,7 +484,7 @@ class TaskRepositoryCRUDTest {
     }
 
     @Test
-    fun `indent a task should keep its attributes unchanged`() = runTaskRepositoryTest { repository ->
+    fun indent_a_task_should_keep_its_attributes_unchanged() = runTaskRepositoryTest { repository ->
         val (taskList, task1) = repository.createAndGetTask("list", "task1")
         val now = Clock.System.now()
         repository.updateTask(task1.id, "updateTitle1", "updatedNotes1", now)
@@ -505,7 +505,7 @@ class TaskRepositoryCRUDTest {
     }
 
     @Test
-    fun `indent top level task should use previous sibling as parent task`() = runTaskRepositoryTest { repository ->
+    fun indent_top_level_task_should_use_previous_sibling_as_parent_task() = runTaskRepositoryTest { repository ->
         val (taskList, task1) = repository.createAndGetTask("list", "task1")
         val task2 = repository.createAndGetTask(taskList.id, "task2")
 
@@ -524,7 +524,7 @@ class TaskRepositoryCRUDTest {
     }
 
     @Test
-    fun `indent first top level task after subtask should use subtask as previous sibling`() = runTaskRepositoryTest { repository ->
+    fun indent_first_top_level_task_after_subtask_should_use_subtask_as_previous_sibling() = runTaskRepositoryTest { repository ->
         val (taskList, task1) = repository.createAndGetTask("list", "task1")
         val task2 = repository.createAndGetTask(taskList.id, "task2")
         val task3 = repository.createAndGetTask(taskList.id, "task3")
@@ -562,7 +562,7 @@ class TaskRepositoryCRUDTest {
     }
 
     @Test
-    fun `indent task being a parent task should throw IllegalArgumentException`() = runTaskRepositoryTest { repository ->
+    fun indent_task_being_a_parent_task_should_throw_IllegalArgumentException() = runTaskRepositoryTest { repository ->
         val (taskList, task1) = repository.createAndGetTask("list", "task1")
         val task2 = repository.createAndGetTask(taskList.id, "task2")
         repository.createAndGetTask(taskList.id, "task3")
@@ -578,14 +578,14 @@ class TaskRepositoryCRUDTest {
     }
 
     @Test
-    fun `indent unavailable task should throw IllegalArgumentException`() = runTaskRepositoryTest { repository ->
+    fun indent_unavailable_task_should_throw_IllegalArgumentException() = runTaskRepositoryTest { repository ->
         assertFailsWith<IllegalArgumentException>("Invalid task id 42") {
             repository.indentTask(42L)
         }
     }
 
     @Test
-    fun `indent top level at first position task should throw IllegalArgumentException`() = runTaskRepositoryTest { repository ->
+    fun indent_top_level_at_first_position_task_should_throw_IllegalArgumentException() = runTaskRepositoryTest { repository ->
         val (_, task) = repository.createAndGetTask("list", "task1")
 
         assertFailsWith<IllegalArgumentException>("Cannot indent a top level task at first position") {
@@ -594,7 +594,7 @@ class TaskRepositoryCRUDTest {
     }
 
     @Test
-    fun `indent subtask should throw IllegalArgumentException`() = runTaskRepositoryTest { repository ->
+    fun indent_subtask_should_throw_IllegalArgumentException() = runTaskRepositoryTest { repository ->
         val (taskList, task) = repository.createAndGetTask("list", "task1")
         val subtaskId = repository.createTask(taskList.id, task.id, "subtask")
 
@@ -604,7 +604,7 @@ class TaskRepositoryCRUDTest {
     }
 
     @Test
-    fun `sorting tasks by due date should honor due date and ignore parent task link and indentation`() = runTaskRepositoryTest { repository ->
+    fun sorting_tasks_by_due_date_should_honor_due_date_and_ignore_parent_task_link_and_indentation() = runTaskRepositoryTest { repository ->
         val (taskList, task1) = repository.createAndGetTask("list", "task1")
         val t1 = Clock.System.now() + 1.days
         repository.updateTaskDueDate(task1.id, t1)
@@ -650,7 +650,7 @@ class TaskRepositoryCRUDTest {
     }
 
     @Test
-    fun `sorting tasks manually should honor position and parent task link`() = runTaskRepositoryTest { repository ->
+    fun sorting_tasks_manually_should_honor_position_and_parent_task_link() = runTaskRepositoryTest { repository ->
         val (taskList, task1) = repository.createAndGetTask("list", "task1")
         val t1 = Clock.System.now() + 1.days
         repository.updateTaskDueDate(task1.id, t1)
@@ -702,7 +702,7 @@ class TaskRepositoryCRUDTest {
     }
 
     @Test
-    fun `unindent first subtask should put task right after original parent`() = runTaskRepositoryTest { repository ->
+    fun unindent_first_subtask_should_put_task_right_after_original_parent() = runTaskRepositoryTest { repository ->
         val (taskList, task1) = repository.createAndGetTask("list", "task1")
         val task2 = repository.createAndGetTask(taskList.id, "task2")
         val task3 = repository.createAndGetTask(taskList.id, "task3")
@@ -735,7 +735,7 @@ class TaskRepositoryCRUDTest {
     }
 
     @Test
-    fun `unindent first subtask should put task between original parent and its next sibling`() = runTaskRepositoryTest { repository ->
+    fun unindent_first_subtask_should_put_task_between_original_parent_and_its_next_sibling() = runTaskRepositoryTest { repository ->
         val (taskList, task1) = repository.createAndGetTask("list", "task1")
         val task2 = repository.createAndGetTask(taskList.id, "task2")
         val task3 = repository.createAndGetTask(taskList.id, "task3")
@@ -774,14 +774,14 @@ class TaskRepositoryCRUDTest {
     }
 
     @Test
-    fun `unindent unavailable task should throw IllegalArgumentException`() = runTaskRepositoryTest { repository ->
+    fun unindent_unavailable_task_should_throw_IllegalArgumentException() = runTaskRepositoryTest { repository ->
         assertFailsWith<IllegalArgumentException>("Invalid task id 42") {
             repository.unindentTask(42L)
         }
     }
 
     @Test
-    fun `unindent top level task should throw IllegalArgumentException`() = runTaskRepositoryTest { repository ->
+    fun unindent_top_level_task_should_throw_IllegalArgumentException() = runTaskRepositoryTest { repository ->
         val (_, task) = repository.createAndGetTask("list", "task1")
 
         assertFailsWith<IllegalArgumentException>("Cannot indent a top level task") {

@@ -62,7 +62,7 @@ kotlin {
         implementation(libs.koin.compose)
         implementation(libs.koin.compose.viewmodel)
 
-        implementation(compose.material3)
+        implementation(libs.jetbrains.compose.material3)
         implementation(compose.desktop.currentOs)
 
         implementation(project(":google:oauth"))

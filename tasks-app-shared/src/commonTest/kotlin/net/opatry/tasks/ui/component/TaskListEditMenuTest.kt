@@ -46,7 +46,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class TaskListEditMenuTest {
     @Test
-    fun `when not expanded then EDIT_MENU should not be displayed`() = runComposeUiTest {
+    fun when_not_expanded_then_EDIT_MENU_should_not_be_displayed() = runComposeUiTest {
         val taskList = createTaskList()
         setContent {
             TaskListEditMenu(
@@ -62,7 +62,7 @@ class TaskListEditMenuTest {
     }
 
     @Test
-    fun `when expanded then EDIT_MENU should be displayed with all edit actions items`() = runComposeUiTest {
+    fun when_expanded_then_EDIT_MENU_should_be_displayed_with_all_edit_actions_items() = runComposeUiTest {
         val taskList = createTaskList()
         setContent {
             TaskListEditMenu(
@@ -87,7 +87,7 @@ class TaskListEditMenuTest {
     }
 
     @Test
-    fun `when dismissed then onDismiss callback should be fired`() = runComposeUiTest {
+    fun when_dismissed_then_onDismiss_callback_should_be_fired() = runComposeUiTest {
         val taskList = createTaskList()
         var dismissed = false
         setContent {
@@ -111,7 +111,7 @@ class TaskListEditMenuTest {
     }
 
     @Test
-    fun `when no completed tasks then CLEAR_COMPLETED_TASKS should be disabled`() = runComposeUiTest {
+    fun when_no_completed_tasks_then_CLEAR_COMPLETED_TASKS_should_be_disabled() = runComposeUiTest {
         val taskList = createTaskList(completedTaskCount = 0)
         setContent {
             TaskListEditMenu(
@@ -136,7 +136,7 @@ class TaskListEditMenuTest {
     }
 
     @Test
-    fun `when some completed tasks then CLEAR_COMPLETED_TASKS should be enabled`() = runComposeUiTest {
+    fun when_some_completed_tasks_then_CLEAR_COMPLETED_TASKS_should_be_enabled() = runComposeUiTest {
         val taskList = createTaskList(completedTaskCount = 3)
         setContent {
             TaskListEditMenu(
@@ -161,7 +161,7 @@ class TaskListEditMenuTest {
     }
 
     @Test
-    fun `when RENAME is clicked then should notify Rename action`() = runComposeUiTest {
+    fun when_RENAME_is_clicked_then_should_notify_Rename_action() = runComposeUiTest {
         val taskList = createTaskList()
         var action: TaskListEditMenuAction? = null
         setContent {
@@ -182,7 +182,7 @@ class TaskListEditMenuTest {
     }
 
     @Test
-    fun `when CLEAR_COMPLETED_TASKS is clicked then should notify ClearCompletedTasks action`() = runComposeUiTest {
+    fun when_CLEAR_COMPLETED_TASKS_is_clicked_then_should_notify_ClearCompletedTasks_action() = runComposeUiTest {
         val taskList = createTaskList(completedTaskCount = 1)
         var action: TaskListEditMenuAction? = null
         setContent {
@@ -203,7 +203,7 @@ class TaskListEditMenuTest {
     }
 
     @Test
-    fun `when DELETE is clicked then should notify Delete action`() = runComposeUiTest {
+    fun when_DELETE_is_clicked_then_should_notify_Delete_action() = runComposeUiTest {
         val taskList = createTaskList()
         var action: TaskListEditMenuAction? = null
         setContent {
@@ -227,7 +227,7 @@ class TaskListEditMenuTest {
     }
 
     @Test
-    fun `when list can't be delete then DELETE should be disabled with a notice`() = runComposeUiTest {
+    fun when_list_cannot_be_delete_then_DELETE_should_be_disabled_with_a_notice() = runComposeUiTest {
         val taskList = createTaskList(canBeDeleted = false)
         setContent {
             TaskListEditMenu(

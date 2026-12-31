@@ -46,7 +46,7 @@ import kotlin.test.assertEquals
 class TaskListTopAppBarTest {
 
     @Test
-    fun `when task list has Toto as title then Toto should be displayed`() = runComposeUiTest {
+    fun when_task_list_has_Toto_as_title_then_Toto_should_be_displayed() = runComposeUiTest {
         val taskList = createTaskList(title = "Toto")
         setContent {
             TaskListTopAppBar(
@@ -61,7 +61,7 @@ class TaskListTopAppBarTest {
     }
 
     @Test
-    fun `when SORT_MENU_ICON is clicked then SORT_MENU should be displayed`() = runComposeUiTest {
+    fun when_SORT_MENU_ICON_is_clicked_then_SORT_MENU_should_be_displayed() = runComposeUiTest {
         val taskList = createTaskList()
         setContent {
             TaskListTopAppBar(
@@ -86,7 +86,7 @@ class TaskListTopAppBarTest {
     }
 
     @Test
-    fun `when clicking outside of the menu then SORT_MENU menu should be closed`() = runComposeUiTest {
+    fun when_clicking_outside_of_the_menu_then_SORT_MENU_menu_should_be_closed() = runComposeUiTest {
         val taskList = createTaskList()
         setContent {
             Column {
@@ -111,7 +111,7 @@ class TaskListTopAppBarTest {
     }
 
     @Test
-    fun `when clicking a sort item then corresponding sorting should be notified`() = runComposeUiTest {
+    fun when_clicking_a_sort_item_then_corresponding_sorting_should_be_notified() = runComposeUiTest {
         val taskList = createTaskList()
         var sorting: TaskListSorting? = null
         setContent {
@@ -136,7 +136,7 @@ class TaskListTopAppBarTest {
     }
 
     @Test
-    fun `when MORE_MENU_ICON is clicked then EDIT_MENU should be displayed`() = runComposeUiTest {
+    fun when_MORE_MENU_ICON_is_clicked_then_EDIT_MENU_should_be_displayed() = runComposeUiTest {
         val taskList = createTaskList()
         setContent {
             TaskListTopAppBar(
@@ -161,7 +161,7 @@ class TaskListTopAppBarTest {
     }
 
     @Test
-    fun `when clicking outside of the menu then EDIT_MENU menu should be closed`() = runComposeUiTest {
+    fun when_clicking_outside_of_the_menu_then_EDIT_MENU_menu_should_be_closed() = runComposeUiTest {
         val taskList = createTaskList()
         setContent {
             Column {
@@ -186,7 +186,7 @@ class TaskListTopAppBarTest {
     }
 
     @Test
-    fun `when clicking an action item then corresponding action should be notified`() = runComposeUiTest {
+    fun when_clicking_an_action_item_then_corresponding_action_should_be_notified() = runComposeUiTest {
         val taskList = createTaskList()
         var action: TaskListEditMenuAction? = null
         setContent {

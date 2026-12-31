@@ -42,7 +42,7 @@ import kotlin.test.assertTrue
 class TaskListRowTest {
 
     @Test
-    fun `when task list with title then title should be displayed`() = runComposeUiTest {
+    fun when_task_list_with_title_then_title_should_be_displayed() = runComposeUiTest {
         val taskList = createTaskList("Hello World!")
         setContent {
             TaskListRow(taskList) {}
@@ -54,7 +54,7 @@ class TaskListRowTest {
     }
 
     @Test
-    fun `when task list is clicked then onClick callback should be triggered`() = runComposeUiTest {
+    fun when_task_list_is_clicked_then_onClick_callback_should_be_triggered() = runComposeUiTest {
         val taskList = createTaskList()
         var clicked = false
         setContent {
@@ -71,7 +71,7 @@ class TaskListRowTest {
     }
 
     @Test
-    fun `when task list has remaining tasks and is selected then badge counter should be hidden`() = runComposeUiTest {
+    fun when_task_list_has_remaining_tasks_and_is_selected_then_badge_counter_should_be_hidden() = runComposeUiTest {
         val taskList = createTaskList(remainingTaskCount = 0, isSelected = true)
         setContent {
             TaskListRow(taskList) {}
@@ -82,7 +82,7 @@ class TaskListRowTest {
     }
 
     @Test
-    fun `when task list has no remaining tasks then badge counter should be hidden`() = runComposeUiTest {
+    fun when_task_list_has_no_remaining_tasks_then_badge_counter_should_be_hidden() = runComposeUiTest {
         val taskList = createTaskList(remainingTaskCount = 0)
         setContent {
             TaskListRow(taskList) {}
@@ -93,7 +93,7 @@ class TaskListRowTest {
     }
 
     @Test
-    fun `when task list has remaining tasks then badge counter should be displayed with count`() = runComposeUiTest {
+    fun when_task_list_has_remaining_tasks_then_badge_counter_should_be_displayed_with_count() = runComposeUiTest {
         val taskList = createTaskList(remainingTaskCount = 14)
         setContent {
             TaskListRow(taskList) {}
@@ -109,7 +109,7 @@ class TaskListRowTest {
     }
 
     @Test
-    fun `when task list has more than 999 remaining tasks then badge counter should be displayed with 999+ label`() = runComposeUiTest {
+    fun when_task_list_has_more_than_999_remaining_tasks_then_badge_counter_should_be_displayed_with_999_plus_label() = runComposeUiTest {
         val taskList = createTaskList(remainingTaskCount = 1500)
         setContent {
             TaskListRow(taskList) {}

@@ -60,7 +60,7 @@ import net.opatry.tasks.resources.task_list_menu_default_list_cannot_be_deleted
 import net.opatry.tasks.resources.task_list_menu_delete
 import net.opatry.tasks.resources.task_list_menu_rename
 import org.jetbrains.compose.resources.stringResource
-import org.jetbrains.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.Preview
 
 @VisibleForTesting
 internal object TaskListEditMenuTestTag {

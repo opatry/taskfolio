@@ -35,7 +35,7 @@ import kotlin.test.assertNotNull
 
 class TaskRepositorySyncTest {
     @Test
-    fun `sync remote task lists`() {
+    fun sync_remote_task_lists() {
         val taskListsApi = InMemoryTaskListsApi("My tasks", "Other tasks")
         val tasksApi = InMemoryTasksApi("1" to listOf("First task TODO"), "2" to listOf("Another task"))
 
@@ -66,7 +66,7 @@ class TaskRepositorySyncTest {
     }
 
     @Test
-    fun `task list CRUD without network should create a local only task list`() {
+    fun task_list_CRUD_without_network_should_create_a_local_only_task_list() {
         val taskListsApi = InMemoryTaskListsApi()
 
         runTaskRepositoryTest(taskListsApi) { repository ->
@@ -80,7 +80,7 @@ class TaskRepositorySyncTest {
     }
 
     @Test
-    fun `local only task lists are synced at next sync`() {
+    fun local_only_task_lists_are_synced_at_next_sync() {
         val taskListsApi = InMemoryTaskListsApi()
 
         runTaskRepositoryTest(taskListsApi) { repository ->
