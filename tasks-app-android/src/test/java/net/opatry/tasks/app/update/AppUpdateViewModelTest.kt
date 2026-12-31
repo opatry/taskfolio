@@ -30,7 +30,9 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import net.opatry.logging.Logger
 import org.mockito.kotlin.any
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import java.io.IOException
 import kotlin.test.AfterTest
@@ -43,6 +45,7 @@ class AppUpdateViewModelTest {
     private val updates = FakeAppUpdates { appUpdateReport(priority = 5) }
     private val offers = AppUpdateOffers()
     private val logger = mock<Logger>()
+    private val failures = AppUpdateFailures(logger)
     private val hotfix = AppUpdateStep.Offer(AppUpdateKind.Immediate, 42)
 
     @BeforeTest
@@ -55,7 +58,7 @@ class AppUpdateViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun viewModel() = AppUpdateViewModel(updates, offers, logger)
+    private fun viewModel() = AppUpdateViewModel(updates, offers, failures)
 
     @Test
     fun `given a hotfix, when checking, then it is offered`() {
@@ -173,5 +176,20 @@ class AppUpdateViewModelTest {
         updates.answer = { appUpdateReport(AppUpdateStatus.Downloaded) }
         viewModel.checkForUpdate()
         assertEquals(false, viewModel.isIdle.value)
+    }
+
+    @Test
+    fun `given checks that keep failing, then only the first one of the launch is reported as an error`() {
+        val error = IllegalStateException("not installed from Google Play")
+        updates.answer = { throw error }
+
+        val viewModel = viewModel()
+        viewModel.checkForUpdate()
+        viewModel.checkForUpdate()
+        // the activity was closed and opened again
+        viewModel().checkForUpdate()
+
+        verify(logger, times(1)).logError(any(), eq(error))
+        verify(logger, times(2)).logInfo(any())
     }
 }
