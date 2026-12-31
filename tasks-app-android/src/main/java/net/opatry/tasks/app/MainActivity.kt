@@ -27,9 +27,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import net.opatry.tasks.app.presentation.TaskListsViewModel
@@ -41,6 +43,7 @@ import net.opatry.tasks.app.ui.component.LoadingPane
 import net.opatry.tasks.app.ui.screen.AboutApp
 import net.opatry.tasks.app.ui.screen.AuthorizationScreen
 import net.opatry.tasks.app.ui.theme.TaskfolioTheme
+import net.opatry.tasks.app.update.AppUpdatePrompt
 import net.opatry.tasks.app.util.readText
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -61,6 +64,9 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
+            val snackbarHostState = remember { SnackbarHostState() }
+            AppUpdatePrompt(snackbarHostState)
+
             TaskfolioTheme {
                 Surface(Modifier.statusBarsPadding()) {
                     when (userState) {
@@ -75,7 +81,7 @@ class MainActivity : AppCompatActivity() {
                                 assets.readText("licenses_android.json")
                             }
                             val tasksViewModel = koinViewModel<TaskListsViewModel>()
-                            TasksApp(aboutApp, userViewModel, tasksViewModel)
+                            TasksApp(aboutApp, userViewModel, tasksViewModel, snackbarHostState)
                         }
 
                         UserState.Newcomer -> AuthorizationScreen(userViewModel::skipSignIn) {

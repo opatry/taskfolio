@@ -21,5 +21,8 @@
   -->
 
 <resources>
-    <string name="app_name">Taskfolio</string>
+    <string name="app_name" translatable="false">Taskfolio</string>
+
+    <string name="app_update_downloaded">Update downloaded.</string>
+    <string name="app_update_restart">Restart</string>
 </resources>

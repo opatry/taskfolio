@@ -1758,6 +1758,30 @@
             ]
         },
         {
+            "uniqueId": "com.google.android.play:app-update",
+            "artifactVersion": "2.1.0",
+            "name": "app-update",
+            "description": "",
+            "developers": [
+                
+            ],
+            "licenses": [
+                "PCSDKToS"
+            ]
+        },
+        {
+            "uniqueId": "com.google.android.play:core-common",
+            "artifactVersion": "2.0.3",
+            "name": "core-common",
+            "description": "",
+            "developers": [
+                
+            ],
+            "licenses": [
+                "PCSDKToS"
+            ]
+        },
+        {
             "uniqueId": "com.google.errorprone:error_prone_annotations",
             "artifactVersion": "2.26.0",
             "name": "error-prone annotations",
@@ -3258,6 +3282,13 @@
             "internalHash": "MIT",
             "spdxId": "MIT",
             "hash": "MIT"
+        },
+        "PCSDKToS": {
+            "name": "Play Core Software Development Kit Terms of Service",
+            "url": "https://developer.android.com/guide/playcore/license",
+            "internalHash": "PCSDKToS",
+            "spdxId": "PCSDKToS",
+            "hash": "PCSDKToS"
         }
     }
 }

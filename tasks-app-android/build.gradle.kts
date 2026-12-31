@@ -163,12 +163,19 @@ dependencies {
     implementation(libs.firebase.crashlytics)
 
     implementation(libs.play.services.auth)
+    implementation(libs.play.app.update)
+    implementation(libs.kotlinx.coroutines.play.services)
 
     implementation(project(":google:oauth"))
     implementation(project(":google:tasks"))
     implementation(project(":tasks-app-shared"))
 
     debugImplementation(libs.androidx.ui.test.manifest)
+
+    testImplementation(kotlin("test-junit"))
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.koin.test)
+    testImplementation(libs.bundles.mockito)
 
     androidTestImplementation(libs.androidx.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.runner)
@@ -201,7 +208,7 @@ aboutLibraries {
     }
     license {
         strictMode = StrictMode.FAIL
-        allowedLicenses.addAll("Apache-2.0", "asdkl", "MIT", "EPL-1.0", "BSD-3-Clause")
+        allowedLicenses.addAll("Apache-2.0", "asdkl", "MIT", "EPL-1.0", "BSD-3-Clause", "PCSDKToS")
     }
     library {
         duplicationMode = DuplicateMode.MERGE
