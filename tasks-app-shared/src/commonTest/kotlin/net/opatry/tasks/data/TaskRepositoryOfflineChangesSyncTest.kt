@@ -22,6 +22,7 @@
 
 package net.opatry.tasks.data
 
+import kotlinx.coroutines.flow.first
 import net.opatry.tasks.data.util.flatTasks
 import net.opatry.tasks.data.util.runSyncTest
 import net.opatry.tasks.data.util.tasksWithSubtasks
@@ -142,6 +143,15 @@ class TaskRepositoryOfflineChangesSyncTest {
     }
 
     // f12
+    @Test
+    fun `tasks of a deleted task list are not kept locally`() = runSyncTest(tasksWithSubtasks) {
+        offline { deleteTaskList(taskListId("B")) }
+
+        assertStateAfterSync("A[p, >c1, >c2, x]")
+        val storedTasks = database.getTaskDao().getAllAsFlow().first().map { it.title }
+        assertEquals(listOf("c1", "c2", "p", "x"), storedTasks.sorted())
+    }
+
     @Test
     fun `task moved to another list is moved`() = runSyncTest(tasksWithSubtasks) {
         offline { moveToList(taskId("x"), taskListId("B")) }

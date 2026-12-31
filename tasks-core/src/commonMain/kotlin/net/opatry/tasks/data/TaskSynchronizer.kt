@@ -729,6 +729,7 @@ class TaskSynchronizer(
             remoteTaskIds.forEach { (localListId, remoteIds) ->
                 taskDao.deleteStaleTasks(localListId, remoteIds + changedTaskRemoteIds)
             }
+            taskDao.deleteTasksWithoutTaskList(changedTaskRemoteIds)
         }
     }
 

@@ -93,6 +93,17 @@ interface TaskDao {
     @Query("DELETE FROM task WHERE parent_list_local_id = :taskListId AND remote_id IS NOT NULL AND remote_id NOT IN (:validRemoteIds)")
     suspend fun deleteStaleTasks(taskListId: Long, validRemoteIds: List<String>)
 
+    /** Deletes synced tasks whose task list doesn't exist anymore, except [keptRemoteIds]. */
+    @Query(
+        """
+            DELETE FROM task
+            WHERE parent_list_local_id NOT IN (SELECT local_id FROM task_list)
+              AND remote_id IS NOT NULL
+              AND remote_id NOT IN (:keptRemoteIds)
+        """
+    )
+    suspend fun deleteTasksWithoutTaskList(keptRemoteIds: List<String>)
+
     @Query("SELECT * FROM task WHERE parent_local_id = :taskLocalId ORDER BY position ASC")
     suspend fun getSubTasks(taskLocalId: Long): List<TaskEntity>
 

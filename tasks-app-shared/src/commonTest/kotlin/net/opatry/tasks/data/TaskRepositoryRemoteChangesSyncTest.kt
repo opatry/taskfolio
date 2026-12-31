@@ -83,6 +83,15 @@ class TaskRepositoryRemoteChangesSyncTest {
 
     // r07
     @Test
+    fun `tasks of a task list deleted remotely are not kept locally`() = runSyncTest(tasksWithSubtasks) {
+        otherDevice.deleteTaskList("B")
+
+        assertStateAfterSync("A[p, >c1, >c2, x]")
+        val storedTasks = database.getTaskDao().getAllAsFlow().first().map { it.title }
+        assertEquals(listOf("c1", "c2", "p", "x"), storedTasks.sorted())
+    }
+
+    @Test
     fun `task moved to another list remotely is moved`() = runSyncTest(flatTasks) {
         otherDevice.moveTask("t2", destinationTaskListTitle = "B")
 
