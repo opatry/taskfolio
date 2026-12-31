@@ -24,6 +24,7 @@ package net.opatry.tasks.app
 
 import android.app.Application
 import net.opatry.network.initNetworkMonitor
+import net.opatry.tasks.app.di.appUpdateModule
 import net.opatry.tasks.app.di.authModule
 import net.opatry.tasks.app.di.dataModule
 import net.opatry.tasks.app.di.loggingModule
@@ -54,6 +55,7 @@ open class TasksApplication : Application(), KoinStartup {
             authModule(GCP_CLIENT_ID),
             networkModule,
             tasksAppModule,
+            appUpdateModule,
         )
     }
 

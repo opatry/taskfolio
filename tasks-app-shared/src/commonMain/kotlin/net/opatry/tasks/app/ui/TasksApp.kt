@@ -27,13 +27,18 @@ import Info
 import ListTodo
 import LucideIcons
 import Search
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
@@ -86,7 +91,12 @@ enum class AppTasksScreen(
 }
 
 @Composable
-fun TasksApp(aboutApp: AboutApp, userViewModel: UserViewModel, tasksViewModel: TaskListsViewModel) {
+fun TasksApp(
+    aboutApp: AboutApp,
+    userViewModel: UserViewModel,
+    tasksViewModel: TaskListsViewModel,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+) {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
 
@@ -121,55 +131,64 @@ fun TasksApp(aboutApp: AboutApp, userViewModel: UserViewModel, tasksViewModel: T
             )
         }
     }) {
-        NavHost(navController, AppTasksScreen.Tasks.name) {
-            composable(AppTasksScreen.Tasks.name) {
-                Column {
-                    Card(
-                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        shape = MaterialTheme.shapes.extraLarge,
-                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                stringResource(Res.string.app_name),
-                                Modifier
-                                    .weight(1f)
-                                    .padding(horizontal = 16.dp),
-                                style = MaterialTheme.typography.titleMedium
+        Box(Modifier.fillMaxSize()) {
+            NavHost(navController, AppTasksScreen.Tasks.name) {
+                composable(AppTasksScreen.Tasks.name) {
+                    Column {
+                        Card(
+                            Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            shape = MaterialTheme.shapes.extraLarge,
+                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    stringResource(Res.string.app_name),
+                                    Modifier
+                                        .weight(1f)
+                                        .padding(horizontal = 16.dp),
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                ProfileIcon(userViewModel)
+                            }
+                        }
+
+                        TaskListsMasterDetail(tasksViewModel) { title ->
+                            newTaskListDefaultTitle = title
+                            showNewTaskListDialog = true
+                        }
+
+                        if (showNewTaskListDialog) {
+                            NewTaskListDialog(
+                                defaultTitle = newTaskListDefaultTitle,
+                                onDismissRequest = { showNewTaskListDialog = false },
+                                onCreate = { title ->
+                                    showNewTaskListDialog = false
+                                    tasksViewModel.createTaskList(title)
+                                },
                             )
-                            ProfileIcon(userViewModel)
                         }
                     }
+                }
 
-                    TaskListsMasterDetail(tasksViewModel) { title ->
-                        newTaskListDefaultTitle = title
-                        showNewTaskListDialog = true
-                    }
+                composable(AppTasksScreen.Calendar.name) {
+                    MissingScreen(stringResource(AppTasksScreen.Calendar.labelRes), LucideIcons.Calendar)
+                }
 
-                    if (showNewTaskListDialog) {
-                        NewTaskListDialog(
-                            defaultTitle = newTaskListDefaultTitle,
-                            onDismissRequest = { showNewTaskListDialog = false },
-                            onCreate = { title ->
-                                showNewTaskListDialog = false
-                                tasksViewModel.createTaskList(title)
-                            },
-                        )
-                    }
+                composable(AppTasksScreen.Search.name) {
+                    MissingScreen(stringResource(AppTasksScreen.Search.labelRes), LucideIcons.Search)
+                }
+
+                composable(AppTasksScreen.About.name) {
+                    AboutScreen(aboutApp)
                 }
             }
 
-            composable(AppTasksScreen.Calendar.name) {
-                MissingScreen(stringResource(AppTasksScreen.Calendar.labelRes), LucideIcons.Calendar)
-            }
-
-            composable(AppTasksScreen.Search.name) {
-                MissingScreen(stringResource(AppTasksScreen.Search.labelRes), LucideIcons.Search)
-            }
-
-            composable(AppTasksScreen.About.name) {
-                AboutScreen(aboutApp)
-            }
+            SnackbarHost(
+                snackbarHostState,
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding(),
+            )
         }
     }
 }
