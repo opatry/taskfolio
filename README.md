@@ -106,7 +106,7 @@ I do not aim to implement advanced features beyond what is supported by the Goog
     - KMP
 - [`:lucide-icons`](lucide-icons) <span style="color: #00FF00;">■■■■■■■■■■</span> 100%
   - [Lucide Icons](https://lucide.dev/icons/) for Compose
-  - Made from [Compose Icons](https://composeicons.com/icon-libraries/lucide) (not using the direct Gradle dependency to tweak stroke width)
+  - Made from [Compose Icons](https://composeicons.com/icon-libraries/lucide) (not using the direct Gradle dependency to tweak stroke width), new ones are added with [`tools/lucide`](tools/lucide)
   - Only integrates what seem relevant for the app needs
   - KMP
 - [`:tasks-core`](tasks-core) <span style="color: #66FF00;">■■■■■■■■</span>□□ 80%
