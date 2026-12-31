@@ -23,19 +23,36 @@
 package net.opatry.tasks.app.di
 
 import android.content.Context
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
 import io.ktor.client.engine.HttpClientEngineFactory
 import io.ktor.client.engine.cio.CIO
 import net.opatry.tasks.CredentialsStorage
 import net.opatry.tasks.FileCredentialsStorage
+import net.opatry.tasks.app.presentation.DataStoreThemeModeStorage
+import net.opatry.tasks.app.presentation.ThemeModeStorage
 import net.opatry.tasks.data.TasksAppDatabase
 import org.koin.core.module.Module
 import org.koin.dsl.module
 import java.io.File
 
+private const val THEME_DATA_STORE = "theme"
+
 actual fun platformModule(target: String): Module = module {
     single<HttpClientEngineFactory<*>> {
         CIO
+    }
+
+    single<ThemeModeStorage> {
+        val dataStore = PreferenceDataStoreFactory.create(
+            corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+        ) {
+            get<Context>().preferencesDataStoreFile(THEME_DATA_STORE)
+        }
+        DataStoreThemeModeStorage(dataStore)
     }
 
     single {

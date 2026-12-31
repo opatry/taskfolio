@@ -27,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import net.opatry.tasks.app.presentation.ThemeMode
 
 // TODO simplify and minimize the amount of colors
 
@@ -121,4 +122,12 @@ fun TaskfolioTheme(
         typography = Typography,
         content = content
     )
+}
+
+/** Whether [ThemeMode] renders the dark scheme, following the system setting for [ThemeMode.System]. */
+@Composable
+fun ThemeMode.isDark(): Boolean = when (this) {
+    ThemeMode.System -> isSystemInDarkTheme()
+    ThemeMode.Light -> false
+    ThemeMode.Dark -> true
 }

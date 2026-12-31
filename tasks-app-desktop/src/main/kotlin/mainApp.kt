@@ -56,9 +56,11 @@ import net.opatry.tasks.app.ui.component.LoadingPane
 import net.opatry.tasks.app.ui.component.NewTaskListDialog
 import net.opatry.tasks.app.ui.component.TaskEditMode
 import net.opatry.tasks.app.ui.component.TaskEditorBottomSheet
-import net.opatry.tasks.app.ui.screen.AboutApp
+import net.opatry.tasks.app.presentation.ThemeViewModel
 import net.opatry.tasks.app.ui.screen.AuthorizationScreen
+import net.opatry.tasks.app.ui.screen.SettingsApp
 import net.opatry.tasks.app.ui.theme.TaskfolioTheme
+import net.opatry.tasks.app.ui.theme.isDark
 import org.koin.compose.KoinApplication
 import org.koin.compose.viewmodel.koinViewModel
 import ro.cosminmihu.ktor.monitor.KtorMonitorWindow
@@ -167,16 +169,21 @@ fun main() {
                     }
                 }
 
-                TaskfolioTheme {
+                val themeViewModel = koinViewModel<ThemeViewModel>()
+                val themeMode by themeViewModel.themeMode.collectAsState()
+
+                TaskfolioTheme(darkTheme = themeMode.isDark()) {
                     Surface {
                         when (userState) {
                             null -> LoadingPane()
 
                             UserState.Unsigned,
                             is UserState.SignedIn -> {
-                                val aboutApp = AboutApp(
+                                val settingsApp = SettingsApp(
                                     name = appName,
-                                    version = fullVersion
+                                    version = fullVersion,
+                                    themeMode = themeMode,
+                                    onThemeModeSelected = themeViewModel::selectThemeMode,
                                 ) {
                                     MainApp::class.java.getResource("/licenses_desktop.json")?.readText() ?: ""
                                 }
@@ -210,7 +217,7 @@ fun main() {
                                     )
                                 }
 
-                                TasksApp(aboutApp, userViewModel, tasksViewModel)
+                                TasksApp(settingsApp, userViewModel, tasksViewModel)
                             }
 
                             UserState.Newcomer -> AuthorizationScreen(userViewModel::skipSignIn) {

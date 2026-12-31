@@ -30,20 +30,24 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import net.opatry.tasks.app.presentation.TaskListsViewModel
+import net.opatry.tasks.app.presentation.ThemeViewModel
 import net.opatry.tasks.app.presentation.UserState
 import net.opatry.tasks.app.presentation.UserViewModel
 import net.opatry.tasks.app.ui.ReviewPrompt
 import net.opatry.tasks.app.ui.TasksApp
 import net.opatry.tasks.app.ui.component.AuthorizeGoogleTasksButton
 import net.opatry.tasks.app.ui.component.LoadingPane
-import net.opatry.tasks.app.ui.screen.AboutApp
 import net.opatry.tasks.app.ui.screen.AuthorizationScreen
+import net.opatry.tasks.app.ui.screen.SettingsApp
 import net.opatry.tasks.app.ui.theme.TaskfolioTheme
+import net.opatry.tasks.app.ui.theme.isDark
 import net.opatry.tasks.app.update.AppUpdatePrompt
 import net.opatry.tasks.app.update.AppUpdateViewModel
 import net.opatry.tasks.app.util.readText
@@ -76,23 +80,36 @@ class MainActivity : AppCompatActivity() {
             val appUpdateViewModel = koinViewModel<AppUpdateViewModel>()
             AppUpdatePrompt(snackbarHostState, appUpdateViewModel)
 
-            TaskfolioTheme {
+            val themeViewModel = koinViewModel<ThemeViewModel>()
+            val themeMode by themeViewModel.themeMode.collectAsStateWithLifecycle()
+            val darkTheme = themeMode.isDark()
+            // system bar icons follow the theme in use, not the system one
+            SideEffect {
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = !darkTheme
+                    isAppearanceLightNavigationBars = !darkTheme
+                }
+            }
+
+            TaskfolioTheme(darkTheme = darkTheme) {
                 Surface(Modifier.statusBarsPadding()) {
                     when (userState) {
                         null -> LoadingPane()
 
                         UserState.Unsigned,
                         is UserState.SignedIn -> {
-                            val aboutApp = AboutApp(
+                            val settingsApp = SettingsApp(
                                 name = getString(R.string.app_name),
                                 version = "${BuildConfig.VERSION_NAME}.${BuildConfig.VERSION_CODE}",
                                 storeUrl = PLAY_STORE_URL,
                                 onAddWidget = homeScreenWidget.takeIf { it.isPinningSupported }?.let { it::requestPin },
+                                themeMode = themeMode,
+                                onThemeModeSelected = themeViewModel::selectThemeMode,
                             ) {
                                 assets.readText("licenses_android.json")
                             }
                             val tasksViewModel = koinViewModel<TaskListsViewModel>()
-                            TasksApp(aboutApp, userViewModel, tasksViewModel, snackbarHostState)
+                            TasksApp(settingsApp, userViewModel, tasksViewModel, snackbarHostState)
                             val isAppUpdateIdle by appUpdateViewModel.isIdle.collectAsStateWithLifecycle()
                             ReviewPrompt(tasksViewModel, isBlocked = !isAppUpdateIdle)
                         }

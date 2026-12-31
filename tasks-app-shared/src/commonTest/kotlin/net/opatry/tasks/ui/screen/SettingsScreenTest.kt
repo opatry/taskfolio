@@ -31,24 +31,32 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
+import Monitor
+import Smartphone
+import LucideIcons
 import kotlinx.coroutines.runBlocking
-import net.opatry.tasks.app.ui.screen.AboutApp
-import net.opatry.tasks.app.ui.screen.AboutScreen
-import net.opatry.tasks.app.ui.screen.AboutScreenTestTag
+import net.opatry.tasks.app.presentation.ThemeMode
+import net.opatry.tasks.app.ui.screen.SettingsApp
+import net.opatry.tasks.app.ui.screen.SettingsScreen
+import net.opatry.tasks.app.ui.screen.SettingsScreenTestTag
+import net.opatry.tasks.app.ui.screen.themeModeIcon
 import net.opatry.tasks.resources.Res
 import net.opatry.tasks.resources.about_screen_rate_item
+import net.opatry.tasks.resources.settings_theme_dark
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
-class AboutScreenTest {
+class SettingsScreenTest {
     private val rateLabel = runBlocking { getString(Res.string.about_screen_rate_item) }
+    private val darkLabel = runBlocking { getString(Res.string.settings_theme_dark) }
     private val openedUris = mutableListOf<String>()
 
-    private fun ComposeUiTest.setAboutScreen(
+    private fun ComposeUiTest.setSettingsScreen(
         storeUrl: String? = null,
         onAddWidget: (() -> Unit)? = null,
+        onThemeModeSelected: (ThemeMode) -> Unit = {},
     ) = setContent {
         val uriHandler = object : UriHandler {
             override fun openUri(uri: String) {
@@ -56,13 +64,22 @@ class AboutScreenTest {
             }
         }
         CompositionLocalProvider(LocalUriHandler provides uriHandler) {
-            AboutScreen(AboutApp("Taskfolio", "1.0", storeUrl, onAddWidget) { "" })
+            SettingsScreen(
+                SettingsApp(
+                    name = "Taskfolio",
+                    version = "1.0",
+                    storeUrl = storeUrl,
+                    onAddWidget = onAddWidget,
+                    onThemeModeSelected = onThemeModeSelected,
+                    aboutLibrariesJsonProvider = { "" },
+                )
+            )
         }
     }
 
     @Test
     fun given_a_store_when_clicking_rate_then_should_open_its_page() = runComposeUiTest {
-        setAboutScreen("https://store/taskfolio")
+        setSettingsScreen("https://store/taskfolio")
 
         onNodeWithText(rateLabel).performClick()
 
@@ -71,7 +88,7 @@ class AboutScreenTest {
 
     @Test
     fun given_no_store_then_should_not_offer_to_rate() = runComposeUiTest {
-        setAboutScreen(storeUrl = null)
+        setSettingsScreen(storeUrl = null)
 
         onNodeWithText(rateLabel).assertDoesNotExist()
     }
@@ -79,17 +96,37 @@ class AboutScreenTest {
     @Test
     fun given_a_platform_with_widgets_when_clicking_add_widget_then_should_request_it() = runComposeUiTest {
         var requests = 0
-        setAboutScreen(onAddWidget = { requests++ })
+        setSettingsScreen(onAddWidget = { requests++ })
 
-        onNodeWithTag(AboutScreenTestTag.ADD_WIDGET).performClick()
+        onNodeWithTag(SettingsScreenTestTag.ADD_WIDGET).performClick()
 
         assertEquals(1, requests)
     }
 
     @Test
     fun given_a_platform_without_widgets_then_should_not_offer_to_add_one() = runComposeUiTest {
-        setAboutScreen(onAddWidget = null)
+        setSettingsScreen(onAddWidget = null)
 
-        onNodeWithTag(AboutScreenTestTag.ADD_WIDGET).assertDoesNotExist()
+        onNodeWithTag(SettingsScreenTestTag.ADD_WIDGET).assertDoesNotExist()
+    }
+
+    @Test
+    fun given_a_theme_when_clicking_it_then_should_select_it() = runComposeUiTest {
+        val selected = mutableListOf<ThemeMode>()
+        setSettingsScreen(onThemeModeSelected = { selected += it })
+
+        onNodeWithText(darkLabel).performClick()
+
+        assertEquals(listOf(ThemeMode.Dark), selected)
+    }
+
+    @Test
+    fun given_a_compact_window_then_system_theme_should_use_a_smartphone_icon() {
+        assertEquals(LucideIcons.Smartphone, themeModeIcon(ThemeMode.System, compact = true))
+    }
+
+    @Test
+    fun given_a_large_window_then_system_theme_should_use_a_desktop_icon() {
+        assertEquals(LucideIcons.Monitor, themeModeIcon(ThemeMode.System, compact = false))
     }
 }

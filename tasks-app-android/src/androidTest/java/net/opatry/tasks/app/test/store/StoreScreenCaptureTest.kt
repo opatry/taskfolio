@@ -48,7 +48,7 @@ import net.opatry.tasks.app.presentation.UserViewModel
 import net.opatry.tasks.app.presentation.model.TaskListId
 import net.opatry.tasks.app.ui.TasksApp
 import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag
-import net.opatry.tasks.app.ui.screen.AboutApp
+import net.opatry.tasks.app.ui.screen.SettingsApp
 import net.opatry.tasks.app.ui.theme.TaskfolioTheme
 import net.opatry.tasks.data.TaskDao
 import net.opatry.tasks.data.TaskListDao
@@ -122,7 +122,7 @@ class StoreScreenCaptureTest {
         setContent {
             TaskfolioTheme(darkTheme = isDark) {
                 Surface(Modifier.statusBarsPadding()) {
-                    TasksApp(AboutApp("Taskfolio", "") { "" }, userViewModel, tasksViewModel)
+                    TasksApp(SettingsApp("Taskfolio", "") { "" }, userViewModel, tasksViewModel)
                 }
             }
         }
