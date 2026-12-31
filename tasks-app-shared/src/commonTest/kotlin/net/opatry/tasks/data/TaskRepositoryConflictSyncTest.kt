@@ -22,9 +22,13 @@
 
 package net.opatry.tasks.data
 
+import kotlinx.coroutines.flow.first
+import net.opatry.tasks.data.util.InMemoryGoogleTasks
 import net.opatry.tasks.data.util.flatTasks
 import net.opatry.tasks.data.util.runSyncTest
+import net.opatry.tasks.data.util.tasksWithSubtasks
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
 /** Changes made both in the app without network and on another device. Comments are scenario ids in `sync_checklist.md`. */
 class TaskRepositoryConflictSyncTest {
@@ -121,5 +125,166 @@ class TaskRepositoryConflictSyncTest {
         otherDevice.renameTaskList("B", "remote B")
 
         assertStateAfterSync("local A[t1, t2, t3] remote B[]")
+    }
+
+    @Test
+    fun `different fields edited on both sides keep the most recent edit as a whole`() = runSyncTest(flatTasks) {
+        otherDevice.renameTask("t1", "remote 1")
+        offline { updateTaskNotes(taskId("t1"), "local 1") }
+        offline { updateTaskNotes(taskId("t2"), "local 2") }
+        otherDevice.renameTask("t2", "remote 2")
+
+        assertStateAfterSync("A[t1, remote 2, t3] B[]")
+        assertEquals("local 1", findTask("t1").notes)
+        assertEquals("", findTask("remote 2").notes)
+    }
+
+    @Test
+    fun `task deleted stays deleted despite a more recent remote edit`() = runSyncTest(flatTasks) {
+        offline { deleteTask(taskId("t1")) }
+        otherDevice.renameTask("t1", "remote")
+
+        assertStateAfterSync("A[t2, t3] B[]")
+    }
+
+    @Test
+    fun `parent task deleted is deleted with a subtask created remotely`() = runSyncTest(tasksWithSubtasks) {
+        offline { deleteTask(taskId("p")) }
+        otherDevice.createTask("A", "n", parentTitle = "p")
+
+        assertStateAfterSync("A[x] B[b1, b2]")
+    }
+
+    @Test
+    fun `task list deleted is deleted with a task created remotely`() = runSyncTest(flatTasks) {
+        offline { deleteTaskList(taskListId("B")) }
+        otherDevice.createTask("B", "n")
+
+        assertStateAfterSync("A[t1, t2, t3]")
+    }
+
+    @Test
+    fun `task deleted on both sides is deleted`() = runSyncTest(tasksWithSubtasks) {
+        offline { deleteTask(taskId("p")) }
+        otherDevice.deleteTask("p")
+
+        assertStateAfterSync("A[x] B[b1, b2]")
+    }
+
+    @Test
+    fun `task list deleted on both sides is deleted`() = runSyncTest(flatTasks) {
+        offline { deleteTaskList(taskListId("B")) }
+        otherDevice.deleteTaskList("B")
+
+        assertStateAfterSync("A[t1, t2, t3]")
+    }
+
+    @Test
+    fun `task moved under a task completed remotely is completed`() = runSyncTest(flatTasks) {
+        offline { indentTask(taskId("t2")) }
+        otherDevice.completeTask("t1")
+
+        assertStateAfterSync("A[t3, ✓t1, >✓t2] B[]")
+    }
+
+    @Test
+    fun `task moved under a task moved to another list remotely becomes top level`() = runSyncTest(flatTasks) {
+        offline { indentTask(taskId("t2")) }
+        otherDevice.moveTask("t1", destinationTaskListTitle = "B")
+
+        assertStateAfterSync("A[t2, t3] B[t1]")
+    }
+
+    @Test
+    fun `task moved under a task indented remotely is nested deeper`() = runSyncTest(flatTasks) {
+        offline { indentTask(taskId("t3")) }
+        otherDevice.moveTask("t2", parentTitle = "t1")
+
+        repository.sync()
+
+        assertEquals("A[t1, >t2, >t3] B[]", otherDevice.state())
+        // the app only displays 2 levels, but keeps the hierarchy
+        val storedTasks = database.getTaskDao().getAllAsFlow().first().associateBy { it.title }
+        assertEquals(storedTasks.getValue("t1").id, storedTasks.getValue("t2").parentTaskLocalId)
+        assertEquals(storedTasks.getValue("t2").id, storedTasks.getValue("t3").parentTaskLocalId)
+    }
+
+    @Test
+    fun `task moved to a task list deleted remotely is not lost`() = runSyncTest(threeTaskLists) {
+        offline { moveToList(taskId("b"), taskListId("C")) }
+        otherDevice.deleteTaskList("C")
+
+        assertStateAfterSync("A[a] B[b]")
+    }
+
+    @Test
+    fun `task moved to different lists on both sides follows the local move when it is the most recent`() = runSyncTest(threeTaskLists) {
+        otherDevice.moveTask("a", destinationTaskListTitle = "B")
+        offline { moveToList(taskId("a"), taskListId("C")) }
+
+        assertStateAfterSync("A[] B[b] C[a, c]")
+    }
+
+    @Test
+    fun `task moved to different lists on both sides follows the remote move when it is the most recent`() = runSyncTest(threeTaskLists) {
+        offline { moveToList(taskId("a"), taskListId("C")) }
+        otherDevice.moveTask("a", destinationTaskListTitle = "B")
+
+        // the date of the task doesn't tell when it was moved: it's also changed by an edit, or by a move of its parent
+        assertStateAfterSync("A[] B[a, b] C[c]", currently = "A[] B[b] C[a, c]")
+    }
+
+    @Test
+    fun `different tasks reordered on both sides are both reordered`() = runSyncTest(flatTasks) {
+        offline { moveToTop(taskId("t3")) }
+        otherDevice.moveTask("t1", previousTitle = "t2")
+
+        assertStateAfterSync("A[t3, t2, t1] B[]")
+    }
+
+    @Test
+    fun `same task reordered on both sides follows the local order, Google Tasks does not date the remote one`() = runSyncTest(flatTasks) {
+        offline { moveToTop(taskId("t2")) }
+        otherDevice.moveTask("t2", previousTitle = "t3")
+
+        assertStateAfterSync("A[t2, t1, t3] B[]")
+    }
+
+    @Test
+    fun `parent task completed completes a subtask created remotely`() = runSyncTest(tasksWithSubtasks) {
+        offline { toggleTaskCompletionState(taskId("p")) }
+        otherDevice.createTask("A", "n", parentTitle = "p")
+
+        assertStateAfterSync("A[x, ✓p, >✓c1, >✓c2, >✓n] B[b1, b2]")
+    }
+
+    @Test
+    fun `subtask created under a task completed remotely is completed`() = runSyncTest(tasksWithSubtasks) {
+        offline { createTask(taskListId("A"), taskId("p"), "n") }
+        otherDevice.completeTask("p")
+
+        assertStateAfterSync("A[x, ✓p, >✓c1, >✓c2, >✓n] B[b1, b2]")
+    }
+
+    @Test
+    fun `subtask reopened under a task completed remotely becomes top level`() = runSyncTest(completedSubtask) {
+        offline { toggleTaskCompletionState(taskId("c")) }
+        otherDevice.completeTask("p")
+
+        assertStateAfterSync("A[c, ✓p]")
+    }
+
+    private val threeTaskLists: InMemoryGoogleTasks.() -> Unit = {
+        seedTaskList("A") { task("a") }
+        seedTaskList("B") { task("b") }
+        seedTaskList("C") { task("c") }
+    }
+
+    private val completedSubtask: InMemoryGoogleTasks.() -> Unit = {
+        seedTaskList("A") {
+            task("p") {
+                task("c", isCompleted = true)
+            }
+        }
     }
 }
