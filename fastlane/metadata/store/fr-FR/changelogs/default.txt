@@ -1,3 +1,7 @@
-• Activation des actions de d'indentation et de désindentation des tâches
-•	Notification en cas de perte de connexion réseau
-• Améliorations générales des performances et optimisations sous le capot
+• Widget d'écran d'accueil et raccourci pour créer une tâche
+• Synchronisation plus fiable : modifications hors ligne conservées et envoyées au retour de la connexion, sans doublons
+• Tirer pour actualiser, et mise à jour automatique des listes
+• Tâches terminées triées par date d'achèvement
+• Correction de l'indentation après des tâches terminées
+• Correction de la connexion Google bloquée après une annulation
+• Nouvelle demande de connexion quand l'accès Google expire

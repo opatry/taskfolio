@@ -1,3 +1,7 @@
-• Enable task indent and unindent actions
-• Notify on network loss
-• General performance improvements and under-the-hood optimizations
+• Home screen widget and shortcut to create a task
+• Reliable sync: offline changes are kept and sent once you're back online, without duplicated tasks
+• Pull to refresh, and lists update automatically
+• Completed tasks sorted by completion date
+• Fixed indenting tasks placed after completed ones
+• Fixed Google sign-in getting stuck after cancelling
+• Sign in again when Google access expires
