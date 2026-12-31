@@ -24,4 +24,4 @@ package net.opatry.google.tasks
 
 import net.opatry.google.tasks.model.ErrorResponse
 
-class TasksApiException(val errorResponse: ErrorResponse) : Exception()
+class TasksApiException(val errorResponse: ErrorResponse) : Exception("${errorResponse.error.code} ${errorResponse.error.message}")

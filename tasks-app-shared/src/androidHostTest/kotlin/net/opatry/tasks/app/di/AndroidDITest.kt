@@ -115,6 +115,7 @@ class AndroidDITest {
                 definition<PendingChangeRecorder>(TaskListDao::class, TaskDao::class, PendingChangeDao::class),
                 definition<TaskRepository>(TaskListDao::class, TaskDao::class, TransactionRunner::class, NowProvider::class),
                 definition<TaskSynchronizer>(
+                    Logger::class,
                     TaskListDao::class,
                     TaskDao::class,
                     PendingChangeDao::class,

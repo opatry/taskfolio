@@ -22,6 +22,7 @@
 
 import com.mikepenz.aboutlibraries.plugin.DuplicateMode
 import com.mikepenz.aboutlibraries.plugin.DuplicateRule
+import com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension
 import com.mikepenz.aboutlibraries.plugin.StrictMode
 
 plugins {
@@ -109,8 +110,13 @@ android {
         getByName("release") {
             manifestPlaceholders["crashlyticsEnabled"] = true
 
-            // we allow dev signing config in release build when not in CI to allow release builds on dev machine
             val ciBuild = (findProperty("ci") as? String).toBoolean()
+            configure<CrashlyticsExtension> {
+                // builds made on dev machine aren't distributed
+                mappingFileUploadEnabled = ciBuild
+            }
+
+            // we allow dev signing config in release build when not in CI to allow release builds on dev machine
             signingConfig = if (signingConfigs.getByName("store").storeFile == null && !ciBuild) {
                 signingConfigs.getByName("dev")
             } else {
@@ -169,6 +175,7 @@ dependencies {
     implementation(project(":google:oauth"))
     implementation(project(":google:tasks"))
     implementation(project(":tasks-app-shared"))
+    implementation(project(":tasks-core"))
 
     debugImplementation(libs.androidx.ui.test.manifest)
 
@@ -181,9 +188,6 @@ dependencies {
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.espresso) {
         because("the version brought by Compose crashes on API 37")
-    }
-    androidTestImplementation(project(":tasks-core")) {
-        because("the store screenshots are captured with tasks written to the local database")
     }
 }
 

@@ -43,6 +43,7 @@ import net.opatry.google.tasks.TasksApiException
 import net.opatry.google.tasks.listAll
 import net.opatry.google.tasks.model.Task
 import net.opatry.google.tasks.model.TaskList
+import net.opatry.logging.Logger
 import net.opatry.tasks.NowProvider
 import net.opatry.tasks.data.entity.PendingChangeEntity
 import net.opatry.tasks.data.entity.PendingChangeEntity.Type
@@ -126,6 +127,7 @@ private data class FetchRequest(
  * There is a single exchange with Google Tasks at a time, the ongoing one takes care of changes made in the meantime.
  */
 class TaskSynchronizer(
+    private val logger: Logger,
     private val taskListDao: TaskListDao,
     private val taskDao: TaskDao,
     private val pendingChangeDao: PendingChangeDao,
@@ -168,7 +170,11 @@ class TaskSynchronizer(
     private suspend fun sync(request: FetchRequest) {
         requestFetch(request)
         var failure: Exception? = null
-        processRequests { failure = it }
+        processRequests {
+            // only the last one is thrown
+            failure?.let { e -> logger.logError("Can't fetch tasks", e) }
+            failure = it
+        }
         failure?.let { throw it }
     }
 
@@ -177,7 +183,7 @@ class TaskSynchronizer(
     /** Sends local changes if possible, remaining ones are sent at next call or next [sync]. */
     suspend fun sendPendingChanges() {
         // fetch might happen on behalf of an interleaved sync, its failure is unrelated to local changes
-        processRequests(onFetchFailure = {})
+        processRequests(onFetchFailure = { logger.logError("Can't fetch tasks", it) })
     }
 
     /**
@@ -258,6 +264,7 @@ class TaskSynchronizer(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: TasksApiException) {
+                logger.logError("Can't send ${change.type}", e)
                 if (e.errorResponse.error.code < 500) {
                     clearAttempt(change)
                 }
@@ -272,17 +279,22 @@ class TaskSynchronizer(
                     else -> return false
                 }
             } catch (_: MissingResourceException) {
+                logger.logInfo("Can't send ${change.type}, it's about something missing remotely")
                 reject(change, changes, isMissing = true)
-            } catch (_: InvalidChangeException) {
+            } catch (e: InvalidChangeException) {
+                logger.logError("Can't send ${change.type}, it's invalid", e)
                 reject(change, changes, isMissing = false)
-            } catch (_: SerializationException) {
+            } catch (e: SerializationException) {
+                logger.logError("Can't read the response to ${change.type}", e)
                 // unreadable response, most likely an error page
                 if (!setAsideOnFailure(change, changes)) return false
-            } catch (_: UnresolvedAddressException) {
+            } catch (e: UnresolvedAddressException) {
+                logger.logError("Can't send ${change.type}", e)
                 // no network
                 clearAttempt(change)
                 return false
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                logger.logError("Can't send ${change.type}", e)
                 // most likely no network
                 return false
             }
@@ -707,6 +719,7 @@ class TaskSynchronizer(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            logger.logError("Can't fetch task lists", e)
             if (e is TasksApiException && e.isQuotaExceeded) {
                 onQuotaExceeded()
             }

@@ -73,9 +73,10 @@ internal fun runSyncTest(
     val account = InMemoryGoogleTasks(clock).apply(seed)
     val app = account.connect()
     runDatabaseTest { db ->
-        val repository = createTaskRepository(db, app, clock)
+        val logger = RecordingLogger()
+        val repository = createTaskRepository(db, app, clock, logger)
         repository.sync()
-        SyncTestScope(this, db, clock, repository, app, OtherDevice(account.connect())).test()
+        SyncTestScope(this, db, clock, logger, repository, app, OtherDevice(account.connect())).test()
     }
 }
 
@@ -83,6 +84,7 @@ internal class SyncTestScope(
     val testScope: TestScope,
     val database: TasksAppDatabase,
     val clock: TickingClock,
+    val logger: RecordingLogger,
     repository: TaskRepository,
     val app: InMemoryGoogleTasks.Connection,
     val otherDevice: OtherDevice,
@@ -92,7 +94,7 @@ internal class SyncTestScope(
 
     /** Same database, but nothing left in memory. */
     fun restartApp() {
-        repository = createTaskRepository(database, app, clock)
+        repository = createTaskRepository(database, app, clock, logger)
     }
 
     suspend fun taskListId(title: String): Long =

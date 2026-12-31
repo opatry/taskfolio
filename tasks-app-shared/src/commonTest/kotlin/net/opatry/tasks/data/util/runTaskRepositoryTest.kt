@@ -26,6 +26,7 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import net.opatry.logging.Logger
 import net.opatry.tasks.NowProvider
 import net.opatry.tasks.data.PendingChangeRecorder
 import net.opatry.tasks.data.RoomTransactionRunner
@@ -81,6 +82,7 @@ internal fun createTaskRepository(
     db: TasksAppDatabase,
     connection: InMemoryGoogleTasks.Connection,
     clock: Clock = Clock.System,
+    logger: Logger = RecordingLogger(),
 ): TaskRepository {
     val pendingChangeRecorder = PendingChangeRecorder(db.getTaskListDao(), db.getTaskDao(), db.getPendingChangeDao())
     val transactionRunner = RoomTransactionRunner(db)
@@ -91,6 +93,7 @@ internal fun createTaskRepository(
         transactionRunner,
         NowProvider(clock::now),
         TaskSynchronizer(
+            logger,
             db.getTaskListDao(),
             db.getTaskDao(),
             db.getPendingChangeDao(),

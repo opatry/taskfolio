@@ -84,7 +84,10 @@ class UserViewModel(
     init {
         viewModelScope.launch {
             // the account is remembered, unsent changes must not go to another one at next sign in
-            signInExpiration.events.collect { _state.value = UserState.Unsigned }
+            signInExpiration.events.collect {
+                logger.logInfo("Sign in expired")
+                _state.value = UserState.Unsigned
+            }
         }
     }
 
@@ -131,6 +134,7 @@ class UserViewModel(
                 previousUserId != null && userInfo?.let { it.id != previousUserId } == true
             }
 
+            logger.logInfo(if (userInfo != null) "Signed in" else "Signed in without user info")
             _state.value = userInfo?.let {
                 val userEntity = it.asUserEntity(isSignedIn = true)
                 userDao.setSignedInUser(userEntity)
@@ -147,6 +151,7 @@ class UserViewModel(
                 true
             }
 
+            logger.logInfo("Signed out")
             userDao.clearAllSignedInStatus()
             _state.value = UserState.Unsigned
         }

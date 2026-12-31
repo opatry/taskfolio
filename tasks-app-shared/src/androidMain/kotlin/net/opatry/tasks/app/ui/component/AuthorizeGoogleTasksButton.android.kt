@@ -51,6 +51,7 @@ import com.google.android.gms.auth.api.identity.Identity
 import kotlinx.coroutines.launch
 import net.opatry.google.auth.GoogleAuthenticator
 import net.opatry.google.tasks.TasksScopes
+import net.opatry.logging.Logger
 import net.opatry.tasks.app.ui.tooling.TaskfolioThemedPreview
 import net.opatry.tasks.resources.Res
 import net.opatry.tasks.resources.onboarding_screen_authorize_cta
@@ -68,6 +69,7 @@ actual fun AuthorizeGoogleTasksButton(
     val context = LocalContext.current
 
     val authenticator = koinInject<GoogleAuthenticator>()
+    val logger = koinInject<Logger>()
     var ongoingAuth by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -81,20 +83,26 @@ actual fun AuthorizeGoogleTasksButton(
                         authenticator,
                         authCode,
                         onAuth = {
+                            logger.logError("Unexpectedly requesting auth flow again")
                             error = "Unexpectedly requesting auth flow again"
                             ongoingAuth = false
                         },
                         onSuccess = onSuccess,
                         onError = { e ->
+                            logger.logError("Can't authorize Google Tasks", e)
                             error = e.message
                             ongoingAuth = false
                         }
                     )
                 }
             } else {
+                logger.logError("No auth code in result")
                 error = "No auth code in result"
                 ongoingAuth = false
             }
+        } else {
+            logger.logInfo("Google Tasks authorization not granted (result code ${result.resultCode})")
+            ongoingAuth = false
         }
     }
 
@@ -109,12 +117,14 @@ actual fun AuthorizeGoogleTasksButton(
                     if (pendingIntent != null) {
                         startForResult.launch(IntentSenderRequest.Builder(pendingIntent).build())
                     } else {
+                        logger.logError("No pending intent in auth result")
                         error = "No pending intent in auth result"
                         ongoingAuth = false
                     }
                 },
                 onSuccess = onSuccess,
                 onError = { e ->
+                    logger.logError("Can't authorize Google Tasks", e)
                     error = e.message
                     ongoingAuth = false
                 }
