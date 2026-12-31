@@ -117,6 +117,16 @@ class StoredTokenAuthProviderTest {
     }
 
     @Test
+    fun `token is used once signed in even if a request was refused before`() = runBlocking<Unit> {
+        val tasksApi = createTasksApi(TokenCache(), mock())
+        assertFailsWith<TasksApiException> { tasksApi.delete("list", "task") }
+
+        credentialsStorage.store(TokenCache("valid", "refresh"))
+
+        tasksApi.delete("list", "task")
+    }
+
+    @Test
     fun `previous token isn't used anymore once signed out`() = runBlocking<Unit> {
         val tasksApi = createTasksApi(TokenCache("valid", "refresh"), mock())
         tasksApi.delete("list", "task")
