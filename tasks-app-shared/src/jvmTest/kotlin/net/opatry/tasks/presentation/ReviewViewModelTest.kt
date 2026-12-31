@@ -87,7 +87,7 @@ class ReviewViewModelTest {
 
     @Test
     fun `given a fifth day of use, when a task is completed, then the card comes once the UI has settled`() = runReviewTest { viewModel ->
-        viewModel.onSuccessfulAction(TaskCompleted)
+        viewModel.recordSuccessfulAction(TaskCompleted)
         advanceTimeBy(1_900.milliseconds)
         assertEquals(0, shownCards)
 
@@ -100,11 +100,11 @@ class ReviewViewModelTest {
     @Test
     fun `given a series of completed tasks, then the card comes once`() = runReviewTest { viewModel ->
         repeat(3) {
-            viewModel.onSuccessfulAction(TaskCompleted)
+            viewModel.recordSuccessfulAction(TaskCompleted)
             advanceTimeBy(1_000.milliseconds)
         }
         advanceUntilIdle()
-        viewModel.onSuccessfulAction(TaskCompleted)
+        viewModel.recordSuccessfulAction(TaskCompleted)
         advanceUntilIdle()
 
         assertEquals(1, shownCards)
@@ -113,7 +113,7 @@ class ReviewViewModelTest {
 
     @Test
     fun `given a new user, when a task is completed, then the day is counted and the store isn't asked`() = runReviewTest(pastActiveDays = 0) { viewModel ->
-        viewModel.onSuccessfulAction(TaskCompleted)
+        viewModel.recordSuccessfulAction(TaskCompleted)
         advanceUntilIdle()
 
         assertEquals(TooFewActiveDays(1, required = 5), schedule.getStatus(today))
@@ -125,14 +125,14 @@ class ReviewViewModelTest {
     @Test
     fun `given a dialog, when it closes, then the card waits for the next completed task`() = runReviewTest { viewModel ->
         viewModel.holdBack(true)
-        viewModel.onSuccessfulAction(TaskCompleted)
+        viewModel.recordSuccessfulAction(TaskCompleted)
         advanceUntilIdle()
         viewModel.holdBack(false)
         advanceUntilIdle()
         assertEquals(0, shownCards)
         then(logger).should().logInfo("Review skipped: an app update, a dialog or another app comes first")
 
-        viewModel.onSuccessfulAction(TaskCompleted)
+        viewModel.recordSuccessfulAction(TaskCompleted)
         advanceUntilIdle()
         assertEquals(1, shownCards)
     }
@@ -141,7 +141,7 @@ class ReviewViewModelTest {
     fun `given a dialog opened while the store answers, then the card doesn't come and isn't counted`() = runReviewTest { viewModel ->
         val answer = CompletableDeferred<Unit>()
         store.onPrepare = answer::await
-        viewModel.onSuccessfulAction(TaskCompleted)
+        viewModel.recordSuccessfulAction(TaskCompleted)
         advanceUntilIdle()
 
         viewModel.holdBack(true)
@@ -156,7 +156,7 @@ class ReviewViewModelTest {
     fun `given an unreachable store, then the failure is logged once and the card comes when it is back`() = runReviewTest { viewModel ->
         store.onPrepare = { error("offline") }
         repeat(2) {
-            viewModel.onSuccessfulAction(TaskCompleted)
+            viewModel.recordSuccessfulAction(TaskCompleted)
             advanceUntilIdle()
         }
         assertEquals(0, shownCards)
@@ -165,18 +165,18 @@ class ReviewViewModelTest {
         then(logger).should(times(2)).logInfo("Review skipped: the store is unavailable")
 
         store.onPrepare = {}
-        viewModel.onSuccessfulAction(TaskCompleted)
+        viewModel.recordSuccessfulAction(TaskCompleted)
         advanceUntilIdle()
         assertEquals(1, shownCards)
     }
 
     @Test
     fun `given a card shown, when a task is completed 90 days later, then it comes again`() = runReviewTest { viewModel ->
-        viewModel.onSuccessfulAction(TaskCompleted)
+        viewModel.recordSuccessfulAction(TaskCompleted)
         advanceUntilIdle()
 
         now += 90.days
-        viewModel.onSuccessfulAction(TaskCompleted)
+        viewModel.recordSuccessfulAction(TaskCompleted)
         advanceUntilIdle()
 
         assertEquals(2, shownCards)
@@ -185,36 +185,36 @@ class ReviewViewModelTest {
 
     @Test
     fun `given tasks and lists created, then the day is counted but the card waits for a completed task`() = runReviewTest { viewModel ->
-        viewModel.onSuccessfulAction(SuccessfulAction.TaskCreated)
-        viewModel.onSuccessfulAction(SuccessfulAction.TaskListCreated)
+        viewModel.recordSuccessfulAction(SuccessfulAction.TaskCreated)
+        viewModel.recordSuccessfulAction(SuccessfulAction.TaskListCreated)
         advanceUntilIdle()
         assertEquals(Due, schedule.getStatus(today))
         assertEquals(0, store.prepareCount)
 
-        viewModel.onSuccessfulAction(TaskCompleted)
+        viewModel.recordSuccessfulAction(TaskCompleted)
         advanceUntilIdle()
         assertEquals(1, shownCards)
     }
 
     @Test
     fun `given an error, when a task is completed, then the card waits for the next day`() = runReviewTest { viewModel ->
-        viewModel.onError()
-        viewModel.onSuccessfulAction(TaskCompleted)
+        viewModel.recordError()
+        viewModel.recordSuccessfulAction(TaskCompleted)
         advanceUntilIdle()
         assertEquals(0, shownCards)
         then(logger).should().logInfo("Review skipped: an error occurred today")
 
         now += 1.days
-        viewModel.onSuccessfulAction(TaskCompleted)
+        viewModel.recordSuccessfulAction(TaskCompleted)
         advanceUntilIdle()
         assertEquals(1, shownCards)
     }
 
     @Test
     fun `given a completed task, when an error comes while the UI settles, then the card doesn't come`() = runReviewTest { viewModel ->
-        viewModel.onSuccessfulAction(TaskCompleted)
+        viewModel.recordSuccessfulAction(TaskCompleted)
         advanceTimeBy(1_000.milliseconds)
-        viewModel.onError()
+        viewModel.recordError()
         advanceUntilIdle()
 
         assertEquals(0, shownCards)

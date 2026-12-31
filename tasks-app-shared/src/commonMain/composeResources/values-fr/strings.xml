@@ -149,7 +149,7 @@
     <string name="about_screen_app_version_subtitle">Version %1$s</string>
     <string name="about_screen_website_item">Site web</string>
     <string name="about_screen_github_item">Github</string>
-    <string name="about_screen_rate_item">Notez-nous</string>
+    <string name="about_screen_rate_item">Notez l’application</string>
     <string name="about_screen_privacy_policy_item">Politique de confidentialité</string>
     <string name="about_screen_credits_item">Crédits</string>
 

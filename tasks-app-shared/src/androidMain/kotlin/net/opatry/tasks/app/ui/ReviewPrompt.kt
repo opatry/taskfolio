@@ -26,7 +26,6 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalWindowInfo
-import kotlinx.coroutines.launch
 import net.opatry.tasks.app.presentation.ReviewViewModel
 import net.opatry.tasks.app.presentation.TaskListsViewModel
 import net.opatry.tasks.app.review.PlayReviews
@@ -52,12 +51,13 @@ fun ReviewPrompt(
     }
 
     LaunchedEffect(tasksViewModel, reviewViewModel) {
-        launch { tasksViewModel.successfulActions.collect(reviewViewModel::onSuccessfulAction) }
-        launch {
-            tasksViewModel.eventFlow.collect { event ->
-                when (event) {
-                    is TaskEvent.Error -> reviewViewModel.onError()
-                }
+        tasksViewModel.successfulActions.collect(reviewViewModel::recordSuccessfulAction)
+    }
+
+    LaunchedEffect(tasksViewModel, reviewViewModel) {
+        tasksViewModel.eventFlow.collect { event ->
+            when (event) {
+                is TaskEvent.Error -> reviewViewModel.recordError()
             }
         }
     }

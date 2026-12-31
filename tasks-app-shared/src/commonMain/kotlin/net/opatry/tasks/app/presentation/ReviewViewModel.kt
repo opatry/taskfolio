@@ -66,7 +66,7 @@ class ReviewViewModel(
     }
 
     /** Any action makes the day count, but only completing a task is a good time to ask. */
-    fun onSuccessfulAction(action: SuccessfulAction) {
+    fun recordSuccessfulAction(action: SuccessfulAction) {
         val today = today()
         launchLoggingErrors { reviewSchedule.recordActiveDay(today) }
         when (action) {
@@ -81,7 +81,7 @@ class ReviewViewModel(
     }
 
     /** The user was told about an error, it isn't the day to ask for a review. */
-    fun onError() {
+    fun recordError() {
         val today = today()
         launchLoggingErrors { reviewSchedule.recordError(today) }
     }
