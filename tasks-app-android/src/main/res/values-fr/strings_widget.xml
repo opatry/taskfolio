@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright (c) 2024 Olivier Patry
+
+  Permission is hereby granted, free of charge, to any person obtaining
+  a copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the Software
+  is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+  EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+  OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+  IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+  CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+  TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE
+  OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+  -->
+
+<resources>
+    <!-- Same wording as the Compose resources of `:tasks-app-shared`, which a widget can't use. -->
+    <string name="widget_label">Tâches</string>
+    <string name="widget_description">Vos tâches restantes, une liste à la fois. Ajoutez et terminez des tâches depuis votre écran d’accueil.</string>
+    <string name="widget_new_task">Ajouter une tâche</string>
+    <string name="widget_new_task_error">Une erreur est survenue lors de la création de la tâche</string>
+    <string name="widget_choose_task_list">%1$s, choisir une autre liste</string>
+    <string name="widget_hide_task_lists">%1$s, masquer les listes</string>
+    <string name="widget_complete_task">Terminer « %1$s »</string>
+    <string name="widget_no_task_list_title">Aucune liste de tâches</string>
+    <string name="widget_no_task_list_description">Ouvrez l’application pour commencer</string>
+    <string name="widget_no_task_title">Aucune tâche pour le moment</string>
+    <string name="widget_no_task_description">Commencez à planifier pour suivre vos tâches en attente.</string>
+    <string name="widget_all_tasks_complete_title">Toutes les tâches sont terminées</string>
+    <string name="widget_all_tasks_complete_description">Beau travail !</string>
+    <string name="widget_due_date_yesterday">Hier</string>
+    <string name="widget_due_date_today">Aujourd’hui</string>
+    <string name="widget_due_date_tomorrow">Demain</string>
+    <plurals name="widget_due_date_days_ago">
+        <item quantity="one">Il y a %1$d jour</item>
+        <item quantity="other">Il y a %1$d jours</item>
+    </plurals>
+    <plurals name="widget_due_date_weeks_ago">
+        <item quantity="one">La semaine dernière</item>
+        <item quantity="other">Il y a %1$d semaines</item>
+    </plurals>
+</resources>

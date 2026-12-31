@@ -262,6 +262,25 @@ class TaskRepositoryCRUDTest {
     }
 
     @Test
+    fun complete_task_twice_should_leave_it_completed() = runTaskRepositoryTest { repository ->
+        val (taskList, task) = repository.createAndGetTask("My tasks", "My task")
+
+        repository.completeTask(task.id)
+        repository.completeTask(task.id)
+
+        val tasks = repository.findTaskListById(taskList.id)?.tasks
+        assertNotNull(tasks)
+        assertEquals(listOf(true), tasks.map { it.isCompleted })
+    }
+
+    @Test
+    fun complete_unavailable_task_should_throw_IllegalArgumentException() = runTaskRepositoryTest { repository ->
+        assertFailsWith<IllegalArgumentException>("Invalid task id 42") {
+            repository.completeTask(42L)
+        }
+    }
+
+    @Test
     fun toggle_unavailable_task_completion_state_should_throw_IllegalArgumentException() = runTaskRepositoryTest { repository ->
         assertFailsWith<IllegalArgumentException>("Invalid task id 42") {
             repository.toggleTaskCompletionState(42L)

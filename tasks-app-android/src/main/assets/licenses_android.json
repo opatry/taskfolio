@@ -618,6 +618,20 @@
             ]
         },
         {
+            "uniqueId": "androidx.concurrent:concurrent-futures-ktx",
+            "artifactVersion": "1.1.0",
+            "name": "AndroidX Futures Kotlin Extensions",
+            "description": "Kotlin Extensions for Androidx implementation of Guava's ListenableFuture",
+            "developers": [
+                {
+                    "name": "The Android Open Source Project"
+                }
+            ],
+            "licenses": [
+                "Apache-2.0"
+            ]
+        },
+        {
             "uniqueId": "androidx.core:core",
             "artifactVersion": "1.19.0",
             "name": "Core",
@@ -639,6 +653,23 @@
             "artifactVersion": "1.19.0",
             "name": "Core Kotlin Extensions",
             "description": "Kotlin extensions for 'core' artifact",
+            "developers": [
+                {
+                    "name": "The Android Open Source Project"
+                }
+            ],
+            "organization": {
+                "name": "The Android Open Source Project"
+            },
+            "licenses": [
+                "Apache-2.0"
+            ]
+        },
+        {
+            "uniqueId": "androidx.core:core-remoteviews",
+            "artifactVersion": "1.1.0",
+            "name": "RemoteViews",
+            "description": "AndroidX RemoteViews Support",
             "developers": [
                 {
                     "name": "The Android Open Source Project"
@@ -929,6 +960,91 @@
             ]
         },
         {
+            "uniqueId": "androidx.glance:glance",
+            "artifactVersion": "1.2.0",
+            "name": "Glance",
+            "description": "Glance allows developers to build layouts for remote surfaces using a Jetpack Compose-style API.",
+            "developers": [
+                {
+                    "name": "The Android Open Source Project"
+                }
+            ],
+            "organization": {
+                "name": "The Android Open Source Project"
+            },
+            "licenses": [
+                "Apache-2.0"
+            ]
+        },
+        {
+            "uniqueId": "androidx.glance:glance-appwidget",
+            "artifactVersion": "1.2.0",
+            "name": "Glance For App Widgets",
+            "description": "Glance-appwidgets allows developers to build layouts for Android AppWidgets using a Jetpack Compose-style API.",
+            "developers": [
+                {
+                    "name": "The Android Open Source Project"
+                }
+            ],
+            "organization": {
+                "name": "The Android Open Source Project"
+            },
+            "licenses": [
+                "Apache-2.0"
+            ]
+        },
+        {
+            "uniqueId": "androidx.glance:glance-appwidget-external-protobuf",
+            "artifactVersion": "1.2.0",
+            "name": "Glance AppWidget External Protobuf",
+            "description": "Repackaged proto-lite dependency for use by galnce",
+            "developers": [
+                {
+                    "name": "The Android Open Source Project"
+                }
+            ],
+            "organization": {
+                "name": "The Android Open Source Project"
+            },
+            "licenses": [
+                "BSD-3-Clause"
+            ]
+        },
+        {
+            "uniqueId": "androidx.glance:glance-appwidget-proto",
+            "artifactVersion": "1.2.0",
+            "name": "Glance AppWidget Protos",
+            "description": "Protos for use with glance app widgets.",
+            "developers": [
+                {
+                    "name": "The Android Open Source Project"
+                }
+            ],
+            "organization": {
+                "name": "The Android Open Source Project"
+            },
+            "licenses": [
+                "Apache-2.0"
+            ]
+        },
+        {
+            "uniqueId": "androidx.glance:glance-material3",
+            "artifactVersion": "1.2.0",
+            "name": "Glance Material",
+            "description": "Glance Material integration library. This library provides interop APIs with Material 3.",
+            "developers": [
+                {
+                    "name": "The Android Open Source Project"
+                }
+            ],
+            "organization": {
+                "name": "The Android Open Source Project"
+            },
+            "licenses": [
+                "Apache-2.0"
+            ]
+        },
+        {
             "uniqueId": "androidx.graphics:graphics-path",
             "artifactVersion": "1.1.0",
             "name": "Android Graphics Path",
@@ -998,6 +1114,23 @@
             "artifactVersion": "2.11.0",
             "name": "Lifecycle-Common for Java 8",
             "description": "Android Lifecycle-Common for Java 8 Language",
+            "developers": [
+                {
+                    "name": "The Android Open Source Project"
+                }
+            ],
+            "organization": {
+                "name": "The Android Open Source Project"
+            },
+            "licenses": [
+                "Apache-2.0"
+            ]
+        },
+        {
+            "uniqueId": "androidx.lifecycle:lifecycle-livedata",
+            "artifactVersion": "2.11.0",
+            "name": "Lifecycle LiveData",
+            "description": "Android Lifecycle LiveData",
             "developers": [
                 {
                     "name": "The Android Open Source Project"
@@ -1100,6 +1233,23 @@
             "artifactVersion": "2.11.0",
             "name": "Lifecycle Kotlin Extensions",
             "description": "Kotlin extensions for 'lifecycle' artifact",
+            "developers": [
+                {
+                    "name": "The Android Open Source Project"
+                }
+            ],
+            "organization": {
+                "name": "The Android Open Source Project"
+            },
+            "licenses": [
+                "Apache-2.0"
+            ]
+        },
+        {
+            "uniqueId": "androidx.lifecycle:lifecycle-service",
+            "artifactVersion": "2.11.0",
+            "name": "Lifecycle Service",
+            "description": "Android Lifecycle Service",
             "developers": [
                 {
                     "name": "The Android Open Source Project"
@@ -1481,6 +1631,23 @@
             ]
         },
         {
+            "uniqueId": "androidx.tracing:tracing-ktx",
+            "artifactVersion": "2.0.1",
+            "name": "Tracing Kotlin Extensions",
+            "description": "Android Tracing",
+            "developers": [
+                {
+                    "name": "The Android Open Source Project"
+                }
+            ],
+            "organization": {
+                "name": "The Android Open Source Project"
+            },
+            "licenses": [
+                "Apache-2.0"
+            ]
+        },
+        {
             "uniqueId": "androidx.vectordrawable:vectordrawable",
             "artifactVersion": "1.1.0",
             "name": "Support VectorDrawable",
@@ -1558,6 +1725,40 @@
             "artifactVersion": "1.5.0",
             "name": "WindowManager Core",
             "description": "WindowManager Core Library.",
+            "developers": [
+                {
+                    "name": "The Android Open Source Project"
+                }
+            ],
+            "organization": {
+                "name": "The Android Open Source Project"
+            },
+            "licenses": [
+                "Apache-2.0"
+            ]
+        },
+        {
+            "uniqueId": "androidx.work:work-runtime",
+            "artifactVersion": "2.12.0",
+            "name": "WorkManager Runtime",
+            "description": "Android WorkManager runtime library",
+            "developers": [
+                {
+                    "name": "The Android Open Source Project"
+                }
+            ],
+            "organization": {
+                "name": "The Android Open Source Project"
+            },
+            "licenses": [
+                "Apache-2.0"
+            ]
+        },
+        {
+            "uniqueId": "androidx.work:work-runtime-ktx",
+            "artifactVersion": "2.12.0",
+            "name": "WorkManager Kotlin Extensions",
+            "description": "Android WorkManager Kotlin Extensions",
             "developers": [
                 {
                     "name": "The Android Open Source Project"

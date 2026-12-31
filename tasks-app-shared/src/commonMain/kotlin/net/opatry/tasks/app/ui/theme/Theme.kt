@@ -30,7 +30,7 @@ import androidx.compose.runtime.Composable
 
 // TODO simplify and minimize the amount of colors
 
-private val DarkColorScheme = darkColorScheme(
+val DarkColorScheme = darkColorScheme(
     primary = primaryDark,
     onPrimary = onPrimaryDark,
     primaryContainer = primaryContainerDark,
@@ -68,7 +68,7 @@ private val DarkColorScheme = darkColorScheme(
     surfaceContainerHighest = surfaceDark,// surfaceContainerHighestDark,
 )
 
-private val LightColorScheme = lightColorScheme(
+val LightColorScheme = lightColorScheme(
     primary = primaryLight,
     onPrimary = onPrimaryLight,
     primaryContainer = primaryContainerLight,

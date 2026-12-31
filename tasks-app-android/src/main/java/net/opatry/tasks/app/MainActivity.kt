@@ -47,12 +47,16 @@ import net.opatry.tasks.app.ui.theme.TaskfolioTheme
 import net.opatry.tasks.app.update.AppUpdatePrompt
 import net.opatry.tasks.app.update.AppUpdateViewModel
 import net.opatry.tasks.app.util.readText
+import net.opatry.tasks.app.widget.HomeScreenWidget
+import org.koin.android.ext.android.inject
 import org.koin.compose.viewmodel.koinViewModel
 
 // not the current application id, the `dev` flavor isn't on Google Play
 private const val PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=net.opatry.tasks.app"
 
 class MainActivity : AppCompatActivity() {
+    private val homeScreenWidget: HomeScreenWidget by inject()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -83,6 +87,7 @@ class MainActivity : AppCompatActivity() {
                                 name = getString(R.string.app_name),
                                 version = "${BuildConfig.VERSION_NAME}.${BuildConfig.VERSION_CODE}",
                                 storeUrl = PLAY_STORE_URL,
+                                onAddWidget = homeScreenWidget.takeIf { it.isPinningSupported }?.let { it::requestPin },
                             ) {
                                 assets.readText("licenses_android.json")
                             }

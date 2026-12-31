@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright (c) 2024 Olivier Patry
+
+  Permission is hereby granted, free of charge, to any person obtaining
+  a copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the Software
+  is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+  EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+  OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+  IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+  CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+  TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE
+  OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+  -->
+
+<resources>
+    <!-- Same wording as the Compose resources of `:tasks-app-shared`, which a widget can't use. -->
+    <string name="widget_label">Tasks</string>
+    <string name="widget_description">Your remaining tasks, one list at a time. Add and complete tasks from your home screen.</string>
+    <string name="widget_new_task">Add task</string>
+    <string name="widget_new_task_error">An error occurred while creating task</string>
+    <string name="widget_choose_task_list">%1$s, choose another list</string>
+    <string name="widget_hide_task_lists">%1$s, hide lists</string>
+    <string name="widget_complete_task">Complete “%1$s”</string>
+    <string name="widget_no_task_list_title">No task lists</string>
+    <string name="widget_no_task_list_description">Open the app to get started</string>
+    <string name="widget_no_task_title">No tasks yet</string>
+    <string name="widget_no_task_description">Start planning to keep track of your pending tasks.</string>
+    <string name="widget_all_tasks_complete_title">All tasks complete</string>
+    <string name="widget_all_tasks_complete_description">Nice work!</string>
+    <string name="widget_due_date_yesterday">Yesterday</string>
+    <string name="widget_due_date_today">Today</string>
+    <string name="widget_due_date_tomorrow">Tomorrow</string>
+    <plurals name="widget_due_date_days_ago">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
+    <plurals name="widget_due_date_weeks_ago">
+        <item quantity="one">Last week</item>
+        <item quantity="other">%1$d weeks ago</item>
+    </plurals>
+</resources>
