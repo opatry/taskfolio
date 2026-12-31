@@ -33,8 +33,10 @@ import io.ktor.client.plugins.CurlUserAgent
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.forms.submitForm
 import io.ktor.http.parameters
+import io.ktor.serialization.kotlinx.json.DefaultJson
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
 import net.opatry.google.auth.GoogleAuthenticator
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -66,7 +68,8 @@ class PlayServicesGoogleAuthenticator(
         HttpClient(CIO) {
             CurlUserAgent()
             install(ContentNegotiation) {
-                json()
+                // Google adds new fields from time to time
+                json(Json(DefaultJson) { ignoreUnknownKeys = true })
             }
             expectSuccess = true
         }

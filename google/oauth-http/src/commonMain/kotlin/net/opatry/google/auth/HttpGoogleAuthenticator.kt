@@ -32,6 +32,7 @@ import io.ktor.http.Parameters
 import io.ktor.http.Url
 import io.ktor.http.fullPath
 import io.ktor.http.parameters
+import io.ktor.serialization.kotlinx.json.DefaultJson
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.ApplicationStarted
 import io.ktor.server.application.install
@@ -50,6 +51,7 @@ import kotlinx.html.code
 import kotlinx.html.details
 import kotlinx.html.pre
 import kotlinx.html.summary
+import kotlinx.serialization.json.Json
 import net.opatry.google.auth.html.authScaffold
 import net.opatry.google.auth.html.internalError
 import net.opatry.google.auth.html.notFound
@@ -86,7 +88,8 @@ class HttpGoogleAuthenticator(private val config: ApplicationConfig) : GoogleAut
         HttpClient(ClientEngineCIO) {
             CurlUserAgent()
             install(ContentNegotiation) {
-                json()
+                // Google adds new fields from time to time
+                json(Json(DefaultJson) { ignoreUnknownKeys = true })
             }
             expectSuccess = true
         }

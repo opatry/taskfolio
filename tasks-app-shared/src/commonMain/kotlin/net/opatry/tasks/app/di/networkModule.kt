@@ -38,7 +38,9 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.URLBuilder
 import io.ktor.http.encodedPath
 import io.ktor.http.takeFrom
+import io.ktor.serialization.kotlinx.json.DefaultJson
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.serialization.json.Json
 import net.opatry.google.tasks.HttpTaskListsApi
 import net.opatry.google.tasks.HttpTasksApi
 import net.opatry.google.tasks.TaskListsApi
@@ -66,7 +68,8 @@ val networkModule = module {
             // When tried without, keeping original user agent, it works, so stick to standard.
             CurlUserAgent()
             install(ContentNegotiation) {
-                json()
+                // Google adds new fields from time to time
+                json(Json(DefaultJson) { ignoreUnknownKeys = true })
             }
             expectSuccess = true
             HttpResponseValidator(TasksApiHttpResponseValidator("tasks.googleapis.com"))
