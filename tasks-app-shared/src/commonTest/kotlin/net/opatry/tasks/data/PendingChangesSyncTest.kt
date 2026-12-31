@@ -47,7 +47,7 @@ class PendingChangesSyncTest {
     private suspend fun SyncTestScope.hasPendingChanges() = database.getPendingChangeDao().hasAny()
 
     @Test
-    fun `offline changes are sent after an app restart`() = runSyncTest(tasksWithSubtasks) {
+    fun offline_changes_are_sent_after_an_app_restart() = runSyncTest(tasksWithSubtasks) {
         offline {
             updateTaskTitle(taskId("c1"), "z")
             deleteTask(taskId("x"))
@@ -60,7 +60,7 @@ class PendingChangesSyncTest {
     }
 
     @Test
-    fun `offline changes are sent along with next online change`() = runSyncTest(flatTasks) {
+    fun offline_changes_are_sent_along_with_next_online_change() = runSyncTest(flatTasks) {
         offline { updateTaskTitle(taskId("t1"), "z") }
 
         createTask("B", "n")
@@ -69,7 +69,7 @@ class PendingChangesSyncTest {
     }
 
     @Test
-    fun `several changes on the same items are sent in order`() = runSyncTest(tasksWithSubtasks) {
+    fun several_changes_on_the_same_items_are_sent_in_order() = runSyncTest(tasksWithSubtasks) {
         offline {
             val taskListId = createTaskList("N")
             val taskId = createTask(taskListId, title = "n")
@@ -90,7 +90,7 @@ class PendingChangesSyncTest {
     }
 
     @Test
-    fun `edits of the same task are sent once`() = runSyncTest(flatTasks) {
+    fun edits_of_the_same_task_are_sent_once() = runSyncTest(flatTasks) {
         offline {
             updateTaskTitle(taskId("t1"), "a")
             updateTaskNotes(taskId("a"), "notes")
@@ -103,7 +103,7 @@ class PendingChangesSyncTest {
     }
 
     @Test
-    fun `task with subtasks created then deleted is never sent`() = runSyncTest(flatTasks) {
+    fun task_with_subtasks_created_then_deleted_is_never_sent() = runSyncTest(flatTasks) {
         offline {
             val parentId = createTask(taskListId("A"), title = "p")
             createTask(taskListId("A"), parentId, "c")
@@ -115,7 +115,7 @@ class PendingChangesSyncTest {
     }
 
     @Test
-    fun `remote data does not replace changes which can not be sent yet`() = runSyncTest(flatTasks) {
+    fun remote_data_does_not_replace_changes_which_can_not_be_sent_yet() = runSyncTest(flatTasks) {
         listOf(
             tasksApiException(503, "backendError"),
             tasksApiException(429, "rateLimitExceeded"),
@@ -140,7 +140,7 @@ class PendingChangesSyncTest {
     }
 
     @Test
-    fun `rejected change does not block next ones`() = runSyncTest(flatTasks) {
+    fun rejected_change_does_not_block_next_ones() = runSyncTest(flatTasks) {
         listOf(
             tasksApiException(400, "invalid"),
             tasksApiException(403, "forbidden"),
@@ -162,7 +162,7 @@ class PendingChangesSyncTest {
     }
 
     @Test
-    fun `too long title does not block next changes`() = runSyncTest(flatTasks) {
+    fun too_long_title_does_not_block_next_changes() = runSyncTest(flatTasks) {
         offline {
             createTask(taskListId("A"), title = "x".repeat(1025))
             createTask(taskListId("B"), title = "n")
@@ -175,7 +175,7 @@ class PendingChangesSyncTest {
     }
 
     @Test
-    fun `local only data prior to pending changes is sent`() = runSyncTest(flatTasks) {
+    fun local_only_data_prior_to_pending_changes_is_sent() = runSyncTest(flatTasks) {
         val date = Instant.parse("2025-01-01T00:00:00Z")
         val taskListId = database.getTaskListDao().insert(TaskListEntity(title = "N", lastUpdateDate = date))
         suspend fun insert(title: String, position: Int, parentId: Long? = null, isCompleted: Boolean = false) = database.getTaskDao().insert(
@@ -199,14 +199,14 @@ class PendingChangesSyncTest {
     }
 
     @Test
-    fun `any sequence of offline changes gives the same state once synced`() = checkRandomChanges()
+    fun any_sequence_of_offline_changes_gives_the_same_state_once_synced() = checkRandomChanges()
 
     @Test
-    fun `any sequence of offline changes gives the same state once synced even when responses are lost`() =
+    fun any_sequence_of_offline_changes_gives_the_same_state_once_synced_even_when_responses_are_lost() =
         checkRandomChanges(lostResponseRate = 0.3)
 
     @Test
-    fun `any sequence of offline changes gives the same content once synced even when the server fails`() =
+    fun any_sequence_of_offline_changes_gives_the_same_content_once_synced_even_when_the_server_fails() =
         checkRandomChanges(serverErrorRate = 0.3)
 
     private fun checkRandomChanges(lostResponseRate: Double = 0.0, serverErrorRate: Double = 0.0) {

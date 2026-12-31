@@ -43,7 +43,7 @@ class QuotaSyncTest {
     }
 
     @Test
-    fun `nothing is requested right after too many requests`() = runSyncTest(flatTasks) {
+    fun nothing_is_requested_right_after_too_many_requests() = runSyncTest(flatTasks) {
         listOf(
             429 to "rateLimitExceeded",
             403 to "rateLimitExceeded",
@@ -65,7 +65,7 @@ class QuotaSyncTest {
     }
 
     @Test
-    fun `changes made after too many requests are sent later`() = runSyncTest(flatTasks) {
+    fun changes_made_after_too_many_requests_are_sent_later() = runSyncTest(flatTasks) {
         exceedQuota()
         repository.sync()
         repository.updateTaskTitle(taskId("t1"), "z")
@@ -80,7 +80,7 @@ class QuotaSyncTest {
     }
 
     @Test
-    fun `remaining lists are not requested after too many requests`() = runSyncTest(flatTasks) {
+    fun remaining_lists_are_not_requested_after_too_many_requests() = runSyncTest(flatTasks) {
         app.beforeRequest = { name, _ -> if (name == "tasks.list") throw tasksApiException(429, "rateLimitExceeded") }
 
         val requestCount = countRequests { runCatching { repository.sync() } }
@@ -90,7 +90,7 @@ class QuotaSyncTest {
     }
 
     @Test
-    fun `waiting time increases while there are too many requests`() = runSyncTest(flatTasks) {
+    fun waiting_time_increases_while_there_are_too_many_requests() = runSyncTest(flatTasks) {
         exceedQuota()
 
         // one attempt every minute at most
@@ -106,7 +106,7 @@ class QuotaSyncTest {
     }
 
     @Test
-    fun `waiting time is short again once requests are accepted`() = runSyncTest(flatTasks) {
+    fun waiting_time_is_short_again_once_requests_are_accepted() = runSyncTest(flatTasks) {
         exceedQuota()
         repeat(3) {
             repository.sync()

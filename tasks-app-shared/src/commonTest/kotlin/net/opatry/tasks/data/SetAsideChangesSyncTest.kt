@@ -52,7 +52,7 @@ class SetAsideChangesSyncTest {
     }
 
     @Test
-    fun `change failing again and again does not block other changes`() = runSyncTest(flatTasks) {
+    fun change_failing_again_and_again_does_not_block_other_changes() = runSyncTest(flatTasks) {
         failOn("tasks.update")
         repository.updateTaskTitle(taskId("t1"), "z")
         createTask("B", "n")
@@ -64,7 +64,7 @@ class SetAsideChangesSyncTest {
     }
 
     @Test
-    fun `change failing for a while ends up being sent`() = runSyncTest(flatTasks) {
+    fun change_failing_for_a_while_ends_up_being_sent() = runSyncTest(flatTasks) {
         failOn("tasks.update")
         repository.updateTaskTitle(taskId("t1"), "z")
         syncSeveralTimes()
@@ -76,7 +76,7 @@ class SetAsideChangesSyncTest {
     }
 
     @Test
-    fun `change failing again and again does not block remote changes`() = runSyncTest(tasksWithSubtasks) {
+    fun change_failing_again_and_again_does_not_block_remote_changes() = runSyncTest(tasksWithSubtasks) {
         failOn("tasks.update")
         repository.updateTaskTitle(taskId("p"), "z")
         otherDevice.createTask("B", "remote")
@@ -89,7 +89,7 @@ class SetAsideChangesSyncTest {
     }
 
     @Test
-    fun `task whose deletion fails does not come back`() = runSyncTest(tasksWithSubtasks) {
+    fun task_whose_deletion_fails_does_not_come_back() = runSyncTest(tasksWithSubtasks) {
         failOn("tasks.delete")
         repository.deleteTask(taskId("p"))
         otherDevice.renameTask("x", "remote")
@@ -100,7 +100,7 @@ class SetAsideChangesSyncTest {
     }
 
     @Test
-    fun `task whose move fails stays where it was moved`() = runSyncTest(tasksWithSubtasks) {
+    fun task_whose_move_fails_stays_where_it_was_moved() = runSyncTest(tasksWithSubtasks) {
         failOn("tasks.move")
         repository.moveToList(taskId("p"), taskListId("B"))
         otherDevice.renameTask("x", "remote")
@@ -111,7 +111,7 @@ class SetAsideChangesSyncTest {
     }
 
     @Test
-    fun `subtask whose move fails is not deleted along with its previous parent`() = runSyncTest(tasksWithSubtasks) {
+    fun subtask_whose_move_fails_is_not_deleted_along_with_its_previous_parent() = runSyncTest(tasksWithSubtasks) {
         failOn("tasks.move")
         repository.unindentTask(taskId("c1"))
         repository.deleteTask(taskId("p"))
@@ -124,7 +124,7 @@ class SetAsideChangesSyncTest {
     }
 
     @Test
-    fun `subtask changed while the move of its parent to another list fails is changed`() = runSyncTest(tasksWithSubtasks) {
+    fun subtask_changed_while_the_move_of_its_parent_to_another_list_fails_is_changed() = runSyncTest(tasksWithSubtasks) {
         failOn("tasks.move")
         repository.moveToList(taskId("p"), taskListId("B"))
         repository.updateTaskTitle(taskId("c1"), "z")
@@ -137,7 +137,7 @@ class SetAsideChangesSyncTest {
     }
 
     @Test
-    fun `task list renamed several times while failing gets the last title`() = runSyncTest(flatTasks) {
+    fun task_list_renamed_several_times_while_failing_gets_the_last_title() = runSyncTest(flatTasks) {
         failOn("tasklists.update")
         repository.renameTaskList(taskListId("B"), "y")
         syncSeveralTimes()
@@ -152,7 +152,7 @@ class SetAsideChangesSyncTest {
     }
 
     @Test
-    fun `task list whose deletion fails does not come back`() = runSyncTest(tasksWithSubtasks) {
+    fun task_list_whose_deletion_fails_does_not_come_back() = runSyncTest(tasksWithSubtasks) {
         failOn("tasklists.delete")
         repository.deleteTaskList(taskListId("B"))
         otherDevice.renameTask("x", "remote")
@@ -163,7 +163,7 @@ class SetAsideChangesSyncTest {
     }
 
     @Test
-    fun `task whose creation fails after being applied is not duplicated by next syncs`() = runSyncTest(flatTasks) {
+    fun task_whose_creation_fails_after_being_applied_is_not_duplicated_by_next_syncs() = runSyncTest(flatTasks) {
         val taskListRemoteId = database.getTaskListDao().getById(taskListId("B"))?.remoteId
         app.beforeResponse = { name, _ -> if (name == "tasks.insert") throw tasksApiException(500, "backendError") }
         // looking for the created task fails too
@@ -182,7 +182,7 @@ class SetAsideChangesSyncTest {
     }
 
     @Test
-    fun `refused edit is kept locally`() = runSyncTest(flatTasks) {
+    fun refused_edit_is_kept_locally() = runSyncTest(flatTasks) {
         repository.updateTask(taskId("t1"), tooLongTitle, "notes", null)
         otherDevice.renameTask("t2", "remote")
 
@@ -192,7 +192,7 @@ class SetAsideChangesSyncTest {
     }
 
     @Test
-    fun `refused edit is sent once fixed`() = runSyncTest(flatTasks) {
+    fun refused_edit_is_sent_once_fixed() = runSyncTest(flatTasks) {
         repository.updateTask(taskId("t1"), tooLongTitle, "notes", null)
         syncSeveralTimes()
 
@@ -203,7 +203,7 @@ class SetAsideChangesSyncTest {
     }
 
     @Test
-    fun `refused creation is sent once fixed with its subtasks`() = runSyncTest(flatTasks) {
+    fun refused_creation_is_sent_once_fixed_with_its_subtasks() = runSyncTest(flatTasks) {
         val taskId = repository.createTask(taskListId("B"), title = tooLongTitle)
         repository.createTask(taskListId("B"), taskId, "c")
         syncSeveralTimes()
@@ -215,7 +215,7 @@ class SetAsideChangesSyncTest {
     }
 
     @Test
-    fun `refused task list creation is sent once fixed with its tasks`() = runSyncTest(flatTasks) {
+    fun refused_task_list_creation_is_sent_once_fixed_with_its_tasks() = runSyncTest(flatTasks) {
         val taskListId = repository.createTaskList(tooLongTitle)
         repository.createTask(taskListId, title = "n")
         syncSeveralTimes()
@@ -227,7 +227,7 @@ class SetAsideChangesSyncTest {
     }
 
     @Test
-    fun `refused creation can be deleted`() = runSyncTest(flatTasks) {
+    fun refused_creation_can_be_deleted() = runSyncTest(flatTasks) {
         val taskId = repository.createTask(taskListId("B"), title = tooLongTitle)
         syncSeveralTimes()
 
@@ -238,7 +238,7 @@ class SetAsideChangesSyncTest {
     }
 
     @Test
-    fun `refused creation moved to another list does not block other changes`() = runSyncTest(tasksWithSubtasks) {
+    fun refused_creation_moved_to_another_list_does_not_block_other_changes() = runSyncTest(tasksWithSubtasks) {
         val taskId = repository.createTask(taskListId("A"), title = tooLongTitle)
         repository.moveToList(taskId, taskListId("B"))
         repository.toggleTaskCompletionState(taskId("p"))
@@ -251,7 +251,7 @@ class SetAsideChangesSyncTest {
     }
 
     @Test
-    fun `refused completion is undone`() = runSyncTest(flatTasks) {
+    fun refused_completion_is_undone() = runSyncTest(flatTasks) {
         failOn("tasks.update", 400, "invalid")
 
         repository.toggleTaskCompletionState(taskId("t1"))
@@ -260,7 +260,7 @@ class SetAsideChangesSyncTest {
     }
 
     @Test
-    fun `refused deletion of the default list is undone`() = runSyncTest(flatTasks) {
+    fun refused_deletion_of_the_default_list_is_undone() = runSyncTest(flatTasks) {
         repository.deleteTaskList(taskListId("A"))
 
         repository.sync()
@@ -270,7 +270,7 @@ class SetAsideChangesSyncTest {
     }
 
     @Test
-    fun `user is told once about a refused change`() = runSyncTest(flatTasks) {
+    fun user_is_told_once_about_a_refused_change() = runSyncTest(flatTasks) {
         assertEquals(
             listOf(SyncIssue.ChangeRejected),
             issuesDuring {
@@ -281,7 +281,7 @@ class SetAsideChangesSyncTest {
     }
 
     @Test
-    fun `user is told once about changes failing again and again`() = runSyncTest(flatTasks) {
+    fun user_is_told_once_about_changes_failing_again_and_again() = runSyncTest(flatTasks) {
         failOn("tasks.update")
 
         assertEquals(
@@ -295,7 +295,7 @@ class SetAsideChangesSyncTest {
     }
 
     @Test
-    fun `user is not told about network errors nor remote deletions`() = runSyncTest(flatTasks) {
+    fun user_is_not_told_about_network_errors_nor_remote_deletions() = runSyncTest(flatTasks) {
         otherDevice.deleteTask("t1")
 
         assertEquals(
@@ -308,7 +308,7 @@ class SetAsideChangesSyncTest {
     }
 
     @Test
-    fun `discarded changes are never sent`() = runSyncTest(tasksWithSubtasks) {
+    fun discarded_changes_are_never_sent() = runSyncTest(tasksWithSubtasks) {
         offline {
             val taskListId = createTaskList("N")
             createTask(taskListId, title = "n")
@@ -333,7 +333,7 @@ class SetAsideChangesSyncTest {
     }
 
     @Test
-    fun `account isn't changed in the middle of an exchange`() = runSyncTest(flatTasks) {
+    fun account_isnt_changed_in_the_middle_of_an_exchange() = runSyncTest(flatTasks) {
         val events = mutableListOf<String>()
         app.beforeRequest = { _, _ ->
             events += "request"
@@ -355,7 +355,7 @@ class SetAsideChangesSyncTest {
     }
 
     @Test
-    fun `changes made while signed out go to the next account except the ones about previous account tasks`() = runSyncTest(flatTasks) {
+    fun changes_made_while_signed_out_go_to_the_next_account_except_the_ones_about_previous_account_tasks() = runSyncTest(flatTasks) {
         repository.changeAccount { true }
         app.beforeRequest = { _, _ -> throw tasksApiException(401, "required") }
         repository.updateTaskTitle(taskId("t1"), "edited")

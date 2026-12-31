@@ -35,7 +35,7 @@ import kotlin.test.assertEquals
 class TaskRepositoryRemoteChangesSyncTest {
     // r01
     @Test
-    fun `task list renamed remotely is renamed`() = runSyncTest(flatTasks) {
+    fun task_list_renamed_remotely_is_renamed() = runSyncTest(flatTasks) {
         otherDevice.renameTaskList("A", "Z")
 
         assertStateAfterSync("Z[t1, t2, t3] B[]")
@@ -43,7 +43,7 @@ class TaskRepositoryRemoteChangesSyncTest {
 
     // r02
     @Test
-    fun `task list deleted remotely is deleted`() = runSyncTest(tasksWithSubtasks) {
+    fun task_list_deleted_remotely_is_deleted() = runSyncTest(tasksWithSubtasks) {
         otherDevice.deleteTaskList("B")
 
         assertStateAfterSync("A[p, >c1, >c2, x]")
@@ -51,7 +51,7 @@ class TaskRepositoryRemoteChangesSyncTest {
 
     // r03
     @Test
-    fun `task deleted remotely is deleted`() = runSyncTest(flatTasks) {
+    fun task_deleted_remotely_is_deleted() = runSyncTest(flatTasks) {
         otherDevice.deleteTask("t2")
 
         assertStateAfterSync("A[t1, t3] B[]")
@@ -59,7 +59,7 @@ class TaskRepositoryRemoteChangesSyncTest {
 
     // r04
     @Test
-    fun `parent task deleted remotely is deleted with its subtasks`() = runSyncTest(tasksWithSubtasks) {
+    fun parent_task_deleted_remotely_is_deleted_with_its_subtasks() = runSyncTest(tasksWithSubtasks) {
         otherDevice.deleteTask("p")
 
         assertStateAfterSync("A[x] B[b1, b2]")
@@ -67,7 +67,7 @@ class TaskRepositoryRemoteChangesSyncTest {
 
     // r05
     @Test
-    fun `task indented remotely is indented`() = runSyncTest(flatTasks) {
+    fun task_indented_remotely_is_indented() = runSyncTest(flatTasks) {
         otherDevice.moveTask("t2", parentTitle = "t1")
 
         assertStateAfterSync("A[t1, >t2, t3] B[]")
@@ -75,7 +75,7 @@ class TaskRepositoryRemoteChangesSyncTest {
 
     // r06
     @Test
-    fun `task unindented remotely is unindented`() = runSyncTest(tasksWithSubtasks) {
+    fun task_unindented_remotely_is_unindented() = runSyncTest(tasksWithSubtasks) {
         otherDevice.moveTask("c1", previousTitle = "p")
 
         assertStateAfterSync("A[p, >c2, c1, x] B[b1, b2]")
@@ -83,7 +83,7 @@ class TaskRepositoryRemoteChangesSyncTest {
 
     // r07
     @Test
-    fun `tasks of a task list deleted remotely are not kept locally`() = runSyncTest(tasksWithSubtasks) {
+    fun tasks_of_a_task_list_deleted_remotely_are_not_kept_locally() = runSyncTest(tasksWithSubtasks) {
         otherDevice.deleteTaskList("B")
 
         assertStateAfterSync("A[p, >c1, >c2, x]")
@@ -92,7 +92,7 @@ class TaskRepositoryRemoteChangesSyncTest {
     }
 
     @Test
-    fun `task moved to another list remotely is moved`() = runSyncTest(flatTasks) {
+    fun task_moved_to_another_list_remotely_is_moved() = runSyncTest(flatTasks) {
         otherDevice.moveTask("t2", destinationTaskListTitle = "B")
 
         assertStateAfterSync("A[t1, t3] B[t2]")
@@ -100,7 +100,7 @@ class TaskRepositoryRemoteChangesSyncTest {
 
     // r07
     @Test
-    fun `parent task moved to another list remotely is moved with its subtasks`() = runSyncTest(tasksWithSubtasks) {
+    fun parent_task_moved_to_another_list_remotely_is_moved_with_its_subtasks() = runSyncTest(tasksWithSubtasks) {
         otherDevice.moveTask("p", destinationTaskListTitle = "B")
 
         assertStateAfterSync("A[x] B[p, >c1, >c2, b1, b2]")
@@ -108,7 +108,7 @@ class TaskRepositoryRemoteChangesSyncTest {
 
     // r10
     @Test
-    fun `task moved to another list remotely keeps its local id`() = runSyncTest(flatTasks) {
+    fun task_moved_to_another_list_remotely_keeps_its_local_id() = runSyncTest(flatTasks) {
         val localId = taskId("t2")
         otherDevice.moveTask("t2", destinationTaskListTitle = "B")
 
@@ -119,7 +119,7 @@ class TaskRepositoryRemoteChangesSyncTest {
 
     // r10
     @Test
-    fun `parent task moved to another list remotely keeps its local id as well as its subtasks`() = runSyncTest(tasksWithSubtasks) {
+    fun parent_task_moved_to_another_list_remotely_keeps_its_local_id_as_well_as_its_subtasks() = runSyncTest(tasksWithSubtasks) {
         val localIds = listOf(taskId("p"), taskId("c1"), taskId("c2"))
         otherDevice.moveTask("p", destinationTaskListTitle = "B")
 
@@ -131,7 +131,7 @@ class TaskRepositoryRemoteChangesSyncTest {
 
     // r10
     @Test
-    fun `task moved to a list which can't be fetched is back once it can`() = runSyncTest(flatTasks) {
+    fun task_moved_to_a_list_which_cant_be_fetched_is_back_once_it_can() = runSyncTest(flatTasks) {
         otherDevice.moveTask("t2", destinationTaskListTitle = "B")
         val destinationId = app.taskListsApi.listAll().first { it.title == "B" }.id
         app.beforeRequest = { _, taskListId ->
@@ -145,7 +145,7 @@ class TaskRepositoryRemoteChangesSyncTest {
 
     // r11
     @Test
-    fun `parent task completed remotely is completed with its subtasks`() = runSyncTest(tasksWithSubtasks) {
+    fun parent_task_completed_remotely_is_completed_with_its_subtasks() = runSyncTest(tasksWithSubtasks) {
         otherDevice.completeTask("p")
 
         assertStateAfterSync("A[x, ✓p, >✓c1, >✓c2] B[b1, b2]")
@@ -153,7 +153,7 @@ class TaskRepositoryRemoteChangesSyncTest {
 
     // r12
     @Test
-    fun `task reopened remotely keeps its position`() = runSyncTest(flatTasks) {
+    fun task_reopened_remotely_keeps_its_position() = runSyncTest(flatTasks) {
         otherDevice.completeTask("t2")
         repository.sync()
 
@@ -163,7 +163,7 @@ class TaskRepositoryRemoteChangesSyncTest {
     }
 
     @Test
-    fun `hidden task reopened remotely is put first`() = runSyncTest(flatTasks) {
+    fun hidden_task_reopened_remotely_is_put_first() = runSyncTest(flatTasks) {
         otherDevice.completeTask("t3")
         otherDevice.clearCompletedTasks("A")
         repository.sync()
@@ -175,7 +175,7 @@ class TaskRepositoryRemoteChangesSyncTest {
 
     // r13
     @Test
-    fun `subtask reopened remotely under a completed parent stays under it`() = runSyncTest(tasksWithSubtasks) {
+    fun subtask_reopened_remotely_under_a_completed_parent_stays_under_it() = runSyncTest(tasksWithSubtasks) {
         otherDevice.completeTask("p")
         repository.sync()
 
@@ -185,7 +185,7 @@ class TaskRepositoryRemoteChangesSyncTest {
     }
 
     @Test
-    fun `hidden subtask reopened remotely under a completed parent becomes top level`() = runSyncTest(tasksWithSubtasks) {
+    fun hidden_subtask_reopened_remotely_under_a_completed_parent_becomes_top_level() = runSyncTest(tasksWithSubtasks) {
         otherDevice.completeTask("p")
         otherDevice.clearCompletedTasks("A")
         repository.sync()
@@ -197,7 +197,7 @@ class TaskRepositoryRemoteChangesSyncTest {
 
     // r14
     @Test
-    fun `task reordered remotely is reordered`() = runSyncTest(flatTasks) {
+    fun task_reordered_remotely_is_reordered() = runSyncTest(flatTasks) {
         otherDevice.moveTask("t3")
 
         assertStateAfterSync("A[t3, t1, t2] B[]")
@@ -205,7 +205,7 @@ class TaskRepositoryRemoteChangesSyncTest {
 
     // r08
     @Test
-    fun `subtasks listed before their parent are visible after a single sync`() = runSyncTest(tasksWithSubtasks) {
+    fun subtasks_listed_before_their_parent_are_visible_after_a_single_sync() = runSyncTest(tasksWithSubtasks) {
         otherDevice.createTask("B", "new parent")
         otherDevice.createTask("B", "new child", parentTitle = "new parent")
         app.listingOrder = { tasks -> tasks.sortedBy { it.parent == null } }
@@ -217,7 +217,7 @@ class TaskRepositoryRemoteChangesSyncTest {
 
     // r09
     @Test
-    fun `task list failing to sync does not prevent others from being synced`() = runSyncTest(flatTasks) {
+    fun task_list_failing_to_sync_does_not_prevent_others_from_being_synced() = runSyncTest(flatTasks) {
         otherDevice.createTask("B", "new")
         var isFirstTaskList = true
         app.beforeRequest = { name, _ ->
@@ -234,7 +234,7 @@ class TaskRepositoryRemoteChangesSyncTest {
 
     // r15
     @Test
-    fun `all pages of tasks are synced`() = runSyncTest(flatTasks) {
+    fun all_pages_of_tasks_are_synced() = runSyncTest(flatTasks) {
         repeat(150) { otherDevice.createTask("B", "task$it") }
 
         repository.sync()

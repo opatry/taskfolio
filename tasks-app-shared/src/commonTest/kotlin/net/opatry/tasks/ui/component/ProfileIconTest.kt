@@ -303,7 +303,7 @@ class ProfileIconTest {
     }
 
     @Test
-    fun `when signing out with unsent changes then confirmation is needed`() = runComposeUiTest {
+    fun when_signing_out_with_unsent_changes_then_confirmation_is_needed() = runComposeUiTest {
         var signOutCount = 0
         setContent {
             var showUserMenu by remember { mutableStateOf(true) }

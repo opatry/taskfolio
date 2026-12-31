@@ -77,7 +77,7 @@ class InMemoryGoogleTasksTest {
     private fun Int.asPosition() = toString().padStart(20, '0')
 
     @Test
-    fun `connections share the same account`() = runTest {
+    fun connections_share_the_same_account() = runTest {
         val account = InMemoryGoogleTasks()
         val taskList = account.connect().taskListsApi.insert(TaskList("list"))
         account.connect().tasksApi.insert(taskList.id, Task("task"))
@@ -86,7 +86,7 @@ class InMemoryGoogleTasksTest {
     }
 
     @Test
-    fun `insert puts task first or after previous task`() = runTest {
+    fun insert_puts_task_first_or_after_previous_task() = runTest {
         val listId = taskListId("A")
         val first = api.insert(listId, Task("first"))
         val second = api.insert(listId, Task("second"), previousTaskId = first.id)
@@ -98,7 +98,7 @@ class InMemoryGoogleTasksTest {
     }
 
     @Test
-    fun `insert under or after an invalid task is rejected`() = runTest {
+    fun insert_under_or_after_an_invalid_task_is_rejected() = runTest {
         val listId = taskListId("A")
         val childId = task("child1").id
         val otherListTaskId = task("b", "B").id
@@ -111,7 +111,7 @@ class InMemoryGoogleTasksTest {
     }
 
     @Test
-    fun `update ignores read only fields and drops due time`() = runTest {
+    fun update_ignores_read_only_fields_and_drops_due_time() = runTest {
         val child = task("child2")
 
         val updated = api.update(
@@ -130,7 +130,7 @@ class InMemoryGoogleTasksTest {
     }
 
     @Test
-    fun `update clears omitted fields`() = runTest {
+    fun update_clears_omitted_fields() = runTest {
         val listId = taskListId("A")
         val id = task("other").id
         api.update(listId, id, Task("other", notes = "notes", dueDate = Instant.parse("2026-03-04T00:00:00Z")))
@@ -142,12 +142,12 @@ class InMemoryGoogleTasksTest {
     }
 
     @Test
-    fun `update of an unknown task is rejected`() = runTest {
+    fun update_of_an_unknown_task_is_rejected() = runTest {
         assertApiError(400) { api.update(taskListId("A"), "unknown", Task("x")) }
     }
 
     @Test
-    fun `edit changes task date but not list date`() = runTest {
+    fun edit_changes_task_date_but_not_list_date() = runTest {
         val initialTask = task("other")
         val initialListDate = taskListDate("A")
 
@@ -158,7 +158,7 @@ class InMemoryGoogleTasksTest {
     }
 
     @Test
-    fun `reorder changes list date but not task dates`() = runTest {
+    fun reorder_changes_list_date_but_not_task_dates() = runTest {
         val initialDates = tasks("A").associate { it.id to it.updatedDate }
         val initialListDate = taskListDate("A")
 
@@ -171,7 +171,7 @@ class InMemoryGoogleTasksTest {
     }
 
     @Test
-    fun `move down puts task right after previous task`() = runTest {
+    fun move_down_puts_task_right_after_previous_task() = runTest {
         val listId = taskListId("B")
         val y = api.insert(listId, Task("y"))
         val x = api.insert(listId, Task("x"))
@@ -182,7 +182,7 @@ class InMemoryGoogleTasksTest {
     }
 
     @Test
-    fun `move to another list carries descendants with same ids and no tombstone`() = runTest {
+    fun move_to_another_list_carries_descendants_with_same_ids_and_no_tombstone() = runTest {
         val initialTasks = tasks("A").associateBy(Task::title)
         val initialListDates = listOf(taskListDate("A"), taskListDate("B"))
 
@@ -202,14 +202,14 @@ class InMemoryGoogleTasksTest {
     }
 
     @Test
-    fun `subtask moved alone to another list becomes top level`() = runTest {
+    fun subtask_moved_alone_to_another_list_becomes_top_level() = runTest {
         api.move(taskListId("A"), task("child2").id, destinationTaskListId = taskListId("B"))
 
         assertNull(task("child2", "B").parent)
     }
 
     @Test
-    fun `move under an invalid task is rejected`() = runTest {
+    fun move_under_an_invalid_task_is_rejected() = runTest {
         val listId = taskListId("A")
         val parentId = task("parent").id
 
@@ -220,7 +220,7 @@ class InMemoryGoogleTasksTest {
     }
 
     @Test
-    fun `delete applies to descendants`() = runTest {
+    fun delete_applies_to_descendants() = runTest {
         api.delete(taskListId("A"), task("parent").id)
 
         assertContentEquals(listOf("other"), tasks("A").map(Task::title))
@@ -229,7 +229,7 @@ class InMemoryGoogleTasksTest {
     }
 
     @Test
-    fun `delete twice succeeds`() = runTest {
+    fun delete_twice_succeeds() = runTest {
         val listId = taskListId("A")
         val id = task("other").id
 
@@ -241,7 +241,7 @@ class InMemoryGoogleTasksTest {
     }
 
     @Test
-    fun `deleted task can't be moved nor used as previous task`() = runTest {
+    fun deleted_task_cant_be_moved_nor_used_as_previous_task() = runTest {
         val listId = taskListId("A")
         val id = task("other").id
         api.delete(listId, id)
@@ -251,7 +251,7 @@ class InMemoryGoogleTasksTest {
     }
 
     @Test
-    fun `update restores a deleted task`() = runTest {
+    fun update_restores_a_deleted_task() = runTest {
         val listId = taskListId("A")
         val id = task("other").id
         api.delete(listId, id)
@@ -264,7 +264,7 @@ class InMemoryGoogleTasksTest {
     }
 
     @Test
-    fun `restored task does not restore its subtasks`() = runTest {
+    fun restored_task_does_not_restore_its_subtasks() = runTest {
         val listId = taskListId("A")
         api.delete(listId, task("parent").id)
 
@@ -276,7 +276,7 @@ class InMemoryGoogleTasksTest {
     }
 
     @Test
-    fun `subtask restored while its parent is deleted becomes top level`() = runTest {
+    fun subtask_restored_while_its_parent_is_deleted_becomes_top_level() = runTest {
         val listId = taskListId("A")
         api.delete(listId, task("parent").id)
 
@@ -287,14 +287,14 @@ class InMemoryGoogleTasksTest {
     }
 
     @Test
-    fun `complete applies to descendants`() = runTest {
+    fun complete_applies_to_descendants() = runTest {
         api.complete("parent")
 
         assertContentEquals(listOf("other"), tasks("A").filterNot(Task::isCompleted).map(Task::title))
     }
 
     @Test
-    fun `completed task stays in place and hidden can't be written`() = runTest {
+    fun completed_task_stays_in_place_and_hidden_cant_be_written() = runTest {
         val completed = api.update(taskListId("A"), task("parent").id, task("parent").copy(status = Task.Status.Completed, isHidden = true))
 
         assertFalse(completed.isHidden)
@@ -303,7 +303,7 @@ class InMemoryGoogleTasksTest {
     }
 
     @Test
-    fun `reopen does not move tasks and leaves subtasks completed`() = runTest {
+    fun reopen_does_not_move_tasks_and_leaves_subtasks_completed() = runTest {
         api.insert(taskListId("A"), Task("first"))
         api.complete("parent")
 
@@ -315,7 +315,7 @@ class InMemoryGoogleTasksTest {
     }
 
     @Test
-    fun `subtask reopened under a completed parent stays under it`() = runTest {
+    fun subtask_reopened_under_a_completed_parent_stays_under_it() = runTest {
         api.complete("parent")
 
         api.reopen("child2")
@@ -328,7 +328,7 @@ class InMemoryGoogleTasksTest {
     }
 
     @Test
-    fun `task inserted or moved under a completed task is completed`() = runTest {
+    fun task_inserted_or_moved_under_a_completed_task_is_completed() = runTest {
         api.complete("other")
 
         assertTrue(api.insert(taskListId("A"), Task("x"), parentTaskId = task("other").id).isCompleted)
@@ -336,7 +336,7 @@ class InMemoryGoogleTasksTest {
     }
 
     @Test
-    fun `hidden task reopened is first`() = runTest {
+    fun hidden_task_reopened_is_first() = runTest {
         api.complete("other")
         api.clear(taskListId("A"))
 
@@ -347,7 +347,7 @@ class InMemoryGoogleTasksTest {
     }
 
     @Test
-    fun `hidden subtask reopened under a completed parent becomes top level for good`() = runTest {
+    fun hidden_subtask_reopened_under_a_completed_parent_becomes_top_level_for_good() = runTest {
         api.complete("parent")
         api.clear(taskListId("A"))
 
@@ -360,7 +360,7 @@ class InMemoryGoogleTasksTest {
     }
 
     @Test
-    fun `clear hides completed tasks`() = runTest {
+    fun clear_hides_completed_tasks() = runTest {
         val listId = taskListId("A")
         api.complete("other")
         assertFalse(task("other").isHidden)
@@ -373,7 +373,7 @@ class InMemoryGoogleTasksTest {
     }
 
     @Test
-    fun `list filters by update date`() = runTest {
+    fun list_filters_by_update_date() = runTest {
         api.update(taskListId("A"), task("other").id, Task("edited"))
 
         val updatedTasks = api.listAll(taskListId("A"), updatedMin = task("edited").updatedDate)
@@ -382,7 +382,7 @@ class InMemoryGoogleTasksTest {
     }
 
     @Test
-    fun `list is paginated`() = runTest {
+    fun list_is_paginated() = runTest {
         val listId = taskListId("B")
         repeat(249) { api.insert(listId, Task("task$it")) }
 
@@ -393,7 +393,7 @@ class InMemoryGoogleTasksTest {
     }
 
     @Test
-    fun `default list can not be deleted`() = runTest {
+    fun default_list_can_not_be_deleted() = runTest {
         assertEquals("A", connection.taskListsApi.default().title)
         assertApiError(400) { connection.taskListsApi.delete(taskListId("A")) }
 
@@ -405,7 +405,7 @@ class InMemoryGoogleTasksTest {
     }
 
     @Test
-    fun `network issues can happen before or after the request is applied`() = runTest {
+    fun network_issues_can_happen_before_or_after_the_request_is_applied() = runTest {
         val listId = taskListId("B")
 
         connection.isNetworkAvailable = false

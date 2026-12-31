@@ -34,7 +34,7 @@ import kotlin.test.assertFalse
 class TaskRepositoryOfflineChangesSyncTest {
     // f01
     @Test
-    fun `task list created with subtasks keeps its hierarchy`() = runSyncTest(flatTasks) {
+    fun task_list_created_with_subtasks_keeps_its_hierarchy() = runSyncTest(flatTasks) {
         offline {
             val taskListId = createTaskList("N")
             createTask(taskListId, title = "q")
@@ -47,7 +47,7 @@ class TaskRepositoryOfflineChangesSyncTest {
 
     // f02
     @Test
-    fun `tasks created keep their order`() = runSyncTest(flatTasks) {
+    fun tasks_created_keep_their_order() = runSyncTest(flatTasks) {
         offline {
             createTask(taskListId("A"), title = "n1")
             createTask(taskListId("A"), title = "n2")
@@ -59,7 +59,7 @@ class TaskRepositoryOfflineChangesSyncTest {
 
     // f03
     @Test
-    fun `subtask created stays under its parent`() = runSyncTest(flatTasks) {
+    fun subtask_created_stays_under_its_parent() = runSyncTest(flatTasks) {
         offline { createTask(taskListId("A"), taskId("t1"), "n") }
 
         assertStateAfterSync("A[t1, >n, t2, t3] B[]")
@@ -67,7 +67,7 @@ class TaskRepositoryOfflineChangesSyncTest {
 
     // f04
     @Test
-    fun `task list renamed is renamed`() = runSyncTest(flatTasks) {
+    fun task_list_renamed_is_renamed() = runSyncTest(flatTasks) {
         offline { renameTaskList(taskListId("A"), "Z") }
 
         assertStateAfterSync("Z[t1, t2, t3] B[]")
@@ -75,7 +75,7 @@ class TaskRepositoryOfflineChangesSyncTest {
 
     // f05
     @Test
-    fun `task edited is edited`() = runSyncTest(flatTasks) {
+    fun task_edited_is_edited() = runSyncTest(flatTasks) {
         offline { updateTaskTitle(taskId("t1"), "z") }
 
         assertStateAfterSync("A[z, t2, t3] B[]")
@@ -83,7 +83,7 @@ class TaskRepositoryOfflineChangesSyncTest {
 
     // f06
     @Test
-    fun `task completed is completed`() = runSyncTest(flatTasks) {
+    fun task_completed_is_completed() = runSyncTest(flatTasks) {
         offline { toggleTaskCompletionState(taskId("t2")) }
 
         assertStateAfterSync("A[t1, t3, ✓t2] B[]")
@@ -91,7 +91,7 @@ class TaskRepositoryOfflineChangesSyncTest {
 
     // f07
     @Test
-    fun `task deleted is deleted`() = runSyncTest(flatTasks) {
+    fun task_deleted_is_deleted() = runSyncTest(flatTasks) {
         offline { deleteTask(taskId("t2")) }
 
         assertStateAfterSync("A[t1, t3] B[]")
@@ -99,7 +99,7 @@ class TaskRepositoryOfflineChangesSyncTest {
 
     // f08
     @Test
-    fun `task list deleted is deleted`() = runSyncTest(tasksWithSubtasks) {
+    fun task_list_deleted_is_deleted() = runSyncTest(tasksWithSubtasks) {
         offline { deleteTaskList(taskListId("B")) }
 
         assertStateAfterSync("A[p, >c1, >c2, x]")
@@ -107,7 +107,7 @@ class TaskRepositoryOfflineChangesSyncTest {
 
     // f14
     @Test
-    fun `completed tasks cleared are deleted`() = runSyncTest({
+    fun completed_tasks_cleared_are_deleted() = runSyncTest({
     seedTaskList("A") {
         task("todo")
         task("done", isCompleted = true)
@@ -120,7 +120,7 @@ class TaskRepositoryOfflineChangesSyncTest {
 
     // f09
     @Test
-    fun `task indented is indented`() = runSyncTest(flatTasks) {
+    fun task_indented_is_indented() = runSyncTest(flatTasks) {
         offline { indentTask(taskId("t2")) }
 
         assertStateAfterSync("A[t1, >t2, t3] B[]")
@@ -128,7 +128,7 @@ class TaskRepositoryOfflineChangesSyncTest {
 
     // f10
     @Test
-    fun `subtask unindented is unindented`() = runSyncTest(tasksWithSubtasks) {
+    fun subtask_unindented_is_unindented() = runSyncTest(tasksWithSubtasks) {
         offline { unindentTask(taskId("c1")) }
 
         assertStateAfterSync("A[p, >c2, c1, x] B[b1, b2]")
@@ -136,7 +136,7 @@ class TaskRepositoryOfflineChangesSyncTest {
 
     // f11
     @Test
-    fun `task moved to top is put first`() = runSyncTest(flatTasks) {
+    fun task_moved_to_top_is_put_first() = runSyncTest(flatTasks) {
         offline { moveToTop(taskId("t3")) }
 
         assertStateAfterSync("A[t3, t1, t2] B[]")
@@ -144,7 +144,7 @@ class TaskRepositoryOfflineChangesSyncTest {
 
     // f12
     @Test
-    fun `tasks of a deleted task list are not kept locally`() = runSyncTest(tasksWithSubtasks) {
+    fun tasks_of_a_deleted_task_list_are_not_kept_locally() = runSyncTest(tasksWithSubtasks) {
         offline { deleteTaskList(taskListId("B")) }
 
         assertStateAfterSync("A[p, >c1, >c2, x]")
@@ -153,7 +153,7 @@ class TaskRepositoryOfflineChangesSyncTest {
     }
 
     @Test
-    fun `task moved to another list is moved`() = runSyncTest(tasksWithSubtasks) {
+    fun task_moved_to_another_list_is_moved() = runSyncTest(tasksWithSubtasks) {
         offline { moveToList(taskId("x"), taskListId("B")) }
 
         assertStateAfterSync("A[p, >c1, >c2] B[x, b1, b2]")
@@ -161,7 +161,7 @@ class TaskRepositoryOfflineChangesSyncTest {
 
     // f13
     @Test
-    fun `task moved to a new list is moved`() = runSyncTest(flatTasks) {
+    fun task_moved_to_a_new_list_is_moved() = runSyncTest(flatTasks) {
         offline { moveToNewList(taskId("t2"), "N") }
 
         assertStateAfterSync("A[t1, t3] B[] N[t2]")
@@ -169,7 +169,7 @@ class TaskRepositoryOfflineChangesSyncTest {
 
     // f15
     @Test
-    fun `task edited then moved to another list is edited and moved`() = runSyncTest(flatTasks) {
+    fun task_edited_then_moved_to_another_list_is_edited_and_moved() = runSyncTest(flatTasks) {
         offline {
             updateTaskTitle(taskId("t2"), "z")
             moveToList(taskId("z"), taskListId("B"))
@@ -180,7 +180,7 @@ class TaskRepositoryOfflineChangesSyncTest {
 
     // f16
     @Test
-    fun `task created then deleted is never sent`() = runSyncTest(flatTasks) {
+    fun task_created_then_deleted_is_never_sent() = runSyncTest(flatTasks) {
         offline { deleteTask(createTask(taskListId("A"), title = "n")) }
 
         assertStateAfterSync("A[t1, t2, t3] B[]")
@@ -190,7 +190,7 @@ class TaskRepositoryOfflineChangesSyncTest {
 
     // f17
     @Test
-    fun `task created then completed is created as completed`() = runSyncTest(flatTasks) {
+    fun task_created_then_completed_is_created_as_completed() = runSyncTest(flatTasks) {
         offline { toggleTaskCompletionState(createTask(taskListId("A"), title = "n")) }
 
         assertStateAfterSync("A[t1, t2, t3, ✓n] B[]")
@@ -198,7 +198,7 @@ class TaskRepositoryOfflineChangesSyncTest {
 
     // v05
     @Test
-    fun `parent task deleted before being synced is deleted with its subtasks`() = runSyncTest(flatTasks) {
+    fun parent_task_deleted_before_being_synced_is_deleted_with_its_subtasks() = runSyncTest(flatTasks) {
         offline {
             val parentId = createTask(taskListId("A"), title = "p")
             createTask(taskListId("A"), parentId, "c")
@@ -210,7 +210,7 @@ class TaskRepositoryOfflineChangesSyncTest {
 
     // v01
     @Test
-    fun `subtask unindented is visible before sync`() = runSyncTest(tasksWithSubtasks) {
+    fun subtask_unindented_is_visible_before_sync() = runSyncTest(tasksWithSubtasks) {
         offline { unindentTask(taskId("c1")) }
 
         assertLocalState("A[p, >c2, c1, x] B[b1, b2]")
@@ -218,7 +218,7 @@ class TaskRepositoryOfflineChangesSyncTest {
 
     // v02
     @Test
-    fun `subtask moved to another list is visible before sync`() = runSyncTest(tasksWithSubtasks) {
+    fun subtask_moved_to_another_list_is_visible_before_sync() = runSyncTest(tasksWithSubtasks) {
         offline { moveToList(taskId("c1"), taskListId("B")) }
 
         assertLocalState("A[p, >c2, x] B[c1, b1, b2]")
@@ -226,7 +226,7 @@ class TaskRepositoryOfflineChangesSyncTest {
 
     // v03
     @Test
-    fun `parent task moved to another list carries its subtasks before sync`() = runSyncTest(tasksWithSubtasks) {
+    fun parent_task_moved_to_another_list_carries_its_subtasks_before_sync() = runSyncTest(tasksWithSubtasks) {
         offline { moveToList(taskId("p"), taskListId("B")) }
 
         assertLocalState("A[x] B[p, >c1, >c2, b1, b2]")
@@ -234,7 +234,7 @@ class TaskRepositoryOfflineChangesSyncTest {
 
     // v04
     @Test
-    fun `task moved to another list shifts positions before sync`() = runSyncTest(tasksWithSubtasks) {
+    fun task_moved_to_another_list_shifts_positions_before_sync() = runSyncTest(tasksWithSubtasks) {
         offline { moveToList(taskId("x"), taskListId("B")) }
 
         assertEquals(listOf(0, 1, 2), listOf("x", "b1", "b2").map { findTask(it).position.toInt() })
@@ -242,7 +242,7 @@ class TaskRepositoryOfflineChangesSyncTest {
 
     // v06
     @Test
-    fun `completed task reopened is put first before sync`() = runSyncTest({
+    fun completed_task_reopened_is_put_first_before_sync() = runSyncTest({
     seedTaskList("A") {
         task("todo")
         task("done", isCompleted = true)
@@ -255,7 +255,7 @@ class TaskRepositoryOfflineChangesSyncTest {
 
     // v07
     @Test
-    fun `task reopened can be deleted before sync`() = runSyncTest({
+    fun task_reopened_can_be_deleted_before_sync() = runSyncTest({
     seedTaskList("A") {
         task("done1", isCompleted = true)
         task("done2", isCompleted = true)
@@ -272,21 +272,21 @@ class TaskRepositoryOfflineChangesSyncTest {
     }
 
     @Test
-    fun `parent task moved to a new list carries its subtasks before sync`() = runSyncTest(tasksWithSubtasks) {
+    fun parent_task_moved_to_a_new_list_carries_its_subtasks_before_sync() = runSyncTest(tasksWithSubtasks) {
         offline { moveToNewList(taskId("p"), "N") }
 
         assertLocalState("A[x] B[b1, b2] N[p, >c1, >c2]")
     }
 
     @Test
-    fun `parent task completed is completed with its subtasks before sync`() = runSyncTest(tasksWithSubtasks) {
+    fun parent_task_completed_is_completed_with_its_subtasks_before_sync() = runSyncTest(tasksWithSubtasks) {
         offline { toggleTaskCompletionState(taskId("p")) }
 
         assertLocalState("A[x, ✓p, >✓c1, >✓c2] B[b1, b2]")
     }
 
     @Test
-    fun `parent task reopened leaves its subtasks completed before sync`() = runSyncTest(tasksWithSubtasks) {
+    fun parent_task_reopened_leaves_its_subtasks_completed_before_sync() = runSyncTest(tasksWithSubtasks) {
         offline {
             toggleTaskCompletionState(taskId("p"))
             toggleTaskCompletionState(taskId("p"))
@@ -296,7 +296,7 @@ class TaskRepositoryOfflineChangesSyncTest {
     }
 
     @Test
-    fun `subtask reopened under a completed parent stays under it before sync`() = runSyncTest(tasksWithSubtasks) {
+    fun subtask_reopened_under_a_completed_parent_stays_under_it_before_sync() = runSyncTest(tasksWithSubtasks) {
         offline {
             toggleTaskCompletionState(taskId("p"))
             toggleTaskCompletionState(taskId("c1"))

@@ -34,7 +34,7 @@ import kotlin.test.assertEquals
 class TaskRepositoryConflictSyncTest {
     // c03
     @Test
-    fun `most recent edit wins when it is local`() = runSyncTest(flatTasks) {
+    fun most_recent_edit_wins_when_it_is_local() = runSyncTest(flatTasks) {
         otherDevice.renameTask("t1", "remote")
         offline { updateTaskTitle(taskId("t1"), "local") }
 
@@ -43,7 +43,7 @@ class TaskRepositoryConflictSyncTest {
 
     // c04
     @Test
-    fun `most recent edit wins when it is remote`() = runSyncTest(flatTasks) {
+    fun most_recent_edit_wins_when_it_is_remote() = runSyncTest(flatTasks) {
         offline { updateTaskTitle(taskId("t1"), "local") }
         otherDevice.renameTask("t1", "remote")
 
@@ -52,7 +52,7 @@ class TaskRepositoryConflictSyncTest {
 
     // c01
     @Test
-    fun `subtask created under a task deleted remotely becomes top level`() = runSyncTest(flatTasks) {
+    fun subtask_created_under_a_task_deleted_remotely_becomes_top_level() = runSyncTest(flatTasks) {
         offline { createTask(taskListId("A"), taskId("t1"), "n") }
         otherDevice.deleteTask("t1")
 
@@ -61,7 +61,7 @@ class TaskRepositoryConflictSyncTest {
 
     // c02
     @Test
-    fun `task created in a task list deleted remotely is not lost`() = runSyncTest(flatTasks) {
+    fun task_created_in_a_task_list_deleted_remotely_is_not_lost() = runSyncTest(flatTasks) {
         offline { createTask(taskListId("B"), title = "n") }
         otherDevice.deleteTaskList("B")
 
@@ -69,7 +69,7 @@ class TaskRepositoryConflictSyncTest {
     }
 
     @Test
-    fun `task edited after being deleted remotely stays deleted`() = runSyncTest(flatTasks) {
+    fun task_edited_after_being_deleted_remotely_stays_deleted() = runSyncTest(flatTasks) {
         otherDevice.deleteTask("t1")
         offline { updateTaskTitle(taskId("t1"), "local") }
 
@@ -77,7 +77,7 @@ class TaskRepositoryConflictSyncTest {
     }
 
     @Test
-    fun `task moved under a task deleted remotely becomes top level`() = runSyncTest(flatTasks) {
+    fun task_moved_under_a_task_deleted_remotely_becomes_top_level() = runSyncTest(flatTasks) {
         otherDevice.deleteTask("t1")
         offline { indentTask(taskId("t2")) }
 
@@ -85,7 +85,7 @@ class TaskRepositoryConflictSyncTest {
     }
 
     @Test
-    fun `move and remote edit are both kept`() = runSyncTest(flatTasks) {
+    fun move_and_remote_edit_are_both_kept() = runSyncTest(flatTasks) {
         offline { moveToList(taskId("t1"), taskListId("B")) }
         otherDevice.renameTask("t1", "remote")
 
@@ -93,7 +93,7 @@ class TaskRepositoryConflictSyncTest {
     }
 
     @Test
-    fun `edit and remote move to another list are both kept`() = runSyncTest(flatTasks) {
+    fun edit_and_remote_move_to_another_list_are_both_kept() = runSyncTest(flatTasks) {
         offline { updateTaskTitle(taskId("t1"), "local") }
         otherDevice.moveTask("t1", destinationTaskListTitle = "B")
 
@@ -101,7 +101,7 @@ class TaskRepositoryConflictSyncTest {
     }
 
     @Test
-    fun `completion and remote edit are both kept`() = runSyncTest(flatTasks) {
+    fun completion_and_remote_edit_are_both_kept() = runSyncTest(flatTasks) {
         offline { toggleTaskCompletionState(taskId("t1")) }
         otherDevice.renameTask("t1", "remote")
 
@@ -109,7 +109,7 @@ class TaskRepositoryConflictSyncTest {
     }
 
     @Test
-    fun `edit and remote completion are both kept`() = runSyncTest(flatTasks) {
+    fun edit_and_remote_completion_are_both_kept() = runSyncTest(flatTasks) {
         offline { updateTaskTitle(taskId("t1"), "local") }
         otherDevice.completeTask("t1")
 
@@ -117,7 +117,7 @@ class TaskRepositoryConflictSyncTest {
     }
 
     @Test
-    fun `most recent task list renaming wins`() = runSyncTest(flatTasks) {
+    fun most_recent_task_list_renaming_wins() = runSyncTest(flatTasks) {
         offline {
             renameTaskList(taskListId("A"), "local A")
             renameTaskList(taskListId("B"), "older B")
@@ -128,7 +128,7 @@ class TaskRepositoryConflictSyncTest {
     }
 
     @Test
-    fun `different fields edited on both sides keep the most recent edit as a whole`() = runSyncTest(flatTasks) {
+    fun different_fields_edited_on_both_sides_keep_the_most_recent_edit_as_a_whole() = runSyncTest(flatTasks) {
         otherDevice.renameTask("t1", "remote 1")
         offline { updateTaskNotes(taskId("t1"), "local 1") }
         offline { updateTaskNotes(taskId("t2"), "local 2") }
@@ -140,7 +140,7 @@ class TaskRepositoryConflictSyncTest {
     }
 
     @Test
-    fun `task deleted stays deleted despite a more recent remote edit`() = runSyncTest(flatTasks) {
+    fun task_deleted_stays_deleted_despite_a_more_recent_remote_edit() = runSyncTest(flatTasks) {
         offline { deleteTask(taskId("t1")) }
         otherDevice.renameTask("t1", "remote")
 
@@ -148,7 +148,7 @@ class TaskRepositoryConflictSyncTest {
     }
 
     @Test
-    fun `parent task deleted is deleted with a subtask created remotely`() = runSyncTest(tasksWithSubtasks) {
+    fun parent_task_deleted_is_deleted_with_a_subtask_created_remotely() = runSyncTest(tasksWithSubtasks) {
         offline { deleteTask(taskId("p")) }
         otherDevice.createTask("A", "n", parentTitle = "p")
 
@@ -156,7 +156,7 @@ class TaskRepositoryConflictSyncTest {
     }
 
     @Test
-    fun `task list deleted is deleted with a task created remotely`() = runSyncTest(flatTasks) {
+    fun task_list_deleted_is_deleted_with_a_task_created_remotely() = runSyncTest(flatTasks) {
         offline { deleteTaskList(taskListId("B")) }
         otherDevice.createTask("B", "n")
 
@@ -164,7 +164,7 @@ class TaskRepositoryConflictSyncTest {
     }
 
     @Test
-    fun `task deleted on both sides is deleted`() = runSyncTest(tasksWithSubtasks) {
+    fun task_deleted_on_both_sides_is_deleted() = runSyncTest(tasksWithSubtasks) {
         offline { deleteTask(taskId("p")) }
         otherDevice.deleteTask("p")
 
@@ -172,7 +172,7 @@ class TaskRepositoryConflictSyncTest {
     }
 
     @Test
-    fun `task list deleted on both sides is deleted`() = runSyncTest(flatTasks) {
+    fun task_list_deleted_on_both_sides_is_deleted() = runSyncTest(flatTasks) {
         offline { deleteTaskList(taskListId("B")) }
         otherDevice.deleteTaskList("B")
 
@@ -180,7 +180,7 @@ class TaskRepositoryConflictSyncTest {
     }
 
     @Test
-    fun `task moved under a task completed remotely is completed`() = runSyncTest(flatTasks) {
+    fun task_moved_under_a_task_completed_remotely_is_completed() = runSyncTest(flatTasks) {
         offline { indentTask(taskId("t2")) }
         otherDevice.completeTask("t1")
 
@@ -188,7 +188,7 @@ class TaskRepositoryConflictSyncTest {
     }
 
     @Test
-    fun `task moved under a task moved to another list remotely becomes top level`() = runSyncTest(flatTasks) {
+    fun task_moved_under_a_task_moved_to_another_list_remotely_becomes_top_level() = runSyncTest(flatTasks) {
         offline { indentTask(taskId("t2")) }
         otherDevice.moveTask("t1", destinationTaskListTitle = "B")
 
@@ -196,7 +196,7 @@ class TaskRepositoryConflictSyncTest {
     }
 
     @Test
-    fun `task moved under a task indented remotely is nested deeper`() = runSyncTest(flatTasks) {
+    fun task_moved_under_a_task_indented_remotely_is_nested_deeper() = runSyncTest(flatTasks) {
         offline { indentTask(taskId("t3")) }
         otherDevice.moveTask("t2", parentTitle = "t1")
 
@@ -210,7 +210,7 @@ class TaskRepositoryConflictSyncTest {
     }
 
     @Test
-    fun `task moved to a task list deleted remotely is not lost`() = runSyncTest(threeTaskLists) {
+    fun task_moved_to_a_task_list_deleted_remotely_is_not_lost() = runSyncTest(threeTaskLists) {
         offline { moveToList(taskId("b"), taskListId("C")) }
         otherDevice.deleteTaskList("C")
 
@@ -218,7 +218,7 @@ class TaskRepositoryConflictSyncTest {
     }
 
     @Test
-    fun `task moved to different lists on both sides follows the local move when it is the most recent`() = runSyncTest(threeTaskLists) {
+    fun task_moved_to_different_lists_on_both_sides_follows_the_local_move_when_it_is_the_most_recent() = runSyncTest(threeTaskLists) {
         otherDevice.moveTask("a", destinationTaskListTitle = "B")
         offline { moveToList(taskId("a"), taskListId("C")) }
 
@@ -226,7 +226,7 @@ class TaskRepositoryConflictSyncTest {
     }
 
     @Test
-    fun `task moved to different lists on both sides follows the remote move when it is the most recent`() = runSyncTest(threeTaskLists) {
+    fun task_moved_to_different_lists_on_both_sides_follows_the_remote_move_when_it_is_the_most_recent() = runSyncTest(threeTaskLists) {
         offline { moveToList(taskId("a"), taskListId("C")) }
         otherDevice.moveTask("a", destinationTaskListTitle = "B")
 
@@ -235,7 +235,7 @@ class TaskRepositoryConflictSyncTest {
     }
 
     @Test
-    fun `different tasks reordered on both sides are both reordered`() = runSyncTest(flatTasks) {
+    fun different_tasks_reordered_on_both_sides_are_both_reordered() = runSyncTest(flatTasks) {
         offline { moveToTop(taskId("t3")) }
         otherDevice.moveTask("t1", previousTitle = "t2")
 
@@ -243,7 +243,7 @@ class TaskRepositoryConflictSyncTest {
     }
 
     @Test
-    fun `same task reordered on both sides follows the local order, Google Tasks does not date the remote one`() = runSyncTest(flatTasks) {
+    fun same_task_reordered_on_both_sides_follows_the_local_order_Google_Tasks_does_not_date_the_remote_one() = runSyncTest(flatTasks) {
         offline { moveToTop(taskId("t2")) }
         otherDevice.moveTask("t2", previousTitle = "t3")
 
@@ -251,7 +251,7 @@ class TaskRepositoryConflictSyncTest {
     }
 
     @Test
-    fun `parent task completed completes a subtask created remotely`() = runSyncTest(tasksWithSubtasks) {
+    fun parent_task_completed_completes_a_subtask_created_remotely() = runSyncTest(tasksWithSubtasks) {
         offline { toggleTaskCompletionState(taskId("p")) }
         otherDevice.createTask("A", "n", parentTitle = "p")
 
@@ -259,7 +259,7 @@ class TaskRepositoryConflictSyncTest {
     }
 
     @Test
-    fun `subtask created under a task completed remotely is completed`() = runSyncTest(tasksWithSubtasks) {
+    fun subtask_created_under_a_task_completed_remotely_is_completed() = runSyncTest(tasksWithSubtasks) {
         offline { createTask(taskListId("A"), taskId("p"), "n") }
         otherDevice.completeTask("p")
 
@@ -267,7 +267,7 @@ class TaskRepositoryConflictSyncTest {
     }
 
     @Test
-    fun `subtask reopened under a task completed remotely becomes top level`() = runSyncTest(completedSubtask) {
+    fun subtask_reopened_under_a_task_completed_remotely_becomes_top_level() = runSyncTest(completedSubtask) {
         offline { toggleTaskCompletionState(taskId("c")) }
         otherDevice.completeTask("p")
 

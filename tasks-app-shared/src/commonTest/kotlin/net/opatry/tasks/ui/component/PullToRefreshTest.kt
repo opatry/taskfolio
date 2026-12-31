@@ -63,7 +63,7 @@ class PullToRefreshTest {
     }
 
     @Test
-    fun `when pulling task lists then should refresh`() = runComposeUiTest {
+    fun when_pulling_task_lists_then_should_refresh() = runComposeUiTest {
         setScreen {
             TaskListsColumn(List(3) { createTaskList() }, {}, {}, isRefreshing, ::onRefresh)
         }
@@ -74,7 +74,7 @@ class PullToRefreshTest {
     }
 
     @Test
-    fun `when pulling tasks then should refresh`() = runComposeUiTest {
+    fun when_pulling_tasks_then_should_refresh() = runComposeUiTest {
         val taskList = createTaskList(remainingTaskCount = 3)
         setScreen {
             TaskListScaffold(listOf(taskList), taskList, isRefreshing = isRefreshing, onRefresh = ::onRefresh)
@@ -86,7 +86,7 @@ class PullToRefreshTest {
     }
 
     @Test
-    fun `when pulling an empty task list then should refresh`() = runComposeUiTest {
+    fun when_pulling_an_empty_task_list_then_should_refresh() = runComposeUiTest {
         val taskList = createTaskList()
         setScreen {
             TaskListScaffold(listOf(taskList), taskList, isRefreshing = isRefreshing, onRefresh = ::onRefresh)
@@ -98,7 +98,7 @@ class PullToRefreshTest {
     }
 
     @Test
-    fun `when scrolling back to the top then should not refresh`() = runComposeUiTest {
+    fun when_scrolling_back_to_the_top_then_should_not_refresh() = runComposeUiTest {
         val taskList = createTaskList(remainingTaskCount = 50)
         setScreen {
             TaskListScaffold(listOf(taskList), taskList, isRefreshing = isRefreshing, onRefresh = ::onRefresh)

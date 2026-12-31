@@ -33,7 +33,7 @@ import kotlin.test.Test
 class TaskRepositoryConcurrencySyncTest {
     // x01
     @Test
-    fun `sync during a task creation does not duplicate it`() = runSyncTest(flatTasks) {
+    fun sync_during_a_task_creation_does_not_duplicate_it() = runSyncTest(flatTasks) {
         val insertReached = CompletableDeferred<Unit>()
         val insertResponse = CompletableDeferred<Unit>()
         app.beforeResponse = { name, _ ->
@@ -51,7 +51,7 @@ class TaskRepositoryConcurrencySyncTest {
 
     // x02
     @Test
-    fun `edit during a task creation is kept`() = runSyncTest(flatTasks) {
+    fun edit_during_a_task_creation_is_kept() = runSyncTest(flatTasks) {
         val insertReached = CompletableDeferred<Unit>()
         val insertResponse = CompletableDeferred<Unit>()
         app.beforeResponse = { name, _ ->
@@ -69,7 +69,7 @@ class TaskRepositoryConcurrencySyncTest {
 
     // x03
     @Test
-    fun `task created during a sync stays visible`() = runSyncTest(flatTasks) {
+    fun task_created_during_a_sync_stays_visible() = runSyncTest(flatTasks) {
         val listReached = CompletableDeferred<Unit>()
         val listResponse = CompletableDeferred<Unit>()
         app.beforeResponse = { name, _ ->
@@ -87,7 +87,7 @@ class TaskRepositoryConcurrencySyncTest {
 
     // x04
     @Test
-    fun `simultaneous syncs do not duplicate tasks`() = runSyncTest(flatTasks) {
+    fun simultaneous_syncs_do_not_duplicate_tasks() = runSyncTest(flatTasks) {
         offline { createTask(taskListId("A"), title = "n") }
         val insertReached = CompletableDeferred<Unit>()
         val insertResponse = CompletableDeferred<Unit>()
@@ -106,7 +106,7 @@ class TaskRepositoryConcurrencySyncTest {
 
     // x05
     @Test
-    fun `task creation with a lost response does not duplicate it`() = runSyncTest(flatTasks) {
+    fun task_creation_with_a_lost_response_does_not_duplicate_it() = runSyncTest(flatTasks) {
         var isResponseLost = false
         app.beforeResponse = { name, _ ->
             if (name == "tasks.insert" && !isResponseLost) {

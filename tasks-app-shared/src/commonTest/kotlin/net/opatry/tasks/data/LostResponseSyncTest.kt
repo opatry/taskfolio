@@ -47,7 +47,7 @@ class LostResponseSyncTest {
     }
 
     @Test
-    fun `task creation with a server error after being applied does not duplicate it`() = runSyncTest(flatTasks) {
+    fun task_creation_with_a_server_error_after_being_applied_does_not_duplicate_it() = runSyncTest(flatTasks) {
         loseNextResponse("tasks.insert", tasksApiException(503, "backendError"))
 
         createTask("A", "n")
@@ -56,7 +56,7 @@ class LostResponseSyncTest {
     }
 
     @Test
-    fun `task list creation with a lost response does not duplicate it`() = runSyncTest(flatTasks) {
+    fun task_list_creation_with_a_lost_response_does_not_duplicate_it() = runSyncTest(flatTasks) {
         loseNextResponse("tasklists.insert")
 
         val taskListId = repository.createTaskList("N")
@@ -66,7 +66,7 @@ class LostResponseSyncTest {
     }
 
     @Test
-    fun `subtask creation with a lost response does not duplicate it`() = runSyncTest(tasksWithSubtasks) {
+    fun subtask_creation_with_a_lost_response_does_not_duplicate_it() = runSyncTest(tasksWithSubtasks) {
         loseNextResponse("tasks.insert")
 
         createTask("A", "n", "p")
@@ -75,7 +75,7 @@ class LostResponseSyncTest {
     }
 
     @Test
-    fun `task creation with a lost response is recognised after an app restart`() = runSyncTest(flatTasks) {
+    fun task_creation_with_a_lost_response_is_recognised_after_an_app_restart() = runSyncTest(flatTasks) {
         loseNextResponse("tasks.insert")
         createTask("A", "n")
 
@@ -85,7 +85,7 @@ class LostResponseSyncTest {
     }
 
     @Test
-    fun `task creation cancelled after being applied does not duplicate it`() = runSyncTest(flatTasks) {
+    fun task_creation_cancelled_after_being_applied_does_not_duplicate_it() = runSyncTest(flatTasks) {
         val isApplied = CompletableDeferred<Unit>()
         app.beforeResponse = { name, _ ->
             if (name == "tasks.insert") {
@@ -103,7 +103,7 @@ class LostResponseSyncTest {
     }
 
     @Test
-    fun `task edited after its creation response is lost is edited`() = runSyncTest(flatTasks) {
+    fun task_edited_after_its_creation_response_is_lost_is_edited() = runSyncTest(flatTasks) {
         loseNextResponse("tasks.insert")
         createTask("A", "n")
 
@@ -113,7 +113,7 @@ class LostResponseSyncTest {
     }
 
     @Test
-    fun `task deleted after its creation response is lost is deleted`() = runSyncTest(flatTasks) {
+    fun task_deleted_after_its_creation_response_is_lost_is_deleted() = runSyncTest(flatTasks) {
         loseNextResponse("tasks.insert")
         createTask("A", "n")
 
@@ -123,7 +123,7 @@ class LostResponseSyncTest {
     }
 
     @Test
-    fun `task sent to the default list with a lost response is not duplicated`() = runSyncTest(flatTasks) {
+    fun task_sent_to_the_default_list_with_a_lost_response_is_not_duplicated() = runSyncTest(flatTasks) {
         otherDevice.deleteTaskList("B")
         loseNextResponse("tasks.insert")
 
@@ -133,7 +133,7 @@ class LostResponseSyncTest {
     }
 
     @Test
-    fun `identical tasks are all created`() = runSyncTest(flatTasks) {
+    fun identical_tasks_are_all_created() = runSyncTest(flatTasks) {
         createTask("A", "n")
         loseNextResponse("tasks.insert")
 
@@ -144,7 +144,7 @@ class LostResponseSyncTest {
     }
 
     @Test
-    fun `task creation which never reached the server is sent again`() = runSyncTest(flatTasks) {
+    fun task_creation_which_never_reached_the_server_is_sent_again() = runSyncTest(flatTasks) {
         app.beforeRequest = { name, _ -> if (name == "tasks.insert") throw IOException("Timeout") }
         createTask("A", "n")
         app.beforeRequest = { _, _ -> }

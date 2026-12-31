@@ -54,12 +54,12 @@ class ChangedTaskListsSyncTest {
     }
 
     @Test
-    fun `only task lists are requested when nothing changed`() = runSyncTest(threeTaskLists) {
+    fun only_task_lists_are_requested_when_nothing_changed() = runSyncTest(threeTaskLists) {
         assertEquals(listOf("tasklists.list"), requestsDuring { syncChanges() })
     }
 
     @Test
-    fun `all task lists are fetched by the first sync`() = runSyncTest(threeTaskLists) {
+    fun all_task_lists_are_fetched_by_the_first_sync() = runSyncTest(threeTaskLists) {
         otherDevice.renameTask("b", "edited")
         restartApp()
 
@@ -69,7 +69,7 @@ class ChangedTaskListsSyncTest {
     }
 
     @Test
-    fun `open task list is always fetched`() = runSyncTest(threeTaskLists) {
+    fun open_task_list_is_always_fetched() = runSyncTest(threeTaskLists) {
         otherDevice.renameTask("b", "edited")
 
         val requests = requestsDuring { syncChanges(openTaskList = "B") }
@@ -79,7 +79,7 @@ class ChangedTaskListsSyncTest {
     }
 
     @Test
-    fun `task edited in another task list is updated once the list is open or everything is synced`() = runSyncTest(threeTaskLists) {
+    fun task_edited_in_another_task_list_is_updated_once_the_list_is_open_or_everything_is_synced() = runSyncTest(threeTaskLists) {
         otherDevice.renameTask("b", "edited b")
         otherDevice.renameTask("c", "edited c")
         syncChanges(openTaskList = "A")
@@ -93,7 +93,7 @@ class ChangedTaskListsSyncTest {
     }
 
     @Test
-    fun `task lists changed remotely are fetched once`() = runSyncTest(threeTaskLists) {
+    fun task_lists_changed_remotely_are_fetched_once() = runSyncTest(threeTaskLists) {
         otherDevice.createTask("A", "n")
         otherDevice.completeTask("b")
 
@@ -105,7 +105,7 @@ class ChangedTaskListsSyncTest {
     }
 
     @Test
-    fun `task lists created and deleted remotely are created and deleted`() = runSyncTest(threeTaskLists) {
+    fun task_lists_created_and_deleted_remotely_are_created_and_deleted() = runSyncTest(threeTaskLists) {
         otherDevice.createTaskList("D")
         otherDevice.createTask("D", "d")
         otherDevice.deleteTaskList("B")
@@ -116,7 +116,7 @@ class ChangedTaskListsSyncTest {
     }
 
     @Test
-    fun `task moved to another task list remotely is moved and keeps its local id`() = runSyncTest(threeTaskLists) {
+    fun task_moved_to_another_task_list_remotely_is_moved_and_keeps_its_local_id() = runSyncTest(threeTaskLists) {
         val taskId = taskId("a1")
         otherDevice.moveTask("a1", destinationTaskListTitle = "B")
 
@@ -127,7 +127,7 @@ class ChangedTaskListsSyncTest {
     }
 
     @Test
-    fun `task list which failed to be fetched is fetched next time`() = runSyncTest(threeTaskLists) {
+    fun task_list_which_failed_to_be_fetched_is_fetched_next_time() = runSyncTest(threeTaskLists) {
         val taskListId = otherDevice.taskListRemoteId("B")
         otherDevice.createTask("B", "n")
         app.beforeRequest = { name, id -> if (name == "tasks.list" && id == taskListId) throw tasksApiException(500, "backendError") }
@@ -140,7 +140,7 @@ class ChangedTaskListsSyncTest {
     }
 
     @Test
-    fun `task is back when its deletion is refused`() = runSyncTest(threeTaskLists) {
+    fun task_is_back_when_its_deletion_is_refused() = runSyncTest(threeTaskLists) {
         app.beforeRequest = { name, _ -> if (name == "tasks.delete") throw tasksApiException(403, "forbidden") }
         repository.deleteTask(taskId("b"))
         assertLocalState("A[a1, a2] B[] C[c]")
@@ -151,7 +151,7 @@ class ChangedTaskListsSyncTest {
     }
 
     @Test
-    fun `task list is back with its tasks when its deletion is refused`() = runSyncTest(threeTaskLists) {
+    fun task_list_is_back_with_its_tasks_when_its_deletion_is_refused() = runSyncTest(threeTaskLists) {
         repository.deleteTaskList(taskListId("A"))
 
         syncChanges()
@@ -160,7 +160,7 @@ class ChangedTaskListsSyncTest {
     }
 
     @Test
-    fun `task is back in its task list when its move is refused`() = runSyncTest(threeTaskLists) {
+    fun task_is_back_in_its_task_list_when_its_move_is_refused() = runSyncTest(threeTaskLists) {
         app.beforeRequest = { name, _ -> if (name == "tasks.move") throw tasksApiException(403, "forbidden") }
         repository.moveToList(taskId("b"), taskListId("C"))
 
@@ -170,7 +170,7 @@ class ChangedTaskListsSyncTest {
     }
 
     @Test
-    fun `remote edit made in the meantime is fetched once a change of the same task list is sent`() = runSyncTest(threeTaskLists) {
+    fun remote_edit_made_in_the_meantime_is_fetched_once_a_change_of_the_same_task_list_is_sent() = runSyncTest(threeTaskLists) {
         offline { updateTaskTitle(taskId("a1"), "local") }
         otherDevice.renameTask("a2", "remote")
 
@@ -180,7 +180,7 @@ class ChangedTaskListsSyncTest {
     }
 
     @Test
-    fun `everything is fetched after the account changed`() = runSyncTest(threeTaskLists) {
+    fun everything_is_fetched_after_the_account_changed() = runSyncTest(threeTaskLists) {
         repository.changeAccount { false }
         otherDevice.renameTask("b", "edited")
 
@@ -190,7 +190,7 @@ class ChangedTaskListsSyncTest {
     }
 
     @Test
-    fun `full sync requested during another one is not reduced`() = runSyncTest(threeTaskLists) {
+    fun full_sync_requested_during_another_one_is_not_reduced() = runSyncTest(threeTaskLists) {
         otherDevice.renameTask("b", "edited")
         var isRequested = false
         app.beforeRequest = { name, _ ->
@@ -207,10 +207,10 @@ class ChangedTaskListsSyncTest {
     }
 
     @Test
-    fun `nothing is missed whatever the changes made on both sides`() = checkRandomChanges()
+    fun nothing_is_missed_whatever_the_changes_made_on_both_sides() = checkRandomChanges()
 
     @Test
-    fun `nothing is missed whatever the changes made on both sides even when some are refused or fail`() =
+    fun nothing_is_missed_whatever_the_changes_made_on_both_sides_even_when_some_are_refused_or_fail() =
         checkRandomChanges(errorRate = 0.3)
 
     /** Except remote edits, which are only known once the task list is fetched for another reason. */
