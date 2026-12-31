@@ -119,4 +119,16 @@ class HttpGoogleAuthenticatorTest {
             )
         }
     }
+
+    @Test
+    fun `fields added to tokens by Google are ignored`() = runAuthenticatorTest(
+        respond = {
+            respondText(
+                """{"access_token": "token", "expires_in": 3599, "refresh_token_expires_in": 604799, "scope": "tasks", "token_type": "Bearer"}""",
+                ContentType.Application.Json,
+            )
+        },
+    ) { authenticator ->
+        assertEquals("token", authenticator.getToken(GoogleAuthenticator.Grant.RefreshToken(REFRESH_TOKEN)).accessToken)
+    }
 }
