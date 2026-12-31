@@ -8,9 +8,9 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const STROKE_WIDTH = 1;
+const STROKE_WIDTH = 1.5;
 /** A dot is as large as its stroke: with the width of the lines, it is barely visible. */
-const DOT_STROKE_WIDTH = 1.5;
+const DOT_STROKE_WIDTH = 2;
 
 const iconsDir = join(dirname(fileURLToPath(import.meta.url)), "../../lucide-icons/src/commonMain/kotlin");
 const hostFile = join(iconsDir, "LucideIcons.kt");
