@@ -72,6 +72,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.datetime.LocalDate
 import net.opatry.tasks.TodoTaskPosition
@@ -83,6 +84,7 @@ import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.CANCEL_BUT
 import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.DUE_DATE_CHIP
 import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.NOTES_FIELD
 import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.SHEET_TITLE
+import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.TASK_LIST_TITLE
 import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.TITLE_FIELD
 import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.TITLE_FIELD_ERROR_MESSAGE
 import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.VALIDATE_BUTTON
@@ -108,6 +110,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 @VisibleForTesting
 object TaskEditorBottomSheetTestTag {
     const val SHEET_TITLE = "TASK_EDITOR_BOTTOM_SHEET_TITLE"
+    const val TASK_LIST_TITLE = "TASK_EDITOR_BOTTOM_SHEET_TASK_LIST_TITLE"
     const val TITLE_FIELD = "TASK_EDITOR_TITLE_FIELD"
     const val TITLE_FIELD_ERROR_MESSAGE = "TASK_EDITOR_TITLE_FIELD_ERROR_MESSAGE"
     const val NOTES_FIELD = "TASK_EDITOR_NOTES_FIELD"
@@ -129,6 +132,8 @@ fun TaskEditorBottomSheet(
     task: TaskUIModel?,
     allTaskLists: List<TaskListUIModel>,
     selectedTaskList: TaskListUIModel,
+    // when nothing behind the sheet tells it
+    showTaskListTitle: Boolean = false,
     sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     onDismiss: () -> Unit,
     onEditDueDate: () -> Unit,
@@ -176,6 +181,17 @@ fun TaskEditorBottomSheet(
                 modifier = Modifier.testTag(SHEET_TITLE),
                 style = MaterialTheme.typography.titleLarge
             )
+
+            if (showTaskListTitle) {
+                Text(
+                    text = targetList.title,
+                    modifier = Modifier.testTag(TASK_LIST_TITLE),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
 
             OutlinedTextField(
                 newTitle,

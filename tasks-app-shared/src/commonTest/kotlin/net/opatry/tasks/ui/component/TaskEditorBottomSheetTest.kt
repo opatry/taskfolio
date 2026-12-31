@@ -49,6 +49,7 @@ import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.CANCEL_BUT
 import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.DUE_DATE_CHIP
 import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.NOTES_FIELD
 import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.SHEET_TITLE
+import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.TASK_LIST_TITLE
 import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.TITLE_FIELD
 import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.TITLE_FIELD_ERROR_MESSAGE
 import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.VALIDATE_BUTTON
@@ -290,5 +291,42 @@ class TaskEditorBottomSheetTest {
 
         assertTrue(isDismissed)
         assertFalse(validatedCalled)
+    }
+
+    @Test
+    fun when_showing_task_list_title_then_it_should_be_displayed() = runComposeUiTest {
+        setContent {
+            TaskEditorBottomSheet(
+                editMode = TaskEditMode.NewTask,
+                task = null,
+                allTaskLists = emptyList(),
+                selectedTaskList = TaskListUIModel(id = TaskListId(100), "Groceries"),
+                showTaskListTitle = true,
+                onDismiss = {},
+                onEditDueDate = {},
+                onValidate = { _, _, _, _ -> },
+            )
+        }
+
+        onNodeWithTag(TASK_LIST_TITLE)
+            .assertTextEquals("Groceries")
+    }
+
+    @Test
+    fun when_not_showing_task_list_title_then_it_should_not_exist() = runComposeUiTest {
+        setContent {
+            TaskEditorBottomSheet(
+                editMode = TaskEditMode.NewTask,
+                task = null,
+                allTaskLists = emptyList(),
+                selectedTaskList = TaskListUIModel(id = TaskListId(100), "Groceries"),
+                onDismiss = {},
+                onEditDueDate = {},
+                onValidate = { _, _, _, _ -> },
+            )
+        }
+
+        onNodeWithTag(TASK_LIST_TITLE)
+            .assertDoesNotExist()
     }
 }
