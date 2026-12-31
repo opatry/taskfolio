@@ -76,6 +76,9 @@ private val SubTaskIndent = 24.dp
 private val NewTaskButtonSize = 56.dp
 private val NewTaskButtonMargin = 12.dp
 
+/** The title area covers the gap above and below the title, so its ripple reaches the top and bottom edges. */
+private val HeaderTitleHeight = 60.dp
+
 @Composable
 internal fun TaskWidgetContent(state: TaskWidgetState) {
     val context = LocalContext.current
@@ -137,7 +140,7 @@ private fun Header(state: TaskWidgetState) {
     val context = LocalContext.current
     val taskList = state.shownTaskList
     Row(
-        GlanceModifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp, end = 8.dp, bottom = 4.dp),
+        GlanceModifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val titleStyle = TextStyle(
@@ -160,16 +163,19 @@ private fun Header(state: TaskWidgetState) {
             Row(
                 GlanceModifier
                     .defaultWeight()
-                    .height(48.dp)
+                    .height(HeaderTitleHeight)
                     .clickable(actionRunCallback<ToggleTaskListsAction>())
                     .semantics { contentDescription = foldLabel },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                // insets are spacers, not padding, so the ripple covers the whole header edge to edge
+                Spacer(GlanceModifier.width(16.dp))
                 Text(taskList.title, style = titleStyle, maxLines = 1)
                 Icon(
                     if (state.isChoosingTaskList) R.drawable.ic_widget_chevron_up else R.drawable.ic_widget_chevron_down,
                     GlanceModifier.padding(start = 4.dp).size(24.dp),
                 )
+                Spacer(GlanceModifier.width(8.dp))
             }
         }
     }
