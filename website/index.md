@@ -43,20 +43,19 @@ I do not aim to implement advanced features beyond what is supported by the Goog
 ## 🚧 Known Limitations
 
 - Authentication flow isn't 100% reliable yet ([#34](https://github.com/opatry/taskfolio/issues/34)).
-- Local-first support with Google Tasks sync is limited, in particular sorting & conflict management is barely implemented ([#140](https://github.com/opatry/taskfolio/issues/140)).
-- Task completion state toggle doesn't honor indentation properly (ongoing) ([#175](https://github.com/opatry/taskfolio/issues/175))
-- No drag'n'drop to re-order tasks nor move them between lists ([#133](https://github.com/opatry/taskfolio/issues/133)).
+- No drag'n'drop to re-order tasks nor move them between lists, only menu actions to move to top, indent or move to another list ([#133](https://github.com/opatry/taskfolio/issues/133)).
 - Task deletion undo is not implemented ([#149](https://github.com/opatry/taskfolio/issues/149)).
-- Local action sync failure might not be synced again ([#150](https://github.com/opatry/taskfolio/issues/150)).
-- Setting due date is partially supported ([#155](https://github.com/opatry/taskfolio/issues/155)).
+- Due date can be set from the task list, but not from the task editor ([#155](https://github.com/opatry/taskfolio/issues/155)).
+- Task deadlines aren't supported ([#285](https://github.com/opatry/taskfolio/issues/285)).
 
 ## 🛠️ Tech stack
 
 - [Kotlin](https://kotlinlang.org/), [Multiplatform (aka KMP)](https://kotlinlang.org/docs/multiplatform.html) (currently Desktop & Android are supported)
-  - iOS & Web are not planned any time soon (contribution are welcome 🤝)
+  - iOS wasn’t initially planned, but I bootstrapped a [PR to evaluate the feasibility of the iOS target](https://github.com/opatry/taskfolio/pull/269). It turned out to be quite achievable and just needs some polishing.
+  - Web is not planned any time soon (contribution are welcome 🤝)
 - [Kotlin coroutines](https://kotlinlang.org/docs/reference/coroutines/coroutines-guide.html)
 - [Ktor client](https://ktor.io/) (+ [Kotlinx serialization](https://kotlinlang.org/docs/serialization.html))
-- [Room](https://developer.android.com/training/data-storage/room) for local persistance
+- [Room](https://developer.android.com/training/data-storage/room) for local persistence
 - [Koin](https://insert-koin.io/) for dependency injection
 - [Material Design 3 Components](https://developer.android.com/develop/ui/compose/designsystems/material3)
 - [Jetpack Compose](https://developer.android.com/jetpack/compose), [Multiplatform (aka CMP)](https://www.jetbrains.com/compose-multiplatform/)
