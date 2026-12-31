@@ -27,8 +27,6 @@ import io.ktor.client.engine.HttpClientEngineFactory
 import io.ktor.client.plugins.CurlUserAgent
 import io.ktor.client.plugins.HttpResponseValidator
 import io.ktor.client.plugins.auth.Auth
-import io.ktor.client.plugins.auth.providers.BearerTokens
-import io.ktor.client.plugins.auth.providers.bearer
 import io.ktor.client.plugins.cache.HttpCache
 import io.ktor.client.plugins.compression.ContentEncoding
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
@@ -41,21 +39,17 @@ import io.ktor.http.URLBuilder
 import io.ktor.http.encodedPath
 import io.ktor.http.takeFrom
 import io.ktor.serialization.kotlinx.json.json
-import net.opatry.google.auth.GoogleAuthenticator
 import net.opatry.google.tasks.HttpTaskListsApi
 import net.opatry.google.tasks.HttpTasksApi
 import net.opatry.google.tasks.TaskListsApi
 import net.opatry.google.tasks.TasksApi
 import net.opatry.google.tasks.TasksApiHttpResponseValidator
-import net.opatry.tasks.CredentialsStorage
-import net.opatry.tasks.TokenCache
+import net.opatry.tasks.app.auth.StoredTokenAuthProvider
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import ro.cosminmihu.ktor.monitor.ContentLength
 import ro.cosminmihu.ktor.monitor.KtorMonitorLogging
-import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
-import kotlin.time.Duration.Companion.seconds
 import net.opatry.logging.Logger as TaskfolioLogger
 
 
@@ -65,8 +59,6 @@ enum class HttpClientName {
 
 val networkModule = module {
     single(named(HttpClientName.Tasks)) {
-        val credentialsStorage = get<CredentialsStorage>()
-
         HttpClient(get<HttpClientEngineFactory<*>>()) {
             // It appears Google Tasks require the user agent to contain the "gzip" string
             // to accept gzip encoding in combination of `Accept-Encoding: gzip`.
@@ -98,32 +90,13 @@ val networkModule = module {
             }
             install(HttpCache)
             install(Auth) {
-                bearer {
-                    // TODO handle 401 (clear storage)
-                    // TODO handle no network
-                    loadTokens {
-                        val tokenCache = credentialsStorage.load()
-                        BearerTokens(tokenCache?.accessToken ?: "", tokenCache?.refreshToken ?: "")
-                    }
-                    refreshTokens {
-                        val refreshToken = oldTokens?.refreshToken?.let(GoogleAuthenticator.Grant::RefreshToken) ?: return@refreshTokens oldTokens
-                        val authenticator = get<GoogleAuthenticator>()
-                        val t0 = Clock.System.now()
-                        // return OAuthToken might not have a refreshToken, reuse old one in such a case
-                        authenticator.getToken(refreshToken)
-                            .also { token ->
-                                credentialsStorage.store(
-                                    TokenCache(
-                                        accessToken = token.accessToken,
-                                        refreshToken = token.refreshToken ?: oldTokens?.refreshToken,
-                                        expirationTimeMillis = (t0 + token.expiresIn.seconds).toEpochMilliseconds()
-                                    )
-                                )
-                            }.let {
-                                BearerTokens(it.accessToken, it.refreshToken ?: oldTokens?.refreshToken ?: "")
-                            }
-                    }
-                }
+                providers += StoredTokenAuthProvider(
+                    credentialsStorage = get(),
+                    nowProvider = get(),
+                    logger = get(),
+                    signInExpiration = get(),
+                    getAuthenticator = { get() },
+                )
             }
             defaultRequest {
                 if (url.host.isEmpty()) {

@@ -34,9 +34,13 @@ import net.opatry.tasks.CredentialsStorage
 import net.opatry.tasks.NowProvider
 import net.opatry.tasks.app.presentation.TaskListsViewModel
 import net.opatry.tasks.app.presentation.UserViewModel
+import net.opatry.tasks.data.PendingChangeDao
+import net.opatry.tasks.data.PendingChangeRecorder
 import net.opatry.tasks.data.TaskDao
 import net.opatry.tasks.data.TaskListDao
 import net.opatry.tasks.data.TaskRepository
+import net.opatry.tasks.data.TaskSynchronizer
+import net.opatry.tasks.data.TransactionRunner
 import net.opatry.tasks.data.UserDao
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.dsl.module
@@ -114,7 +118,17 @@ class DesktopDITest {
     fun `verify app module`() {
         tasksAppModule.verify(
             injections = injectedParameters(
-                definition<TaskRepository>(TaskListDao::class, TaskDao::class, TaskListsApi::class, TasksApi::class, NowProvider::class),
+                definition<PendingChangeRecorder>(TaskListDao::class, TaskDao::class, PendingChangeDao::class),
+                definition<TaskRepository>(TaskListDao::class, TaskDao::class, TransactionRunner::class, NowProvider::class),
+                definition<TaskSynchronizer>(
+                    TaskListDao::class,
+                    TaskDao::class,
+                    PendingChangeDao::class,
+                    TransactionRunner::class,
+                    TaskListsApi::class,
+                    TasksApi::class,
+                    NowProvider::class,
+                ),
                 definition<TaskListsViewModel>(Duration::class, Logger::class),
                 definition<UserViewModel>(Logger::class, UserDao::class, CredentialsStorage::class, UserInfoApi::class, NowProvider::class),
             )

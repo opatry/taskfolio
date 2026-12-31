@@ -34,9 +34,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -60,43 +62,48 @@ internal object TaskListsPaneTestTag {
     const val TASK_LIST_ROW = "TASK_LIST_ROW"
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TaskListsColumn(
     taskLists: List<TaskListUIModel>,
     onNewTaskList: () -> Unit,
-    onItemClick: (TaskListUIModel) -> Unit
+    onItemClick: (TaskListUIModel) -> Unit,
+    isRefreshing: Boolean = false,
+    onRefresh: () -> Unit = {},
 ) {
     val listState = rememberLazyListState()
-    LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        stickyHeader(key = "new_task_list") {
-            Box(
-                Modifier
-                    .background(MaterialTheme.colorScheme.background)
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp)
-            ) {
-                // TODO could be a "in-place" replace with a text field (no border)
-                TextButton(
-                    onClick = onNewTaskList,
-                    Modifier.testTag(NEW_TASK_LIST_BUTTON)
+    PullToRefreshBox(isRefreshing, onRefresh) {
+        LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            stickyHeader(key = "new_task_list") {
+                Box(
+                    Modifier
+                        .background(MaterialTheme.colorScheme.background)
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp)
                 ) {
-                    RowWithIcon(stringResource(Res.string.task_lists_screen_add_task_list_cta), LucideIcons.CircleFadingPlus)
+                    // TODO could be a "in-place" replace with a text field (no border)
+                    TextButton(
+                        onClick = onNewTaskList,
+                        Modifier.testTag(NEW_TASK_LIST_BUTTON)
+                    ) {
+                        RowWithIcon(stringResource(Res.string.task_lists_screen_add_task_list_cta), LucideIcons.CircleFadingPlus)
+                    }
+                }
+
+                AnimatedVisibility(listState.firstVisibleItemScrollOffset > 0) {
+                    HorizontalDivider()
                 }
             }
-
-            AnimatedVisibility(listState.firstVisibleItemScrollOffset > 0) {
-                HorizontalDivider()
+            items(taskLists, { it.id.value }) { taskList ->
+                TaskListRow(
+                    taskList,
+                    Modifier
+                        .testTag(TASK_LIST_ROW)
+                        .padding(horizontal = 8.dp)
+                        .animateItem(),
+                    onClick = { onItemClick(taskList) }
+                )
             }
-        }
-        items(taskLists, { it.id.value }) { taskList ->
-            TaskListRow(
-                taskList,
-                Modifier
-                    .testTag(TASK_LIST_ROW)
-                    .padding(horizontal = 8.dp)
-                    .animateItem(),
-                onClick = { onItemClick(taskList) }
-            )
         }
     }
 }

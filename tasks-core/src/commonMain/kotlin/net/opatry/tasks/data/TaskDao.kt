@@ -52,6 +52,9 @@ interface TaskDao {
     @Query("SELECT * FROM task WHERE parent_list_local_id = :taskListLocalId AND remote_id IS NULL ORDER BY position ASC")
     suspend fun getLocalOnlyTasks(taskListLocalId: Long): List<TaskEntity>
 
+    @Query("DELETE FROM task WHERE remote_id IS NULL")
+    suspend fun deleteLocalOnlyTasks()
+
     // FIXME should be a pending deletion "flag" until sync is done
     @Query("DELETE FROM task WHERE local_id = :id")
     suspend fun deleteTask(id: Long)
@@ -90,6 +93,20 @@ interface TaskDao {
     @Query("DELETE FROM task WHERE parent_list_local_id = :taskListId AND remote_id IS NOT NULL AND remote_id NOT IN (:validRemoteIds)")
     suspend fun deleteStaleTasks(taskListId: Long, validRemoteIds: List<String>)
 
+    /** Deletes synced tasks whose task list doesn't exist anymore, except [keptRemoteIds]. */
+    @Query(
+        """
+            DELETE FROM task
+            WHERE parent_list_local_id NOT IN (SELECT local_id FROM task_list)
+              AND remote_id IS NOT NULL
+              AND remote_id NOT IN (:keptRemoteIds)
+        """
+    )
+    suspend fun deleteTasksWithoutTaskList(keptRemoteIds: List<String>)
+
+    @Query("SELECT * FROM task WHERE parent_local_id = :taskLocalId ORDER BY position ASC")
+    suspend fun getSubTasks(taskLocalId: Long): List<TaskEntity>
+
     @Query("SELECT * FROM task WHERE local_id = :id")
     suspend fun getById(id: Long): TaskEntity?
 
@@ -99,6 +116,7 @@ interface TaskDao {
             WHERE parent_list_local_id = :taskListLocalId
               AND ((parent_local_id IS NULL AND :parentTaskLocalId IS NULL) OR parent_local_id = :parentTaskLocalId)
               AND position < :position
+              AND is_completed = false
             ORDER BY position DESC
             LIMIT 1
         """

@@ -117,6 +117,8 @@ fun TaskListDetail(
     taskLists: List<TaskListUIModel>,
     selectedTaskList: TaskListUIModel,
 ) {
+    val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
+
     // TODO extract a smart state for all this mess
     var taskOfInterest by remember { mutableStateOf<TaskUIModel?>(null) }
 
@@ -174,6 +176,8 @@ fun TaskListDetail(
                 TaskListEditMenuAction.Delete -> showDeleteTaskListDialog = true
             }
         },
+        isRefreshing = isRefreshing,
+        onRefresh = viewModel::refresh,
         onNewTask = { showNewTaskSheet = true },
         onTaskAction = { action ->
             when (action) {

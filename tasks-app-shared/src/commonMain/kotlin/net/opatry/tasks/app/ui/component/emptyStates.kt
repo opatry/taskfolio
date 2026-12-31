@@ -33,6 +33,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -94,6 +96,8 @@ fun NoTasksEmptyState() {
         description = stringResource(Res.string.task_lists_screen_empty_list_desc),
         modifier = Modifier
             .fillMaxSize()
+            // allows pull to refresh
+            .verticalScroll(rememberScrollState())
             .testTag(NO_TASKS_EMPTY_STATE),
     )
 }

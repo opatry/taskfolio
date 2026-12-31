@@ -24,6 +24,10 @@ package net.opatry.tasks.ui.component
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -33,6 +37,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
+import kotlin.test.assertEquals
 import net.opatry.tasks.app.presentation.UserState
 import net.opatry.tasks.app.ui.component.ProfileIcon
 import net.opatry.tasks.app.ui.component.ProfileIconTestTag.AVATAR_IMAGE
@@ -41,6 +46,8 @@ import net.opatry.tasks.app.ui.component.ProfileIconTestTag.LOADING_INDICATOR
 import net.opatry.tasks.app.ui.component.ProfileIconTestTag.PROFILE_MENU_TOGGLE
 import net.opatry.tasks.app.ui.component.ProfileIconTestTag.SIGN_IN_EXPLANATION
 import net.opatry.tasks.app.ui.component.ProfileIconTestTag.SIGN_OUT_BUTTON
+import net.opatry.tasks.app.ui.component.ProfileIconTestTag.SIGN_OUT_CANCEL_BUTTON
+import net.opatry.tasks.app.ui.component.ProfileIconTestTag.SIGN_OUT_CONFIRM_BUTTON
 import net.opatry.tasks.app.ui.component.ProfileIconTestTag.UNSIGNED_ICON
 import net.opatry.tasks.app.ui.component.ProfileIconTestTag.USER_EMAIL
 import net.opatry.tasks.app.ui.component.ProfileIconTestTag.USER_NAME
@@ -293,5 +300,33 @@ class ProfileIconTest {
             .performClick()
 
         assertTrue(collapseTriggered)
+    }
+
+    @Test
+    fun when_signing_out_with_unsent_changes_then_confirmation_is_needed() = runComposeUiTest {
+        var signOutCount = 0
+        setContent {
+            var showUserMenu by remember { mutableStateOf(true) }
+            ProfileIcon(
+                userState = UserState.SignedIn(name = "toto"),
+                showUserMenu = showUserMenu,
+                hasUnsentChanges = true,
+                onExpand = { showUserMenu = true },
+                onCollapse = { showUserMenu = false },
+                onSignOut = { signOutCount++ },
+                authorizeButton = {},
+            )
+        }
+
+        onNodeWithTag(SIGN_OUT_BUTTON).performClick()
+        assertEquals(0, signOutCount)
+        onNodeWithTag(SIGN_OUT_CANCEL_BUTTON).performClick()
+        onNodeWithTag(SIGN_OUT_CONFIRM_BUTTON).assertDoesNotExist()
+        assertEquals(0, signOutCount)
+
+        onNodeWithTag(PROFILE_MENU_TOGGLE).performClick()
+        onNodeWithTag(SIGN_OUT_BUTTON).performClick()
+        onNodeWithTag(SIGN_OUT_CONFIRM_BUTTON).performClick()
+        assertEquals(1, signOutCount)
     }
 }

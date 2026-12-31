@@ -24,6 +24,11 @@ package net.opatry.tasks.app.ui
 
 sealed interface TaskEvent {
     sealed interface Error : TaskEvent {
+        enum class Sync : Error {
+            ChangeRejected,
+            ChangeDelayed,
+        }
+
         enum class TaskList : Error {
             Create,
             Delete,

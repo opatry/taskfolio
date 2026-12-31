@@ -25,8 +25,11 @@ package net.opatry.tasks.app.presentation
 import androidx.annotation.VisibleForTesting
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -35,9 +38,12 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
@@ -52,12 +58,18 @@ import net.opatry.tasks.app.presentation.model.TaskListUIModel
 import net.opatry.tasks.app.presentation.model.TaskUIModel
 import net.opatry.tasks.app.presentation.model.compareTo
 import net.opatry.tasks.app.ui.TaskEvent
+import net.opatry.tasks.data.SyncIssue
 import net.opatry.tasks.data.TaskListSorting
 import net.opatry.tasks.data.TaskRepository
 import net.opatry.tasks.data.model.TaskDataModel
 import net.opatry.tasks.data.model.TaskListDataModel
+import kotlin.concurrent.Volatile
+import kotlin.time.Clock
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 private inline fun <reified T1, reified T2> List<*>.partitionByType(): Pair<List<T1>, List<T2>> {
     val first = mutableListOf<T1>()
@@ -72,7 +84,9 @@ private inline fun <reified T1, reified T2> List<*>.partitionByType(): Pair<List
 }
 
 private fun TaskListDataModel.asTaskListUIModel(isSelected: Boolean): TaskListUIModel {
-    val tasksUIModels = tasks.map(TaskDataModel::asTaskUIModel)
+    // last completed first, their position can't be used, it's only based on completion date once hidden by Google Tasks
+    val (completed, remaining) = tasks.partition(TaskDataModel::isCompleted)
+    val tasksUIModels = (remaining + completed.sortedByDescending(TaskDataModel::completionDate)).map(TaskDataModel::asTaskUIModel)
     val (completedTasks, remainingTasks) = tasksUIModels.partitionByType<TaskUIModel.Done, TaskUIModel.Todo>()
 
     val taskGroups = when (sorting) {
@@ -130,10 +144,17 @@ internal fun TaskDataModel.asTaskUIModel(): TaskUIModel {
     }
 }
 
+/** Everything isn't fetched again when coming back to the app before. */
+private val FullRefreshMinPeriod = 1.minutes
+
+/** Avoids a flickering progress indicator. */
+private val RefreshMinDuration = 500.milliseconds
+
 class TaskListsViewModel(
     private val logger: Logger,
     private val taskRepository: TaskRepository,
-    private val autoRefreshPeriod: Duration = 10.seconds
+    private val autoRefreshPeriod: Duration = 30.seconds,
+    private val clock: Clock = Clock.System,
 ) : ViewModel() {
     private val _selectedTaskListId = MutableStateFlow<TaskListId?>(null)
     val selectedTaskListId = _selectedTaskListId.asStateFlow()
@@ -153,25 +174,92 @@ class TaskListsViewModel(
     private val _eventFlow = MutableSharedFlow<TaskEvent>()
     val eventFlow = _eventFlow.asSharedFlow()
 
-    private var autoRefreshIsEnabled: Boolean = false
+    private val autoRefreshIsEnabled = MutableStateFlow(false)
+    private var autoRefreshJob: Job? = null
+
+    @Volatile
+    private var lastFullRefreshDate: Instant? = null
+
+    private val _isRefreshing = MutableStateFlow(false)
+
+    /** A refresh was explicitly asked by the user. */
+    val isRefreshing = _isRefreshing.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            taskRepository.syncIssues.collect { issue ->
+                _eventFlow.emit(
+                    when (issue) {
+                        SyncIssue.ChangeRejected -> TaskEvent.Error.Sync.ChangeRejected
+                        SyncIssue.ChangeDelayed -> TaskEvent.Error.Sync.ChangeDelayed
+                    }
+                )
+            }
+        }
+    }
 
     fun enableAutoRefresh(enabled: Boolean) {
-        viewModelScope.launch {
-            autoRefreshIsEnabled = enabled
-            withContext(Dispatchers.Default) {
-                while (autoRefreshIsEnabled) {
-                    try {
-                        taskRepository.sync()
-                    } catch (e: Exception) {
-                        // most likely no network
-                        logger.logError("Error while syncing", e)
-                        // For now, do not notify user, it might flood the UI if network is unreachable
-                        // see #114 + #115
-                    }
-                    if (autoRefreshIsEnabled) {
-                        delay(autoRefreshPeriod)
+        autoRefreshIsEnabled.value = enabled
+        if (enabled && autoRefreshJob == null) {
+            autoRefreshJob = viewModelScope.launch(Dispatchers.Default) { autoRefresh() }
+        }
+    }
+
+    /**
+     * Single loop paused when auto refresh is disabled, syncs must never run in parallel.
+     * An ongoing sync isn't interrupted, it could lose the response of a request already applied remotely.
+     */
+    private suspend fun autoRefresh() {
+        while (true) {
+            val isBack = !autoRefreshIsEnabled.value
+            autoRefreshIsEnabled.first { isEnabled -> isEnabled }
+            val openTaskListId = _selectedTaskListId.value
+            try {
+                val lastFullRefreshDate = lastFullRefreshDate
+                if (lastFullRefreshDate == null || (isBack && clock.now() - lastFullRefreshDate >= FullRefreshMinPeriod)) {
+                    syncAll()
+                } else {
+                    taskRepository.syncChanges(openTaskListId?.value)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // most likely no network
+                logger.logError("Error while syncing", e)
+                // For now, do not notify user, it might flood the UI if network is unreachable
+                // see #114 + #115
+            }
+            withTimeoutOrNull(autoRefreshPeriod) {
+                val isPaused = autoRefreshIsEnabled.filter { isEnabled -> !isEnabled }
+                val isTaskListOpened = _selectedTaskListId.filter { it != null && it != openTaskListId }
+                merge(isPaused, isTaskListOpened).first()
+            }
+        }
+    }
+
+    private suspend fun syncAll() {
+        lastFullRefreshDate = clock.now()
+        taskRepository.sync()
+    }
+
+    /** Refreshes everything, does nothing when signed out. */
+    fun refresh() {
+        if (!_isRefreshing.compareAndSet(expect = false, update = true)) return
+        viewModelScope.launch(Dispatchers.Default) {
+            try {
+                coroutineScope {
+                    launch { delay(RefreshMinDuration) }
+                    if (autoRefreshIsEnabled.value) {
+                        syncAll()
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // most likely no network, there is already a banner about it
+                logger.logError("Error while refreshing", e)
+            } finally {
+                _isRefreshing.value = false
             }
         }
     }

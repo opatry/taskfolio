@@ -25,6 +25,7 @@ package net.opatry.tasks.app.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.ktor.client.plugins.ResponseException
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -35,6 +36,8 @@ import net.opatry.logging.Logger
 import net.opatry.tasks.CredentialsStorage
 import net.opatry.tasks.NowProvider
 import net.opatry.tasks.TokenCache
+import net.opatry.tasks.app.auth.SignInExpiration
+import net.opatry.tasks.data.TaskRepository
 import net.opatry.tasks.data.UserDao
 import net.opatry.tasks.data.entity.UserEntity
 import kotlin.time.Duration.Companion.seconds
@@ -67,10 +70,26 @@ class UserViewModel(
     private val credentialsStorage: CredentialsStorage,
     private val userInfoApi: UserInfoApi,
     private val nowProvider: NowProvider,
+    private val taskRepository: TaskRepository,
+    private val signInExpiration: SignInExpiration,
 ) : ViewModel() {
+
+    /** These changes are lost when signing out. */
+    val hasUnsentChanges: Flow<Boolean>
+        get() = taskRepository.hasUnsentChanges
 
     private val _state = MutableStateFlow<UserState?>(null)
     val state = _state.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            // the account is remembered, unsent changes must not go to another one at next sign in
+            signInExpiration.events.collect { _state.value = UserState.Unsigned }
+        }
+    }
+
+    private suspend fun hasCredentials(): Boolean =
+        credentialsStorage.load()?.let { !it.accessToken.isNullOrEmpty() || !it.refreshToken.isNullOrEmpty() } == true
 
     private suspend fun fetchUserInfo(): UserInfo? {
         return try {
@@ -97,16 +116,23 @@ class UserViewModel(
     fun signIn(token: GoogleAuthenticator.OAuthToken) {
         val t0 = nowProvider.now()
         viewModelScope.launch {
-            credentialsStorage.store(
-                TokenCache(
-                    token.accessToken,
-                    token.refreshToken,
-                    (t0 + token.expiresIn.seconds).toEpochMilliseconds()
+            var userInfo: UserInfo? = null
+            taskRepository.changeAccount {
+                credentialsStorage.store(
+                    TokenCache(
+                        token.accessToken,
+                        token.refreshToken,
+                        (t0 + token.expiresIn.seconds).toEpochMilliseconds()
+                    )
                 )
-            )
+                userInfo = fetchUserInfo()
+                val previousUserId = userDao.getCurrentUser()?.remoteId
+                // never send changes made with an account to another one
+                previousUserId != null && userInfo?.let { it.id != previousUserId } == true
+            }
 
-            _state.value = fetchUserInfo()?.let { userInfo ->
-                val userEntity = userInfo.asUserEntity(isSignedIn = true)
+            _state.value = userInfo?.let {
+                val userEntity = it.asUserEntity(isSignedIn = true)
                 userDao.setSignedInUser(userEntity)
                 UserState.SignedIn(userEntity.name, userEntity.email, userEntity.avatarUrl)
             } ?: UserState.Unsigned
@@ -115,7 +141,11 @@ class UserViewModel(
 
     fun signOut() {
         viewModelScope.launch {
-            credentialsStorage.store(TokenCache())
+            taskRepository.changeAccount {
+                credentialsStorage.store(TokenCache())
+                // never send changes made with an account to another one
+                true
+            }
 
             userDao.clearAllSignedInStatus()
             _state.value = UserState.Unsigned
@@ -127,7 +157,7 @@ class UserViewModel(
             val currentUser = userDao.getCurrentUser()
             _state.value = when {
                 currentUser == null -> UserState.Newcomer
-                currentUser.remoteId == null -> UserState.Unsigned
+                currentUser.remoteId == null || !hasCredentials() -> UserState.Unsigned
                 else -> UserState.SignedIn(currentUser.name, currentUser.email, currentUser.avatarUrl)
             }
         }

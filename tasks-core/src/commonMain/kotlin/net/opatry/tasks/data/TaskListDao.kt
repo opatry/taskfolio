@@ -55,6 +55,9 @@ interface TaskListDao {
     suspend fun getByRemoteId(remoteId: String): TaskListEntity?
 
     @Query("SELECT * FROM task_list")
+    suspend fun getAll(): List<TaskListEntity>
+
+    @Query("SELECT * FROM task_list")
     fun getAllAsFlow(): Flow<List<TaskListEntity>>
 
     // use LEFT JOIN to get all task lists even if they have no task
@@ -69,6 +72,9 @@ interface TaskListDao {
 
     @Query("SELECT * FROM task_list WHERE remote_id IS NULL")
     suspend fun getLocalOnlyTaskLists(): List<TaskListEntity>
+
+    @Query("DELETE FROM task_list WHERE remote_id IS NULL")
+    suspend fun deleteLocalOnlyTaskLists()
 
     @Query("DELETE FROM task_list WHERE remote_id IS NOT NULL AND remote_id NOT IN (:validRemoteIds)")
     suspend fun deleteStaleTaskLists(validRemoteIds: List<String>)
