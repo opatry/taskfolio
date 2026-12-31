@@ -29,12 +29,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import net.opatry.logging.Logger
 
 class AppUpdateViewModel(
     private val updates: AppUpdates,
     private val offers: AppUpdateOffers,
-    private val logger: Logger,
+    private val failures: AppUpdateFailures,
 ) : ViewModel() {
     private val _nextStep = MutableStateFlow<AppUpdateStep>(AppUpdateStep.None)
     val nextStep: StateFlow<AppUpdateStep> = _nextStep.asStateFlow()
@@ -70,8 +69,7 @@ class AppUpdateViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // Always so for an app that Google Play did not install.
-                logger.logError("Can't check for an app update", e)
+                failures.report(e)
                 if (!hasStoreAnswered) {
                     _isIdle.value = _nextStep.value == AppUpdateStep.None && !offers.hasOffered
                 }

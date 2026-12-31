@@ -24,6 +24,7 @@ package net.opatry.tasks.app.di
 
 import com.google.android.play.core.appupdate.AppUpdateManager
 import com.google.android.play.core.appupdate.AppUpdateManagerFactory
+import net.opatry.tasks.app.update.AppUpdateFailures
 import net.opatry.tasks.app.update.AppUpdateOffers
 import net.opatry.tasks.app.update.AppUpdateViewModel
 import net.opatry.tasks.app.update.AppUpdates
@@ -37,7 +38,8 @@ import org.koin.dsl.module
 val appUpdateModule = module {
     single<AppUpdateManager> { AppUpdateManagerFactory.create(androidContext()) }
     singleOf(::PlayAppUpdates) bind AppUpdates::class
-    // Lives as long as the process: that is how long a dismissed update is left alone.
+    // These live as long as the process: a dismissed update is left alone, and a failure reported once, until next launch.
     singleOf(::AppUpdateOffers)
+    singleOf(::AppUpdateFailures)
     viewModelOf(::AppUpdateViewModel)
 }
