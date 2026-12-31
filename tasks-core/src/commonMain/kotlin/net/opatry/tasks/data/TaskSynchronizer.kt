@@ -146,14 +146,21 @@ class TaskSynchronizer(
         processRequests(onFetchFailure = {})
     }
 
-    /** Forgets local changes not sent yet, including what was never created remotely. */
-    suspend fun discardPendingChanges() {
-        // wait for the ongoing exchange if any, it relies on them
+    /**
+     * Changes the account while nothing is being exchanged, so that a change is never sent to another account.
+     *
+     * @param change signs in or out, and tells if local changes not sent yet must be forgotten, including what was
+     * never created remotely.
+     */
+    suspend fun changeAccount(change: suspend () -> Boolean) {
         mutex.withLock {
-            transactionRunner.runInTransaction {
-                pendingChangeDao.deleteAll()
-                taskDao.deleteLocalOnlyTasks()
-                taskListDao.deleteLocalOnlyTaskLists()
+            val shouldDiscardChanges = change()
+            if (shouldDiscardChanges) {
+                transactionRunner.runInTransaction {
+                    pendingChangeDao.deleteAll()
+                    taskDao.deleteLocalOnlyTasks()
+                    taskListDao.deleteLocalOnlyTaskLists()
+                }
             }
         }
     }

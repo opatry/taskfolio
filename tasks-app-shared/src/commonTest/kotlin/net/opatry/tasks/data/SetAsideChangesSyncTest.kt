@@ -27,6 +27,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 import net.opatry.tasks.data.util.SyncTestScope
 import net.opatry.tasks.data.util.flatTasks
 import net.opatry.tasks.data.util.runSyncTest
@@ -314,7 +315,7 @@ class SetAsideChangesSyncTest {
         }
         assertTrue(repository.hasUnsentChanges.first())
 
-        repository.discardUnsentChanges()
+        repository.changeAccount { true }
 
         assertFalse(repository.hasUnsentChanges.first())
         assertStateAfterSync("A[p, >c1, >c2, x] B[b1, b2]")
@@ -326,5 +327,27 @@ class SetAsideChangesSyncTest {
         actions()
         collection.cancel()
         return issues
+    }
+
+    @Test
+    fun `account isn't changed in the middle of an exchange`() = runSyncTest(flatTasks) {
+        val events = mutableListOf<String>()
+        app.beforeRequest = { _, _ ->
+            events += "request"
+            yield()
+        }
+
+        val sync = testScope.launch { repository.sync() }
+        testScope.launch {
+            repository.changeAccount {
+                events += "account changed"
+                false
+            }
+        }.join()
+        sync.join()
+
+        // all requests of the sync are done with the same account
+        assertEquals("account changed", events.last())
+        assertTrue(events.size > 1)
     }
 }

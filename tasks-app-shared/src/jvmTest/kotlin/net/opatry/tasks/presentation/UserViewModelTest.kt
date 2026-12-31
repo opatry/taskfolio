@@ -24,6 +24,7 @@ package net.opatry.tasks.presentation
 
 import io.ktor.client.plugins.ResponseException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import net.opatry.google.auth.GoogleAuthenticator
@@ -39,6 +40,7 @@ import net.opatry.tasks.data.TaskRepository
 import net.opatry.tasks.data.UserDao
 import net.opatry.tasks.data.entity.UserEntity
 import net.opatry.test.MainDispatcherRule
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -46,10 +48,12 @@ import org.mockito.BDDMockito.given
 import org.mockito.BDDMockito.then
 import org.mockito.InjectMocks
 import org.mockito.Mock
+import org.mockito.Mockito.lenient
 import org.mockito.Mockito.mock
-import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
 import org.mockito.junit.MockitoJUnitRunner
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doSuspendableAnswer
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -80,6 +84,17 @@ class UserViewModelTest {
 
     @InjectMocks
     private lateinit var viewModel: UserViewModel
+
+    /** `null` when account wasn't changed. */
+    private var areUnsentChangesDiscarded: Boolean? = null
+
+    @Before
+    fun setUpAccountChange() {
+        // not all tests change the account
+        lenient().`when`(runBlocking { taskRepository.changeAccount(any()) }).doSuspendableAnswer {
+            areUnsentChangesDiscarded = it.getArgument<suspend () -> Boolean>(0).invoke()
+        }
+    }
 
     @Test
     fun `skipSignIn updates state to Unsigned and inserts unsigned user`() = runTest {
@@ -241,7 +256,7 @@ class UserViewModelTest {
         advanceUntilIdle()
 
         verify(credentialsStorage).store(TokenCache())
-        verify(taskRepository).discardUnsentChanges()
+        assertEquals(true, areUnsentChangesDiscarded)
         verify(userDao).clearAllSignedInStatus()
         assertEquals(UserState.Unsigned, viewModel.state.value)
     }
@@ -308,7 +323,7 @@ class UserViewModelTest {
         signInAfter(previousUserId = "otherId")
         advanceUntilIdle()
 
-        verify(taskRepository).discardUnsentChanges()
+        assertEquals(true, areUnsentChangesDiscarded)
     }
 
     @Test
@@ -316,7 +331,7 @@ class UserViewModelTest {
         signInAfter(previousUserId = "id")
         advanceUntilIdle()
 
-        verify(taskRepository, never()).discardUnsentChanges()
+        assertEquals(false, areUnsentChangesDiscarded)
     }
 
     @Test
@@ -324,6 +339,6 @@ class UserViewModelTest {
         signInAfter(previousUserId = null)
         advanceUntilIdle()
 
-        verify(taskRepository, never()).discardUnsentChanges()
+        assertEquals(false, areUnsentChangesDiscarded)
     }
 }

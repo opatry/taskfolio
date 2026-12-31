@@ -104,21 +104,23 @@ class UserViewModel(
     fun signIn(token: GoogleAuthenticator.OAuthToken) {
         val t0 = nowProvider.now()
         viewModelScope.launch {
-            credentialsStorage.store(
-                TokenCache(
-                    token.accessToken,
-                    token.refreshToken,
-                    (t0 + token.expiresIn.seconds).toEpochMilliseconds()
+            var userInfo: UserInfo? = null
+            taskRepository.changeAccount {
+                credentialsStorage.store(
+                    TokenCache(
+                        token.accessToken,
+                        token.refreshToken,
+                        (t0 + token.expiresIn.seconds).toEpochMilliseconds()
+                    )
                 )
-            )
-
-            _state.value = fetchUserInfo()?.let { userInfo ->
+                userInfo = fetchUserInfo()
                 val previousUserId = userDao.getCurrentUser()?.remoteId
-                if (previousUserId != null && previousUserId != userInfo.id) {
-                    // never send changes made with an account to another one
-                    taskRepository.discardUnsentChanges()
-                }
-                val userEntity = userInfo.asUserEntity(isSignedIn = true)
+                // never send changes made with an account to another one
+                previousUserId != null && userInfo?.let { it.id != previousUserId } == true
+            }
+
+            _state.value = userInfo?.let {
+                val userEntity = it.asUserEntity(isSignedIn = true)
                 userDao.setSignedInUser(userEntity)
                 UserState.SignedIn(userEntity.name, userEntity.email, userEntity.avatarUrl)
             } ?: UserState.Unsigned
@@ -127,10 +129,11 @@ class UserViewModel(
 
     fun signOut() {
         viewModelScope.launch {
-            credentialsStorage.store(TokenCache())
-
-            // never send changes made with an account to another one
-            taskRepository.discardUnsentChanges()
+            taskRepository.changeAccount {
+                credentialsStorage.store(TokenCache())
+                // never send changes made with an account to another one
+                true
+            }
 
             userDao.clearAllSignedInStatus()
             _state.value = UserState.Unsigned

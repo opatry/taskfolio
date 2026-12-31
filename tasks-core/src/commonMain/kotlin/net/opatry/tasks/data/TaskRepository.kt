@@ -215,8 +215,8 @@ class TaskRepository(
 
     val hasUnsentChanges: Flow<Boolean> = taskSynchronizer.hasPendingChanges
 
-    /** Forgets local changes not sent yet, including tasks and task lists which were never created remotely. */
-    suspend fun discardUnsentChanges() = taskSynchronizer.discardPendingChanges()
+    /** @see TaskSynchronizer.changeAccount */
+    suspend fun changeAccount(change: suspend () -> Boolean) = taskSynchronizer.changeAccount(change)
 
     /** Applies a change locally and keeps track of it as a whole, then sends it if possible. */
     private suspend fun <R> applyChange(change: suspend (date: Instant) -> R): R {
