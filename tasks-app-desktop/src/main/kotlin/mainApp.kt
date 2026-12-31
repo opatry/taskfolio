@@ -45,8 +45,12 @@ import net.opatry.tasks.app.di.networkModule
 import net.opatry.tasks.app.di.platformModule
 import net.opatry.tasks.app.di.tasksAppModule
 import net.opatry.tasks.app.di.utilModule
+import net.opatry.tasks.app.presentation.LanguageViewModel
+import net.opatry.tasks.app.presentation.PreferencesAppLanguageRepository
 import net.opatry.tasks.app.presentation.TaskListsViewModel
 import net.opatry.tasks.app.presentation.UserState
+import net.opatry.tasks.app.presentation.applyLanguage
+import java.util.prefs.Preferences
 import net.opatry.tasks.app.presentation.UserViewModel
 import net.opatry.tasks.app.presentation.model.TaskListUIModel
 import net.opatry.tasks.app.ui.TasksApp
@@ -56,9 +60,11 @@ import net.opatry.tasks.app.ui.component.LoadingPane
 import net.opatry.tasks.app.ui.component.NewTaskListDialog
 import net.opatry.tasks.app.ui.component.TaskEditMode
 import net.opatry.tasks.app.ui.component.TaskEditorBottomSheet
-import net.opatry.tasks.app.ui.screen.AboutApp
+import net.opatry.tasks.app.presentation.ThemeViewModel
 import net.opatry.tasks.app.ui.screen.AuthorizationScreen
+import net.opatry.tasks.app.ui.screen.SettingsApp
 import net.opatry.tasks.app.ui.theme.TaskfolioTheme
+import net.opatry.tasks.app.ui.theme.isDark
 import org.koin.compose.KoinApplication
 import org.koin.compose.viewmodel.koinViewModel
 import ro.cosminmihu.ktor.monitor.KtorMonitorWindow
@@ -85,6 +91,8 @@ private val windowIcons by lazy {
 @OptIn(ExperimentalMaterial3Api::class)
 fun main() {
     UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName())
+    // the language is applied before any text is drawn
+    applyLanguage(PreferencesAppLanguageRepository(Preferences.userRoot().node("taskfolio")).current())
 
     val appName = System.getProperty("app.name") ?: "Taskfolio"
     val fullVersion = System.getProperty("app.version.full") ?: "0.0.0.0"
@@ -167,16 +175,25 @@ fun main() {
                     }
                 }
 
-                TaskfolioTheme {
+                val themeViewModel = koinViewModel<ThemeViewModel>()
+                val themeMode by themeViewModel.themeMode.collectAsState()
+                val languageViewModel = koinViewModel<LanguageViewModel>()
+                val language by languageViewModel.language.collectAsState()
+
+                TaskfolioTheme(darkTheme = themeMode.isDark()) {
                     Surface {
                         when (userState) {
                             null -> LoadingPane()
 
                             UserState.Unsigned,
                             is UserState.SignedIn -> {
-                                val aboutApp = AboutApp(
+                                val settingsApp = SettingsApp(
                                     name = appName,
-                                    version = fullVersion
+                                    version = fullVersion,
+                                    themeMode = themeMode,
+                                    onThemeModeSelected = themeViewModel::selectThemeMode,
+                                    language = language,
+                                    onLanguageSelected = languageViewModel::selectLanguage,
                                 ) {
                                     MainApp::class.java.getResource("/licenses_desktop.json")?.readText() ?: ""
                                 }
@@ -210,7 +227,7 @@ fun main() {
                                     )
                                 }
 
-                                TasksApp(aboutApp, userViewModel, tasksViewModel)
+                                TasksApp(settingsApp, userViewModel, tasksViewModel)
                             }
 
                             UserState.Newcomer -> AuthorizationScreen(userViewModel::skipSignIn) {

@@ -274,6 +274,23 @@ class TaskListsViewModel(
         }
     }
 
+    private val _scrollToTaskId = MutableStateFlow<TaskId?>(null)
+
+    /** The task the task list should scroll to, once it is shown. */
+    val scrollToTaskId = _scrollToTaskId.asStateFlow()
+
+    /** Opens the task list of a task, and asks for the task to be scrolled to. */
+    fun openTask(taskListId: TaskListId, taskId: TaskId) {
+        viewModelScope.launch {
+            _selectedTaskListId.value = taskListId
+            _scrollToTaskId.value = taskId
+        }
+    }
+
+    fun onScrolledToTask() {
+        _scrollToTaskId.value = null
+    }
+
     fun createTaskList(title: String) {
         viewModelScope.launch {
             try {

@@ -34,7 +34,6 @@
     <string name="navigation_calendar">Calendrier</string>
     <string name="navigation_search">Recherche</string>
     <string name="navigation_settings">Paramètres</string>
-    <string name="navigation_about">À propos</string>
 
     <string name="onboarding_screen_authorize_explanation">Vous devez autoriser l'accès à vos tâches Google.</string>
     <string name="onboarding_screen_skip">Passer</string>
@@ -153,6 +152,18 @@
     <string name="about_screen_rate_item">Notez l’application</string>
     <string name="about_screen_privacy_policy_item">Politique de confidentialité</string>
     <string name="about_screen_credits_item">Crédits</string>
+    <string name="settings_section_appearance">Apparence</string>
+    <string name="settings_section_about">À propos</string>
+    <string name="settings_section_privacy_credits">Confidentialité et crédits</string>
+    <string name="settings_theme">Thème</string>
+    <string name="settings_copy_version">Copier la version</string>
+    <string name="settings_language">Langue</string>
+    <string name="settings_language_system">Système</string>
+    <string name="settings_language_english">English</string>
+    <string name="settings_language_french">Français</string>
+    <string name="settings_theme_system">Système</string>
+    <string name="settings_theme_light">Clair</string>
+    <string name="settings_theme_dark">Sombre</string>
 
     <string name="credits_screen_title">Crédits</string>
     <string name="credits_screen_license_unknown_authors">Auteurs inconnus</string>

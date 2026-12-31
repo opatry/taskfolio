@@ -293,6 +293,25 @@ class TaskListsViewModelTest {
     }
 
     @Test
+    fun `openTask should select the task list of the task and ask to scroll to the task`() = runTest {
+        viewModel.openTask(TaskListId(2), TaskId(7))
+        advanceUntilIdle()
+
+        assertEquals(TaskListId(2), viewModel.selectedTaskListId.value)
+        assertEquals(TaskId(7), viewModel.scrollToTaskId.value)
+    }
+
+    @Test
+    fun `onScrolledToTask should forget the task to scroll to`() = runTest {
+        viewModel.openTask(TaskListId(2), TaskId(7))
+        advanceUntilIdle()
+
+        viewModel.onScrolledToTask()
+
+        assertNull(viewModel.scrollToTaskId.value)
+    }
+
+    @Test
     fun `selectTaskList null should reset selected task list`() = runTest {
         val taskListId = TaskListId(1)
         viewModel.selectTaskList(taskListId)

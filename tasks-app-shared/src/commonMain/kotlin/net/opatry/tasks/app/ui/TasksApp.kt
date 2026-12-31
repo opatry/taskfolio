@@ -23,7 +23,7 @@
 package net.opatry.tasks.app.ui
 
 import Calendar
-import Info
+import Settings
 import ListTodo
 import LucideIcons
 import Search
@@ -67,14 +67,14 @@ import net.opatry.tasks.app.presentation.UserViewModel
 import net.opatry.tasks.app.ui.component.MissingScreen
 import net.opatry.tasks.app.ui.component.NewTaskListDialog
 import net.opatry.tasks.app.ui.component.ProfileIcon
-import net.opatry.tasks.app.ui.screen.AboutApp
-import net.opatry.tasks.app.ui.screen.AboutScreen
+import net.opatry.tasks.app.ui.screen.SettingsApp
+import net.opatry.tasks.app.ui.screen.SettingsScreen
 import net.opatry.tasks.app.ui.screen.TaskListsMasterDetail
 import net.opatry.tasks.resources.Res
 import net.opatry.tasks.resources.app_name
-import net.opatry.tasks.resources.navigation_about
 import net.opatry.tasks.resources.navigation_calendar
 import net.opatry.tasks.resources.navigation_search
+import net.opatry.tasks.resources.navigation_settings
 import net.opatry.tasks.resources.navigation_tasks
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -87,12 +87,12 @@ enum class AppTasksScreen(
     Tasks(Res.string.navigation_tasks, LucideIcons.ListTodo),
     Calendar(Res.string.navigation_calendar, LucideIcons.Calendar),
     Search(Res.string.navigation_search, LucideIcons.Search),
-    About(Res.string.navigation_about, LucideIcons.Info),
+    Settings(Res.string.navigation_settings, LucideIcons.Settings),
 }
 
 @Composable
 fun TasksApp(
-    aboutApp: AboutApp,
+    settingsApp: SettingsApp,
     userViewModel: UserViewModel,
     tasksViewModel: TaskListsViewModel,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
@@ -178,8 +178,8 @@ fun TasksApp(
                     MissingScreen(stringResource(AppTasksScreen.Search.labelRes), LucideIcons.Search)
                 }
 
-                composable(AppTasksScreen.About.name) {
-                    AboutScreen(aboutApp)
+                composable(AppTasksScreen.Settings.name) {
+                    SettingsScreen(settingsApp)
                 }
             }
 

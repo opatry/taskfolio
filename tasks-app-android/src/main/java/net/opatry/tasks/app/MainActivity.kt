@@ -22,32 +22,53 @@
 
 package net.opatry.tasks.app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import net.opatry.tasks.app.platform.AndroidUriHandler
+import net.opatry.tasks.app.presentation.LanguageViewModel
+import net.opatry.tasks.app.presentation.model.TaskId
+import net.opatry.tasks.app.presentation.model.TaskListId
 import net.opatry.tasks.app.presentation.TaskListsViewModel
+import net.opatry.tasks.app.presentation.ThemeViewModel
 import net.opatry.tasks.app.presentation.UserState
 import net.opatry.tasks.app.presentation.UserViewModel
 import net.opatry.tasks.app.ui.ReviewPrompt
 import net.opatry.tasks.app.ui.TasksApp
 import net.opatry.tasks.app.ui.component.AuthorizeGoogleTasksButton
 import net.opatry.tasks.app.ui.component.LoadingPane
-import net.opatry.tasks.app.ui.screen.AboutApp
 import net.opatry.tasks.app.ui.screen.AuthorizationScreen
+import net.opatry.tasks.app.ui.screen.SettingsApp
 import net.opatry.tasks.app.ui.theme.TaskfolioTheme
+import net.opatry.tasks.app.ui.theme.isDark
 import net.opatry.tasks.app.update.AppUpdatePrompt
 import net.opatry.tasks.app.update.AppUpdateViewModel
 import net.opatry.tasks.app.util.readText
 import net.opatry.tasks.app.widget.HomeScreenWidget
+import net.opatry.tasks.app.widget.OPEN_TASK_ID_EXTRA
+import net.opatry.tasks.app.widget.OPEN_TASK_LIST_ID_EXTRA
 import org.koin.android.ext.android.inject
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -57,52 +78,117 @@ private const val PLAY_STORE_URL = "https://play.google.com/store/apps/details?i
 class MainActivity : AppCompatActivity() {
     private val homeScreenWidget: HomeScreenWidget by inject()
 
+    /** A task to open, asked by the widget, consumed once its task list is opened. */
+    private var pendingOpenTask by mutableStateOf<OpenTaskRequest?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         enableEdgeToEdge()
 
+        pendingOpenTask = intent.toOpenTaskRequest()
+
         setContent {
-            val userViewModel = koinViewModel<UserViewModel>()
-            val userState by userViewModel.state.collectAsStateWithLifecycle(null)
+            val uriHandler = remember { AndroidUriHandler(this) }
+            CompositionLocalProvider(LocalUriHandler provides uriHandler) {
+                val userViewModel = koinViewModel<UserViewModel>()
+                val userState by userViewModel.state.collectAsStateWithLifecycle(null)
 
-            if (userState == null) {
-                LaunchedEffect(userState) {
-                    userViewModel.refreshUserState()
+                if (userState == null) {
+                    LaunchedEffect(userState) {
+                        userViewModel.refreshUserState()
+                    }
                 }
-            }
 
-            val snackbarHostState = remember { SnackbarHostState() }
-            val appUpdateViewModel = koinViewModel<AppUpdateViewModel>()
-            AppUpdatePrompt(snackbarHostState, appUpdateViewModel)
+                val snackbarHostState = remember { SnackbarHostState() }
+                val appUpdateViewModel = koinViewModel<AppUpdateViewModel>()
+                AppUpdatePrompt(snackbarHostState, appUpdateViewModel)
 
-            TaskfolioTheme {
-                Surface(Modifier.statusBarsPadding()) {
-                    when (userState) {
-                        null -> LoadingPane()
+                val themeViewModel = koinViewModel<ThemeViewModel>()
+                val themeMode by themeViewModel.themeMode.collectAsStateWithLifecycle()
+                val darkTheme = themeMode.isDark()
+                // system bar icons follow the theme in use, not the system one
+                SideEffect {
+                    WindowCompat.getInsetsController(window, window.decorView).apply {
+                        isAppearanceLightStatusBars = !darkTheme
+                        isAppearanceLightNavigationBars = !darkTheme
+                    }
+                }
 
-                        UserState.Unsigned,
-                        is UserState.SignedIn -> {
-                            val aboutApp = AboutApp(
-                                name = getString(R.string.app_name),
-                                version = "${BuildConfig.VERSION_NAME}.${BuildConfig.VERSION_CODE}",
-                                storeUrl = PLAY_STORE_URL,
-                                onAddWidget = homeScreenWidget.takeIf { it.isPinningSupported }?.let { it::requestPin },
-                            ) {
-                                assets.readText("licenses_android.json")
-                            }
-                            val tasksViewModel = koinViewModel<TaskListsViewModel>()
-                            TasksApp(aboutApp, userViewModel, tasksViewModel, snackbarHostState)
-                            val isAppUpdateIdle by appUpdateViewModel.isIdle.collectAsStateWithLifecycle()
-                            ReviewPrompt(tasksViewModel, isBlocked = !isAppUpdateIdle)
+                val languageViewModel = koinViewModel<LanguageViewModel>()
+                val language by languageViewModel.language.collectAsStateWithLifecycle()
+
+                // the widget is added from the launcher, so the state is read again each time the app comes back
+                var isWidgetAdded by remember { mutableStateOf(homeScreenWidget.isAdded) }
+                val lifecycleOwner = LocalLifecycleOwner.current
+                DisposableEffect(lifecycleOwner) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_RESUME) {
+                            isWidgetAdded = homeScreenWidget.isAdded
                         }
+                    }
+                    lifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                }
 
-                        UserState.Newcomer -> AuthorizationScreen(userViewModel::skipSignIn) {
-                            AuthorizeGoogleTasksButton(onSuccess = userViewModel::signIn)
+                TaskfolioTheme(darkTheme = darkTheme) {
+                    Surface(Modifier.fillMaxSize()) {
+                        Box(Modifier.fillMaxSize().statusBarsPadding()) {
+                            when (userState) {
+                                null -> LoadingPane()
+
+                                UserState.Unsigned,
+                                is UserState.SignedIn -> {
+                                    val settingsApp = SettingsApp(
+                                        name = getString(R.string.app_name),
+                                        version = "${BuildConfig.VERSION_NAME}.${BuildConfig.VERSION_CODE}",
+                                        storeUrl = PLAY_STORE_URL,
+                                        onAddWidget = homeScreenWidget.takeIf { it.isPinningSupported }?.let { it::requestPin },
+                                        isWidgetAdded = isWidgetAdded,
+                                        themeMode = themeMode,
+                                        onThemeModeSelected = themeViewModel::selectThemeMode,
+                                        language = language,
+                                        onLanguageSelected = languageViewModel::selectLanguage,
+                                    ) {
+                                        assets.readText("licenses_android.json")
+                                    }
+                                    val tasksViewModel = koinViewModel<TaskListsViewModel>()
+                                    LaunchedEffect(pendingOpenTask) {
+                                        pendingOpenTask?.let { request ->
+                                            tasksViewModel.openTask(request.taskListId, request.taskId)
+                                            pendingOpenTask = null
+                                        }
+                                    }
+                                    TasksApp(settingsApp, userViewModel, tasksViewModel, snackbarHostState)
+                                    val isAppUpdateIdle by appUpdateViewModel.isIdle.collectAsStateWithLifecycle()
+                                    ReviewPrompt(tasksViewModel, isBlocked = !isAppUpdateIdle)
+                                }
+
+                                UserState.Newcomer -> AuthorizationScreen(userViewModel::skipSignIn) {
+                                    AuthorizeGoogleTasksButton(onSuccess = userViewModel::signIn)
+                                }
+                            }
                         }
                     }
                 }
             }
         }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.toOpenTaskRequest()?.let { pendingOpenTask = it }
+    }
+}
+
+/** A task asked by the widget, with the task list it belongs to. */
+private data class OpenTaskRequest(val taskListId: TaskListId, val taskId: TaskId)
+
+private fun Intent.toOpenTaskRequest(): OpenTaskRequest? {
+    if (!hasExtra(OPEN_TASK_LIST_ID_EXTRA) || !hasExtra(OPEN_TASK_ID_EXTRA)) return null
+    return OpenTaskRequest(
+        taskListId = TaskListId(getLongExtra(OPEN_TASK_LIST_ID_EXTRA, -1)),
+        taskId = TaskId(getLongExtra(OPEN_TASK_ID_EXTRA, -1)),
+    )
 }

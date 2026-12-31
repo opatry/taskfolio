@@ -36,10 +36,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +51,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import net.opatry.tasks.app.presentation.model.DateRange
+import net.opatry.tasks.app.presentation.model.TaskId
 import net.opatry.tasks.app.presentation.model.TaskListUIModel
 import net.opatry.tasks.app.ui.component.TasksColumnTestTag.ALL_TASKS_COMPLETED_EMPTY_STATE
 import net.opatry.tasks.app.ui.component.TasksColumnTestTag.COMPLETED_TASKS_TOGGLE
@@ -82,8 +85,21 @@ fun TasksColumn(
     onRepairList: () -> Unit = {},
     onTaskAction: (TaskAction) -> Unit = {},
     showCompletedDefaultValue: Boolean = false,
+    scrollToTaskId: TaskId? = null,
+    onScrolledToTask: () -> Unit = {},
 ) {
     var showCompleted by remember(selectedTaskList.id) { mutableStateOf(showCompletedDefaultValue) }
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(scrollToTaskId, selectedTaskList) {
+        val taskId = scrollToTaskId ?: return@LaunchedEffect
+        val index = selectedTaskList.indexOfRemainingTask(taskId)
+        // the task is not in the list yet while the list is loading, keep asking until it is
+        if (index != null) {
+            listState.animateScrollToItem(index)
+            onScrolledToTask()
+        }
+    }
 
     when {
         selectedTaskList.isEmpty -> {
@@ -99,6 +115,7 @@ fun TasksColumn(
 
         else -> {
             LazyColumn(
+                state = listState,
                 modifier = Modifier.testTag(TASKS_COLUMN),
                 contentPadding = PaddingValues(vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -203,6 +220,21 @@ private val DateRange.key: String
         is DateRange.Later -> "later${numberOfDays}"
         DateRange.None -> "none"
     }
+
+/**
+ * Index of a remaining task among the items of the list, which also counts the section headers
+ * and the "all tasks complete" item, or null when the task is not a remaining one.
+ */
+private fun TaskListUIModel.indexOfRemainingTask(taskId: TaskId): Int? {
+    var index = if (isEmptyRemainingTasksVisible) 1 else 0
+    remainingTasks.forEach { (dateRange, tasks) ->
+        if (dateRange != null) index++
+        val position = tasks.indexOfFirst { it.id == taskId }
+        if (position >= 0) return index + position
+        index += tasks.size
+    }
+    return null
+}
 
 @Preview
 @Composable
