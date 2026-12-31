@@ -25,8 +25,23 @@ package net.opatry.google.tasks
 import io.ktor.client.plugins.HttpCallValidatorConfig
 import io.ktor.client.plugins.ResponseException
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpStatusCode
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import net.opatry.google.tasks.model.ErrorResponse
+
+// content depends on the kind of error
+private val errorJson = Json { ignoreUnknownKeys = true }
+
+private fun parseError(status: HttpStatusCode, errorBody: String): ErrorResponse = try {
+    errorJson.decodeFromString<ErrorResponse>(errorBody)
+} catch (e: SerializationException) {
+    // it doesn't come from the API itself, don't let it look like a missing task or an invalid one
+    if (status == HttpStatusCode.NotFound || status == HttpStatusCode.BadRequest) throw e
+    status.asErrorResponse()
+}
+
+private fun HttpStatusCode.asErrorResponse() = ErrorResponse(ErrorResponse.Error(code = value, message = description))
 
 class TasksApiHttpResponseValidator(private val host: String) : (HttpCallValidatorConfig) -> Unit {
     override fun invoke(config: HttpCallValidatorConfig) {
@@ -37,8 +52,7 @@ class TasksApiHttpResponseValidator(private val host: String) : (HttpCallValidat
                     // the ContentEncoding plugin is short-circuited for error responses
                     // need to manually decode the error response body
                     val errorBody = exception.response.bodyAsText()
-                    val error = Json.decodeFromString<ErrorResponse>(errorBody)
-                    throw TasksApiException(error)
+                    throw TasksApiException(parseError(exception.response.status, errorBody))
                 }
 
                 else -> throw exception

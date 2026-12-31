@@ -37,7 +37,7 @@ data class ErrorResponse(
         @SerialName("message")
         val message: String,
         @SerialName("errors")
-        val errors: List<ErrorDetail>,
+        val errors: List<ErrorDetail> = emptyList(),
     ) {
         @Serializable
         data class ErrorDetail(

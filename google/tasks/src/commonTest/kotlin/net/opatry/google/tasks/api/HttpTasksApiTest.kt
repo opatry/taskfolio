@@ -35,6 +35,7 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.SerializationException
 import net.opatry.google.tasks.HttpTasksApi
 import net.opatry.google.tasks.TasksApi
 import net.opatry.google.tasks.TasksApiException
@@ -114,6 +115,55 @@ class HttpTasksApiTest {
 
             assertEquals(1, mockEngine.responseHistory.size)
             assertEquals(HttpStatusCode.BadRequest, mockEngine.responseHistory.first().statusCode)
+        }
+    }
+
+    private fun failWith(status: HttpStatusCode, body: String): TasksApiException {
+        var failure: TasksApiException? = null
+        MockEngine { respondError(status, body) }.use { mockEngine ->
+            runTasksApi(mockEngine) { tasksApi ->
+                failure = assertFailsWith<TasksApiException> {
+                    runBlocking { tasksApi.insert("", Task("")) }
+                }
+            }
+        }
+        return requireNotNull(failure)
+    }
+
+    @Test
+    fun `error with more information than needed is supported`() {
+        val error = failWith(HttpStatusCode.Unauthorized, runBlocking { loadJson("/error_401.json") }).errorResponse.error
+
+        assertEquals(401, error.code)
+        assertEquals("required", error.errors.single().reason)
+    }
+
+    @Test
+    fun `error without any detail is supported`() {
+        val body = """{"error": {"code": 429, "message": "Quota exceeded", "status": "RESOURCE_EXHAUSTED"}}"""
+
+        val error = failWith(HttpStatusCode.TooManyRequests, body).errorResponse.error
+
+        assertEquals(429, error.code)
+        assertEquals("Quota exceeded", error.message)
+        assertEquals(emptyList(), error.errors)
+    }
+
+    @Test
+    fun `error which isn't JSON is reported with its HTTP status`() {
+        listOf("<html><body>Bad Gateway</body></html>", "", """{"unexpected": true}""").forEach { body ->
+            assertEquals(502, failWith(HttpStatusCode.BadGateway, body).errorResponse.error.code)
+        }
+    }
+
+    @Test
+    fun `missing page isn't reported as a missing task`() {
+        MockEngine { respondError(HttpStatusCode.NotFound, "<html><body>Not Found</body></html>") }.use { mockEngine ->
+            runTasksApi(mockEngine) { tasksApi ->
+                assertFailsWith<SerializationException> {
+                    runBlocking { tasksApi.get("", "") }
+                }
+            }
         }
     }
 
