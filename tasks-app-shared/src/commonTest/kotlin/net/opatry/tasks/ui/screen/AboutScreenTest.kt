@@ -27,12 +27,14 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import kotlinx.coroutines.runBlocking
 import net.opatry.tasks.app.ui.screen.AboutApp
 import net.opatry.tasks.app.ui.screen.AboutScreen
+import net.opatry.tasks.app.ui.screen.AboutScreenTestTag
 import net.opatry.tasks.resources.Res
 import net.opatry.tasks.resources.about_screen_rate_item
 import org.jetbrains.compose.resources.getString
@@ -44,14 +46,17 @@ class AboutScreenTest {
     private val rateLabel = runBlocking { getString(Res.string.about_screen_rate_item) }
     private val openedUris = mutableListOf<String>()
 
-    private fun ComposeUiTest.setAboutScreen(storeUrl: String?) = setContent {
+    private fun ComposeUiTest.setAboutScreen(
+        storeUrl: String? = null,
+        onAddWidget: (() -> Unit)? = null,
+    ) = setContent {
         val uriHandler = object : UriHandler {
             override fun openUri(uri: String) {
                 openedUris += uri
             }
         }
         CompositionLocalProvider(LocalUriHandler provides uriHandler) {
-            AboutScreen(AboutApp("Taskfolio", "1.0", storeUrl) { "" })
+            AboutScreen(AboutApp("Taskfolio", "1.0", storeUrl, onAddWidget) { "" })
         }
     }
 
@@ -66,8 +71,25 @@ class AboutScreenTest {
 
     @Test
     fun given_no_store_then_should_not_offer_to_rate() = runComposeUiTest {
-        setAboutScreen(null)
+        setAboutScreen(storeUrl = null)
 
         onNodeWithText(rateLabel).assertDoesNotExist()
+    }
+
+    @Test
+    fun given_a_platform_with_widgets_when_clicking_add_widget_then_should_request_it() = runComposeUiTest {
+        var requests = 0
+        setAboutScreen(onAddWidget = { requests++ })
+
+        onNodeWithTag(AboutScreenTestTag.ADD_WIDGET).performClick()
+
+        assertEquals(1, requests)
+    }
+
+    @Test
+    fun given_a_platform_without_widgets_then_should_not_offer_to_add_one() = runComposeUiTest {
+        setAboutScreen(onAddWidget = null)
+
+        onNodeWithTag(AboutScreenTestTag.ADD_WIDGET).assertDoesNotExist()
     }
 }

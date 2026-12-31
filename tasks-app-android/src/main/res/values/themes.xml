@@ -42,4 +42,10 @@
         <item name="android:windowActionBar">false</item>
         <item name="android:windowContentOverlay">@null</item>
     </style>
+
+    <!-- The home screen stays visible behind the task editor. -->
+    <style name="Theme.TasksApp.Translucent">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+    </style>
 </resources>

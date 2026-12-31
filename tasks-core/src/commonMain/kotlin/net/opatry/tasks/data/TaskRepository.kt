@@ -332,14 +332,27 @@ class TaskRepository(
     /** @return `true` when the task is now completed, `false` when it is reopened. */
     suspend fun toggleTaskCompletionState(taskId: Long): Boolean = applyChange { now ->
         val taskEntity = requireNotNull(taskDao.getById(taskId)) { "Invalid task id $taskId" }
-        val updatedTaskEntity = if (taskEntity.isCompleted) {
-            reopenTask(taskEntity, now)
-        } else {
+        updateTaskCompletion(taskEntity, isCompleted = !taskEntity.isCompleted, now)
+    }
+
+    /** Unlike [toggleTaskCompletionState], a task already completed is left as is: asking twice never reopens it. */
+    suspend fun completeTask(taskId: Long) = applyChange { now ->
+        val taskEntity = requireNotNull(taskDao.getById(taskId)) { "Invalid task id $taskId" }
+        if (!taskEntity.isCompleted) {
+            updateTaskCompletion(taskEntity, isCompleted = true, now)
+        }
+    }
+
+    /** @return `true` when the task is now completed, `false` when it is reopened. */
+    private suspend fun updateTaskCompletion(taskEntity: TaskEntity, isCompleted: Boolean, now: Instant): Boolean {
+        val updatedTaskEntity = if (isCompleted) {
             completeTask(taskEntity, now)
+        } else {
+            reopenTask(taskEntity, now)
         }
         taskDao.upsert(updatedTaskEntity)
         pendingChangeRecorder.recordTaskCompletion(taskEntity, updatedTaskEntity.isCompleted, now)
-        updatedTaskEntity.isCompleted
+        return updatedTaskEntity.isCompleted
     }
 
     /** Same as Google Tasks, subtasks are completed alongside their parent and tasks keep their position. */

@@ -33,6 +33,9 @@ import net.opatry.tasks.app.di.platformModule
 import net.opatry.tasks.app.di.reviewModule
 import net.opatry.tasks.app.di.tasksAppModule
 import net.opatry.tasks.app.di.utilModule
+import net.opatry.tasks.app.widget.TaskWidgetUpdater
+import net.opatry.tasks.app.widget.widgetModule
+import org.koin.android.ext.android.get
 import org.koin.android.ext.koin.androidContext
 import org.koin.androix.startup.KoinStartup
 import org.koin.core.annotation.KoinExperimentalAPI
@@ -58,6 +61,7 @@ open class TasksApplication : Application(), KoinStartup {
             tasksAppModule,
             appUpdateModule,
             reviewModule,
+            widgetModule,
         )
     }
 
@@ -65,5 +69,6 @@ open class TasksApplication : Application(), KoinStartup {
         super.onCreate()
 
         initNetworkMonitor(this)
+        get<TaskWidgetUpdater>().start()
     }
 }

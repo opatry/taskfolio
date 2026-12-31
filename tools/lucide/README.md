@@ -14,4 +14,7 @@ visible: dots get a wider one. Both widths are at the top of `icons.mjs`: change
 Dots are found from their shape: a line too short to be seen, of which only the round caps show, or a circle of radius 1
 at most.
 
+The home screen widget can't use `:lucide-icons`: its icons are Android drawables, `ic_widget_*.xml` in
+`tasks-app-android`, which this script doesn't update. Keep the same widths there.
+
 Requirements: Node, and a network access to add icons.
