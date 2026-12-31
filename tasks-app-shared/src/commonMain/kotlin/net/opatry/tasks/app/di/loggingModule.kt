@@ -28,9 +28,7 @@ import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.bind
 import org.koin.dsl.module
 
+/** Default logging, on the console. Android uses its own module instead. */
 val loggingModule = module {
-    // TODO replace with a more sophisticated logger (standard & KMP compatible ideally)
-    //  On Android, should also log in Firebase Crashlytics
-    //  see #118
     singleOf(::PrintLogger) bind Logger::class
 }

@@ -24,10 +24,10 @@ package net.opatry.tasks.app
 
 import android.app.Application
 import net.opatry.network.initNetworkMonitor
+import net.opatry.tasks.app.di.androidLoggingModule
 import net.opatry.tasks.app.di.appUpdateModule
 import net.opatry.tasks.app.di.authModule
 import net.opatry.tasks.app.di.dataModule
-import net.opatry.tasks.app.di.loggingModule
 import net.opatry.tasks.app.di.networkModule
 import net.opatry.tasks.app.di.platformModule
 import net.opatry.tasks.app.di.tasksAppModule
@@ -49,7 +49,7 @@ open class TasksApplication : Application(), KoinStartup {
         androidContext(this@TasksApplication)
         modules(
             utilModule,
-            loggingModule,
+            androidLoggingModule(BuildConfig.DEBUG),
             platformModule(target),
             dataModule,
             authModule(GCP_CLIENT_ID),

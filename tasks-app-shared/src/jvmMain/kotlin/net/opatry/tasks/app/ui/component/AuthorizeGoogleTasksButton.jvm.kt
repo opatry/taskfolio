@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import net.opatry.google.auth.GoogleAuthenticator
 import net.opatry.google.tasks.TasksScopes
+import net.opatry.logging.Logger
 import net.opatry.tasks.resources.Res
 import net.opatry.tasks.resources.onboarding_screen_authorize_cta
 import org.jetbrains.compose.resources.stringResource
@@ -57,6 +58,7 @@ actual fun AuthorizeGoogleTasksButton(
     val uriHandler = LocalUriHandler.current
     val coroutineScope = rememberCoroutineScope()
     val authenticator = koinInject<GoogleAuthenticator>()
+    val logger = koinInject<Logger>()
     var ongoingAuth by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -76,6 +78,7 @@ actual fun AuthorizeGoogleTasksButton(
                         val oauthToken = authenticator.getToken(authCode)
                         onSuccess(oauthToken)
                     } catch (e: Exception) {
+                        logger.logError("Can't authorize Google Tasks", e)
                         error = e.message
                         ongoingAuth = false
                     }

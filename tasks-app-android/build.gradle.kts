@@ -169,6 +169,7 @@ dependencies {
     implementation(project(":google:oauth"))
     implementation(project(":google:tasks"))
     implementation(project(":tasks-app-shared"))
+    implementation(project(":tasks-core"))
 
     debugImplementation(libs.androidx.ui.test.manifest)
 
@@ -181,9 +182,6 @@ dependencies {
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.espresso) {
         because("the version brought by Compose crashes on API 37")
-    }
-    androidTestImplementation(project(":tasks-core")) {
-        because("the store screenshots are captured with tasks written to the local database")
     }
 }
 
