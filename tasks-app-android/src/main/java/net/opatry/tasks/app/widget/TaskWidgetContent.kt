@@ -24,6 +24,7 @@ package net.opatry.tasks.app.widget
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
@@ -65,6 +66,8 @@ import androidx.glance.unit.ColorProvider
 import net.opatry.tasks.app.MainActivity
 import net.opatry.tasks.app.R
 import net.opatry.tasks.app.presentation.model.DateRange
+import net.opatry.tasks.app.presentation.model.TaskId
+import net.opatry.tasks.app.presentation.model.TaskListId
 import net.opatry.tasks.app.presentation.model.TaskListUIModel
 import net.opatry.tasks.app.presentation.model.TaskUIModel
 
@@ -110,7 +113,7 @@ internal fun TaskWidgetContent(state: TaskWidgetState) {
                     description = context.getString(R.string.widget_all_tasks_complete_description),
                 )
 
-                else -> RemainingTasks(taskList.allRemainingTasks)
+                else -> RemainingTasks(taskList.id, taskList.allRemainingTasks)
             }
             if (taskList != null && !state.isChoosingTaskList) {
                 NewTaskButton(taskList)
@@ -224,22 +227,22 @@ private fun TaskLists(taskLists: List<TaskListUIModel>, shownTaskList: TaskListU
 }
 
 @Composable
-private fun RemainingTasks(tasks: List<TaskUIModel.Todo>) {
+private fun RemainingTasks(taskListId: TaskListId, tasks: List<TaskUIModel.Todo>) {
     LazyColumn(GlanceModifier.fillMaxSize()) {
-        items(tasks, itemId = { it.id.value }) { task -> TaskRow(task) }
+        items(tasks, itemId = { it.id.value }) { task -> TaskRow(taskListId, task) }
         // the last task can be scrolled above the button
         item { Spacer(GlanceModifier.height(NewTaskButtonSize + NewTaskButtonMargin * 2)) }
     }
 }
 
 @Composable
-private fun TaskRow(task: TaskUIModel.Todo) {
+private fun TaskRow(taskListId: TaskListId, task: TaskUIModel.Todo) {
     val context = LocalContext.current
     Row(
         GlanceModifier
             .fillMaxWidth()
             .padding(start = 4.dp, end = 16.dp)
-            .clickable(actionStartActivity(context.appIntent())),
+            .clickable(actionStartActivity(context.openTaskIntent(taskListId, task.id))),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (task.indent > 0) {
@@ -341,3 +344,17 @@ private fun Icon(
 /** Same as from the launcher, the app is brought back as it was left. */
 private fun Context.appIntent(): Intent =
     packageManager.getLaunchIntentForPackage(packageName) ?: Intent(this, MainActivity::class.java)
+
+/** Opens the app on the task list of the task, scrolled to the task. */
+private fun Context.openTaskIntent(taskListId: TaskListId, taskId: TaskId): Intent =
+    appIntent().apply {
+        // a data URI tells the clicks apart, extras alone would share one PendingIntent between the rows
+        data = Uri.parse("$OPEN_TASK_URI_SCHEME://task/${taskListId.value}/${taskId.value}")
+        putExtra(OPEN_TASK_LIST_ID_EXTRA, taskListId.value)
+        putExtra(OPEN_TASK_ID_EXTRA, taskId.value)
+    }
+
+/** Extras of the intent that opens a task from the widget, read back by the app. */
+internal const val OPEN_TASK_LIST_ID_EXTRA = "net.opatry.tasks.app.extra.OPEN_TASK_LIST_ID"
+internal const val OPEN_TASK_ID_EXTRA = "net.opatry.tasks.app.extra.OPEN_TASK_ID"
+internal const val OPEN_TASK_URI_SCHEME = "taskfolio"

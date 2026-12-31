@@ -22,6 +22,7 @@
 
 package net.opatry.tasks.app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -48,6 +49,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import net.opatry.tasks.app.platform.AndroidUriHandler
 import net.opatry.tasks.app.presentation.LanguageViewModel
+import net.opatry.tasks.app.presentation.model.TaskId
+import net.opatry.tasks.app.presentation.model.TaskListId
 import net.opatry.tasks.app.presentation.TaskListsViewModel
 import net.opatry.tasks.app.presentation.ThemeViewModel
 import net.opatry.tasks.app.presentation.UserState
@@ -64,6 +67,8 @@ import net.opatry.tasks.app.update.AppUpdatePrompt
 import net.opatry.tasks.app.update.AppUpdateViewModel
 import net.opatry.tasks.app.util.readText
 import net.opatry.tasks.app.widget.HomeScreenWidget
+import net.opatry.tasks.app.widget.OPEN_TASK_ID_EXTRA
+import net.opatry.tasks.app.widget.OPEN_TASK_LIST_ID_EXTRA
 import org.koin.android.ext.android.inject
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -73,10 +78,15 @@ private const val PLAY_STORE_URL = "https://play.google.com/store/apps/details?i
 class MainActivity : AppCompatActivity() {
     private val homeScreenWidget: HomeScreenWidget by inject()
 
+    /** A task to open, asked by the widget, consumed once its task list is opened. */
+    private var pendingOpenTask by mutableStateOf<OpenTaskRequest?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         enableEdgeToEdge()
+
+        pendingOpenTask = intent.toOpenTaskRequest()
 
         setContent {
             val uriHandler = remember { AndroidUriHandler(this) }
@@ -143,6 +153,12 @@ class MainActivity : AppCompatActivity() {
                                         assets.readText("licenses_android.json")
                                     }
                                     val tasksViewModel = koinViewModel<TaskListsViewModel>()
+                                    LaunchedEffect(pendingOpenTask) {
+                                        pendingOpenTask?.let { request ->
+                                            tasksViewModel.openTask(request.taskListId, request.taskId)
+                                            pendingOpenTask = null
+                                        }
+                                    }
                                     TasksApp(settingsApp, userViewModel, tasksViewModel, snackbarHostState)
                                     val isAppUpdateIdle by appUpdateViewModel.isIdle.collectAsStateWithLifecycle()
                                     ReviewPrompt(tasksViewModel, isBlocked = !isAppUpdateIdle)
@@ -158,4 +174,21 @@ class MainActivity : AppCompatActivity() {
             }
         }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.toOpenTaskRequest()?.let { pendingOpenTask = it }
+    }
+}
+
+/** A task asked by the widget, with the task list it belongs to. */
+private data class OpenTaskRequest(val taskListId: TaskListId, val taskId: TaskId)
+
+private fun Intent.toOpenTaskRequest(): OpenTaskRequest? {
+    if (!hasExtra(OPEN_TASK_LIST_ID_EXTRA) || !hasExtra(OPEN_TASK_ID_EXTRA)) return null
+    return OpenTaskRequest(
+        taskListId = TaskListId(getLongExtra(OPEN_TASK_LIST_ID_EXTRA, -1)),
+        taskId = TaskId(getLongExtra(OPEN_TASK_ID_EXTRA, -1)),
+    )
 }

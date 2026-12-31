@@ -37,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import net.opatry.tasks.app.presentation.model.TaskId
 import net.opatry.tasks.app.presentation.model.TaskListUIModel
 import net.opatry.tasks.app.ui.component.TaskListScaffoldTestTag.ADD_TASK_FAB
 import net.opatry.tasks.app.ui.tooling.TaskfolioThemedPreview
@@ -63,6 +64,8 @@ fun TaskListScaffold(
     onTaskAction: (TaskAction) -> Unit = {},
     isRefreshing: Boolean = false,
     onRefresh: () -> Unit = {},
+    scrollToTaskId: TaskId? = null,
+    onScrolledToTask: () -> Unit = {},
 ) {
     Scaffold(
         topBar = {
@@ -91,6 +94,8 @@ fun TaskListScaffold(
                 onDeleteList = onDeleteList,
                 onRepairList = onRepairList,
                 onTaskAction = onTaskAction,
+                scrollToTaskId = scrollToTaskId,
+                onScrolledToTask = onScrolledToTask,
             )
         }
     }
