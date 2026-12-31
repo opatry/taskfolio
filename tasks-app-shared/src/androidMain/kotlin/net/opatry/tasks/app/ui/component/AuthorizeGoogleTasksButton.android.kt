@@ -102,6 +102,7 @@ actual fun AuthorizeGoogleTasksButton(
             }
         } else {
             logger.logInfo("Google Tasks authorization not granted (result code ${result.resultCode})")
+            ongoingAuth = false
         }
     }
 
