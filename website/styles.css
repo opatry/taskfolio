@@ -61,6 +61,14 @@ figcaption {
   font-size: .8em;
 }
 
+/* Same font as the pictures of the Google Play listing. */
+h1, h2, h3, h4, h5, h6 {
+  font-family: Poppins, sans-serif;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -.025em;
+}
+
 h1 {
   font-size: 4em;
   transition: font-size 0.3s ease;
