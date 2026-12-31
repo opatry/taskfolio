@@ -15,6 +15,7 @@ shows both listings as they would be uploaded. Then `_ci/playstore.sh` publishes
 | Captions and order of the screenshots | `captions.json` (`\n` breaks the line) |
 | Phones, colours, layout of the screenshots | `templates/screenshots.html` |
 | Feature graphic | `templates/feature-graphic.html` |
+| App icon | `tools/icons` (see its `README.md`) |
 | Background pattern | `folds.mjs`, and its size and seed in `generate.mjs` |
 | Tasks shown in the app | `StoreContent.kt` in `tasks-app-android/src/androidTest` |
 | Screens captured | `StoreScreenCaptureTest.kt`, same place |

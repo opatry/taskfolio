@@ -29,7 +29,7 @@ import Github
 import LucideIcons
 import ShieldCheck
 import SquareArrowOutUpRight
-import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,7 +37,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -54,16 +53,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import net.opatry.tasks.app.ui.component.MyBackHandler
-import net.opatry.tasks.app.ui.icon.CheckCircle
-import net.opatry.tasks.app.ui.icon.MaterialSymbols
 import net.opatry.tasks.app.ui.tooling.TaskfolioThemedPreview
 import net.opatry.tasks.resources.Res
 import net.opatry.tasks.resources.about_screen_app_version_subtitle
@@ -71,6 +66,8 @@ import net.opatry.tasks.resources.about_screen_credits_item
 import net.opatry.tasks.resources.about_screen_github_item
 import net.opatry.tasks.resources.about_screen_privacy_policy_item
 import net.opatry.tasks.resources.about_screen_website_item
+import net.opatry.tasks.resources.app_icon
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
@@ -170,23 +167,15 @@ internal fun AboutScreenTopAppBar(appName: String, appVersion: String) {
 
 @Composable
 private fun AppIcon() {
-    // TODO app icon in compose res
-    Box(
+    Image(
+        painterResource(Res.drawable.app_icon),
+        null,
         Modifier
             .padding(8.dp)
             .heightIn(min = 24.dp, max = 48.dp)
             .aspectRatio(1f)
-            .clip(MaterialTheme.shapes.medium)
-            .background(Color(0xFF023232)),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            MaterialSymbols.CheckCircle,
-            null,
-            Modifier.fillMaxSize(.7f),
-            tint = Color(0xFF81FFDE)
-        )
-    }
+            .clip(MaterialTheme.shapes.medium),
+    )
 }
 
 @Composable
