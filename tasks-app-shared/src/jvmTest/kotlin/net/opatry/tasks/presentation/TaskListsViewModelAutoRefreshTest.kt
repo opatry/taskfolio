@@ -35,6 +35,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import net.opatry.logging.Logger
 import net.opatry.tasks.app.presentation.TaskListsViewModel
+import net.opatry.tasks.app.presentation.model.TaskListId
 import net.opatry.tasks.data.util.InMemoryGoogleTasks
 import net.opatry.tasks.data.util.runTaskRepositoryTest
 import net.opatry.test.MainDispatcherRule
@@ -45,9 +46,14 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class, ExperimentalAtomicApi::class)
 class TaskListsViewModelAutoRefreshTest {
@@ -115,6 +121,126 @@ class TaskListsViewModelAutoRefreshTest {
             viewModel.enableAutoRefresh(true)
             awaitSync(2)
             viewModel.enableAutoRefresh(false)
+        }
+    }
+
+    private class AdjustableClock : Clock {
+        @Volatile
+        var now = Instant.parse("2026-01-01T00:00:00Z")
+        override fun now() = now
+    }
+
+    private val threeTaskLists = InMemoryGoogleTasks()
+        .seedTaskList("A")
+        .seedTaskList("B")
+        .seedTaskList("C")
+
+    /** Requests of the next sync, supposed to be finished once nothing is requested for a while. */
+    private suspend fun InMemoryGoogleTasks.Connection.awaitRequests(alreadySent: Int = 0): List<String> =
+        withContext(Dispatchers.Default) {
+            withTimeout(5.seconds) {
+                var count = alreadySent
+                while (requests.size == alreadySent || requests.size != count) {
+                    count = requests.size
+                    delay(300.milliseconds)
+                }
+            }
+            requests.drop(alreadySent)
+        }
+
+    private val fullSync = listOf("tasklists.list", "tasks.list", "tasks.list", "tasks.list")
+
+    @Test
+    fun `periodic refresh only requests what might have changed`() {
+        val connection = threeTaskLists.connect()
+
+        runTaskRepositoryTest(connection) { repository ->
+            val viewModel = TaskListsViewModel(mock<Logger>(), repository, 1.seconds)
+            viewModel.enableAutoRefresh(true)
+            assertEquals(fullSync, connection.awaitRequests())
+
+            assertEquals(listOf("tasklists.list"), connection.awaitRequests(alreadySent = 4))
+            viewModel.enableAutoRefresh(false)
+        }
+    }
+
+    @Test
+    fun `opening a task list refreshes it without waiting for next period`() {
+        val connection = threeTaskLists.connect()
+
+        runTaskRepositoryTest(connection) { repository ->
+            val viewModel = TaskListsViewModel(mock<Logger>(), repository, 1.hours)
+            viewModel.enableAutoRefresh(true)
+            connection.awaitRequests()
+
+            val taskList = repository.getTaskLists().first().first { it.title == "B" }
+            viewModel.selectTaskList(TaskListId(taskList.id))
+
+            assertEquals(listOf("tasklists.list", "tasks.list"), connection.awaitRequests(alreadySent = 4))
+            viewModel.enableAutoRefresh(false)
+        }
+    }
+
+    @Test
+    fun `everything is refreshed when coming back to the app after a while`() {
+        val connection = threeTaskLists.connect()
+        val clock = AdjustableClock()
+
+        runTaskRepositoryTest(connection) { repository ->
+            val viewModel = TaskListsViewModel(mock<Logger>(), repository, 1.hours, clock)
+            suspend fun leaveThenComeBack(duration: Duration) {
+                viewModel.enableAutoRefresh(false)
+                withContext(Dispatchers.Default) { delay(200.milliseconds) }
+                clock.now += duration
+                viewModel.enableAutoRefresh(true)
+            }
+            viewModel.enableAutoRefresh(true)
+            connection.awaitRequests()
+
+            // opening a menu or a dialog is also seen as leaving the app
+            leaveThenComeBack(5.seconds)
+            assertEquals(listOf("tasklists.list"), connection.awaitRequests(alreadySent = 4))
+
+            leaveThenComeBack(2.minutes)
+            assertEquals(fullSync, connection.awaitRequests(alreadySent = 5))
+            viewModel.enableAutoRefresh(false)
+        }
+    }
+
+    @Test
+    fun `refresh asked by the user refreshes everything`() {
+        val connection = threeTaskLists.connect()
+
+        runTaskRepositoryTest(connection) { repository ->
+            val viewModel = TaskListsViewModel(mock<Logger>(), repository, 1.hours)
+            viewModel.enableAutoRefresh(true)
+            connection.awaitRequests()
+            assertFalse(viewModel.isRefreshing.value)
+
+            viewModel.refresh()
+            assertTrue(viewModel.isRefreshing.value)
+
+            assertEquals(fullSync, connection.awaitRequests(alreadySent = 4))
+            withContext(Dispatchers.Default) {
+                withTimeout(5.seconds) { viewModel.isRefreshing.first { isRefreshing -> !isRefreshing } }
+            }
+            viewModel.enableAutoRefresh(false)
+        }
+    }
+
+    @Test
+    fun `refresh asked by the user ends without any request when signed out`() {
+        val connection = threeTaskLists.connect()
+
+        runTaskRepositoryTest(connection) { repository ->
+            val viewModel = TaskListsViewModel(mock<Logger>(), repository, 1.hours)
+
+            viewModel.refresh()
+
+            withContext(Dispatchers.Default) {
+                withTimeout(5.seconds) { viewModel.isRefreshing.first { isRefreshing -> !isRefreshing } }
+            }
+            assertEquals(emptyList(), connection.requests)
         }
     }
 }

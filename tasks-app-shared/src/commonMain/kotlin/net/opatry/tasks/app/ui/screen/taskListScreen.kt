@@ -70,6 +70,7 @@ fun TaskListsMasterDetail(
 ) {
     val taskLists by viewModel.taskLists.collectAsStateWithLifecycle(null)
     val selectedTaskListId by viewModel.selectedTaskListId.collectAsStateWithLifecycle(null)
+    val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
 
     // need to store a saveable (Serializable/Parcelable) object
     // rememberListDetailPaneScaffoldNavigator, under the hood uses rememberSaveable with it
@@ -159,7 +160,9 @@ fun TaskListsMasterDetail(
                                     onNewTaskList = { onNewTaskList("") },
                                     onItemClick = { taskList ->
                                         viewModel.selectTaskList(taskList.id)
-                                    }
+                                    },
+                                    isRefreshing = isRefreshing,
+                                    onRefresh = viewModel::refresh,
                                 )
 
                                 if (navigator.scaffoldValue.primary == PaneAdaptedValue.Expanded) {

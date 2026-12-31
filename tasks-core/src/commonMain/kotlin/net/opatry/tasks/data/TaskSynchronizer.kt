@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -103,6 +104,17 @@ private val AttemptPeriods = listOf(1.minutes, 2.minutes, 5.minutes, 10.minutes)
 /** @param failureCount number of failures in a row, starting from 1. */
 private fun attemptPeriod(failureCount: Int) = AttemptPeriods[(failureCount - 1).coerceAtMost(AttemptPeriods.lastIndex)]
 
+/** Task lists to fetch even if they don't seem to have changed. */
+private data class FetchRequest(
+    val shouldFetchAll: Boolean = false,
+    val taskListIds: Set<Long> = emptySet(),
+) {
+    operator fun plus(other: FetchRequest) = FetchRequest(
+        shouldFetchAll = shouldFetchAll || other.shouldFetchAll,
+        taskListIds = taskListIds + other.taskListIds,
+    )
+}
+
 /**
  * Reconciles local data with Google Tasks.
  *
@@ -125,9 +137,15 @@ class TaskSynchronizer(
 ) {
     private val mutex = Mutex()
     private val isSendRequested = MutableStateFlow(false)
-    private val isFetchRequested = MutableStateFlow(false)
+    private val fetchRequest = MutableStateFlow<FetchRequest?>(null)
 
-    // both are only modified by the ongoing exchange
+    /**
+     * ETag of task lists when their tasks were last fetched, by local id. Tasks have to be fetched when it's missing.
+     * It changes along with tasks, except when only their title, notes or due date are edited.
+     */
+    private val fetchedETags = mutableMapOf<Long, String>()
+
+    // all are only modified by the ongoing exchange
     private var quotaFailureCount = 0
     private val nextExchangeDate = MutableStateFlow<Instant?>(null)
 
@@ -136,12 +154,25 @@ class TaskSynchronizer(
 
     val hasPendingChanges: Flow<Boolean> = pendingChangeDao.hasAnyAsFlow()
 
-    suspend fun sync() {
-        isFetchRequested.value = true
+    /** Sends local changes, then fetches everything. */
+    suspend fun sync() = sync(FetchRequest(shouldFetchAll = true))
+
+    /**
+     * Sends local changes, then only fetches task lists which changed, to spare requests.
+     * Google Tasks doesn't tell when a task is only edited, it's then up to date after next [sync].
+     *
+     * @param openTaskListId always fetched.
+     */
+    suspend fun syncChanges(openTaskListId: Long?) = sync(FetchRequest(taskListIds = setOfNotNull(openTaskListId)))
+
+    private suspend fun sync(request: FetchRequest) {
+        requestFetch(request)
         var failure: Exception? = null
         processRequests { failure = it }
         failure?.let { throw it }
     }
+
+    private fun requestFetch(request: FetchRequest) = fetchRequest.update { it?.plus(request) ?: request }
 
     /** Sends local changes if possible, remaining ones are sent at next call or next [sync]. */
     suspend fun sendPendingChanges() {
@@ -158,6 +189,7 @@ class TaskSynchronizer(
     suspend fun changeAccount(change: suspend () -> Boolean) {
         mutex.withLock {
             val shouldDiscardChanges = change()
+            fetchedETags.clear()
             if (shouldDiscardChanges) {
                 transactionRunner.runInTransaction {
                     pendingChangeDao.deleteAll()
@@ -175,12 +207,17 @@ class TaskSynchronizer(
             try {
                 isSendRequested.value = false
                 nextExchangeDate.value = null
-                val shouldFetch = isFetchRequested.getAndUpdate { false }
-                if (shouldFetch) {
+                val request = fetchRequest.getAndUpdate { null }
+                if (request != null) {
+                    if (request.shouldFetchAll) {
+                        fetchedETags.clear()
+                    }
+                    fetchedETags -= request.taskListIds
                     transactionRunner.runInTransaction(pendingChangeRecorder::recordMissingCreations)
                 }
-                if (sendAll() && shouldFetch && !fetchAll(onFetchFailure)) {
-                    isFetchRequested.value = true
+                if (sendAll() && request != null && !fetchAll(onFetchFailure)) {
+                    // what remains to be fetched is known
+                    requestFetch(FetchRequest())
                     isSendRequested.value = true
                 }
                 if (nextExchangeDate.value == null) {
@@ -212,6 +249,8 @@ class TaskSynchronizer(
             }
 
             val change = changes.findNextToSend(nowProvider.now()) ?: return true
+            // local data might have to be restored if it's refused
+            fetchedETags -= setOfNotNull(change.taskListLocalId, change.destinationTaskListLocalId)
             try {
                 withContext(Dispatchers.IO) {
                     sendOrRelocate(change, changes)
@@ -654,7 +693,11 @@ class TaskSynchronizer(
 
     // region Fetch remote data
 
-    /** @return `false` if interrupted by a local change, which would have been replaced by outdated remote data. */
+    /**
+     * Fetches task lists, and tasks of the ones which changed since last time.
+     *
+     * @return `false` if interrupted by a local change, which would have been replaced by outdated remote data.
+     */
     private suspend fun fetchAll(onFailure: (Exception) -> Unit): Boolean {
         val changesSetAside = pendingChangeDao.getAll().map(PendingChangeEntity::id).toSet()
         val remoteTaskLists = try {
@@ -697,7 +740,11 @@ class TaskSynchronizer(
         if (!areTaskListsApplied) return false
 
         val remoteTaskIds = mutableMapOf<Long, List<String>>()
-        taskListIds.forEach { (localListId, remoteListId) ->
+        val etags = remoteTaskLists.associate { it.id to it.etag }
+        val changedTaskLists = taskListIds.filter { (localListId, remoteListId) ->
+            fetchedETags[localListId] != etags.getValue(remoteListId)
+        }
+        changedTaskLists.forEach { (localListId, remoteListId) ->
             // TODO deal with showDeleted, showHidden, etc.
             // TODO updatedMin could be used to filter out unchanged tasks since last sync
             //  /!\ this would impact the deleteStaleTasks logic
@@ -730,6 +777,10 @@ class TaskSynchronizer(
                 taskDao.deleteStaleTasks(localListId, remoteIds + changedTaskRemoteIds)
             }
             taskDao.deleteTasksWithoutTaskList(changedTaskRemoteIds)
+
+            remoteTaskIds.keys.forEach { localListId ->
+                fetchedETags[localListId] = etags.getValue(taskListIds.getValue(localListId))
+            }
         }
     }
 

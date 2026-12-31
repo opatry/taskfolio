@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import net.opatry.google.tasks.listAll
 import net.opatry.google.tasks.model.Task
+import net.opatry.google.tasks.model.TaskList
 import net.opatry.tasks.data.TaskRepository
 import net.opatry.tasks.data.TasksAppDatabase
 import net.opatry.tasks.data.model.TaskDataModel
@@ -165,6 +166,8 @@ internal class OtherDevice(private val connection: InMemoryGoogleTasks.Connectio
 
     private suspend fun taskListId(title: String) = taskListsApi.listAll().first { it.title == title }.id
 
+    suspend fun taskListRemoteId(title: String): String = taskListId(title)
+
     private suspend fun findTask(title: String): Pair<String, Task> = taskListsApi.listAll().firstNotNullOf { taskList ->
         tasksApi.listAll(taskList.id, showHidden = true).find { it.title == title }?.let { taskList.id to it }
     }
@@ -179,9 +182,18 @@ internal class OtherDevice(private val connection: InMemoryGoogleTasks.Connectio
         taskList.title + flatten(null)
     }.joinToString(" ")
 
+    /** Titles of tasks by task list title. */
+    suspend fun titles(): Map<String, List<String>> = taskListsApi.listAll().associate { taskList ->
+        taskList.title to tasksApi.listAll(taskList.id, showHidden = true).map(Task::title)
+    }
+
     suspend fun renameTaskList(title: String, newTitle: String) {
         val taskList = taskListsApi.get(taskListId(title))
         taskListsApi.update(taskList.id, taskList.copy(title = newTitle))
+    }
+
+    suspend fun createTaskList(title: String) {
+        taskListsApi.insert(TaskList(title))
     }
 
     suspend fun deleteTaskList(title: String) = taskListsApi.delete(taskListId(title))

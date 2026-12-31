@@ -32,6 +32,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -87,7 +88,14 @@ fun TasksColumn(
 
     when {
         selectedTaskList.isEmpty -> {
-            NoTasksEmptyState()
+            // scrollable to allow pull to refresh
+            LazyColumn(Modifier.fillMaxSize()) {
+                item {
+                    Box(Modifier.fillParentMaxSize()) {
+                        NoTasksEmptyState()
+                    }
+                }
+            }
         }
 
         selectedTaskList.hasBrokenIndentation() -> {

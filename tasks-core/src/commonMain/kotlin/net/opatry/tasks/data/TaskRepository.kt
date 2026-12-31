@@ -208,7 +208,11 @@ class TaskRepository(
             }
         }
 
+    /** @see TaskSynchronizer.sync */
     suspend fun sync() = taskSynchronizer.sync()
+
+    /** @see TaskSynchronizer.syncChanges */
+    suspend fun syncChanges(openTaskListId: Long?) = taskSynchronizer.syncChanges(openTaskListId)
 
     /** Something prevents a local change from being synced, although Google Tasks is reachable. */
     val syncIssues: Flow<SyncIssue> = taskSynchronizer.issues
