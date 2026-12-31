@@ -92,8 +92,8 @@ function idea() {
 
 /** The logo of the Google consent screen: not in the repository, to upload by hand in the Google Cloud console. */
 function google() {
-  const [logo] = draw([square(main, 120)]);
-  save(logo, "tools/icons/build/google-consent-screen.png", { opaque: true });
+  const [logo] = draw([tile(main, 120)]);
+  save(logo, "tools/icons/build/google-consent-screen.png");
 }
 
 /** One 1024 px picture per appearance: Xcode makes the other sizes, and iOS rounds the corners. */
