@@ -40,7 +40,7 @@ import kotlin.time.Duration.Companion.seconds
 private val BroadcastPatience = 8.seconds
 
 /**
- * Changes made from the widget. They are also sent to Google Tasks, which can outlive what asked for them: they run in
+ * Changes made from the widget or the launcher shortcut. They are also sent to Google Tasks, which can outlive what asked for them: they run in
  * [scope], as an interrupted request could have been applied remotely without its response being known.
  */
 class WidgetTaskEditor(
@@ -80,7 +80,7 @@ class WidgetTaskEditor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logger.logError("Error while creating task from widget ($taskListId)", e)
+            logger.logError("Error while creating task from home screen ($taskListId)", e)
             onError()
         }
     }

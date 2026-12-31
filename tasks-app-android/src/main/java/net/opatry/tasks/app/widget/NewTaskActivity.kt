@@ -38,6 +38,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import net.opatry.tasks.app.MainActivity
 import net.opatry.tasks.app.R
 import net.opatry.tasks.app.presentation.asTaskListUIModel
 import net.opatry.tasks.app.presentation.model.TaskListId
@@ -47,7 +48,10 @@ import net.opatry.tasks.app.ui.theme.TaskfolioTheme
 import net.opatry.tasks.data.TaskRepository
 import org.koin.android.ext.android.inject
 
-/** Only the task editor, over the home screen. */
+/**
+ * Only the task editor, over the home screen. The widget tells which list to add the task to, the launcher shortcut
+ * doesn't: it goes to the default list.
+ */
 class NewTaskActivity : AppCompatActivity() {
     private val taskRepository: TaskRepository by inject()
     private val taskEditor: WidgetTaskEditor by inject()
@@ -58,7 +62,11 @@ class NewTaskActivity : AppCompatActivity() {
 
         enableEdgeToEdge()
 
-        val taskListId = TaskListId(intent.getLongExtra(EXTRA_TASK_LIST_ID, -1))
+        val taskListId = if (intent.hasExtra(EXTRA_TASK_LIST_ID)) {
+            TaskListId(intent.getLongExtra(EXTRA_TASK_LIST_ID, -1))
+        } else {
+            null
+        }
 
         setContent {
             val taskListsFlow = remember {
@@ -66,10 +74,22 @@ class NewTaskActivity : AppCompatActivity() {
             }
             val taskLists by taskListsFlow.collectAsStateWithLifecycle(null)
             val loadedTaskLists = taskLists ?: return@setContent
-            val taskList = loadedTaskLists.find { it.id == taskListId }
+            val taskList = if (taskListId == null) {
+                loadedTaskLists.defaultTaskList()
+            } else {
+                loadedTaskLists.find { it.id == taskListId }
+            }
             if (taskList == null) {
-                // deleted since the widget was drawn
-                LaunchedEffect(Unit) { finish() }
+                LaunchedEffect(Unit) {
+                    // no list yet, the app tells how to get started; otherwise, it was deleted since the widget was drawn
+                    if (taskListId == null) {
+                        startActivity(
+                            Intent(this@NewTaskActivity, MainActivity::class.java)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }
+                    finish()
+                }
                 return@setContent
             }
 
@@ -85,6 +105,8 @@ class NewTaskActivity : AppCompatActivity() {
                     task = null,
                     allTaskLists = loadedTaskLists,
                     selectedTaskList = taskList,
+                    // the widget already shows it
+                    showTaskListTitle = taskListId == null,
                     sheetState = sheetState,
                     onDismiss = ::close,
                     onEditDueDate = {},

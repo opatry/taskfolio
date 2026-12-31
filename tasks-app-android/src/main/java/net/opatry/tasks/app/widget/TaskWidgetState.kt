@@ -39,12 +39,15 @@ internal fun taskWidgetState(
     isChoosingTaskList: Boolean,
 ): TaskWidgetState {
     val shownTaskList = taskLists.find { it.id == chosenTaskListId }
-        // only the default list can't be deleted
-        ?: taskLists.find { !it.canDelete }
-        ?: taskLists.firstOrNull()
+        ?: taskLists.defaultTaskList()
     return TaskWidgetState(
         taskLists = taskLists,
         shownTaskList = shownTaskList,
         isChoosingTaskList = isChoosingTaskList && taskLists.isNotEmpty(),
     )
 }
+
+/** The first list when there is no default one, null when there is no list at all. */
+internal fun List<TaskListUIModel>.defaultTaskList(): TaskListUIModel? =
+    // only the default list can't be deleted
+    find { !it.canDelete } ?: firstOrNull()
