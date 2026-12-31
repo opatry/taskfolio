@@ -52,6 +52,7 @@ import net.opatry.logging.Logger
 import net.opatry.tasks.DoneTaskPosition
 import net.opatry.tasks.TodoTaskPosition
 import net.opatry.tasks.app.presentation.model.DateRange
+import net.opatry.tasks.app.presentation.model.SuccessfulAction
 import net.opatry.tasks.app.presentation.model.TaskId
 import net.opatry.tasks.app.presentation.model.TaskListId
 import net.opatry.tasks.app.presentation.model.TaskListUIModel
@@ -174,6 +175,9 @@ class TaskListsViewModel(
     private val _eventFlow = MutableSharedFlow<TaskEvent>()
     val eventFlow = _eventFlow.asSharedFlow()
 
+    private val _successfulActions = MutableSharedFlow<SuccessfulAction>()
+    val successfulActions = _successfulActions.asSharedFlow()
+
     private val autoRefreshIsEnabled = MutableStateFlow(false)
     private var autoRefreshJob: Job? = null
 
@@ -275,6 +279,7 @@ class TaskListsViewModel(
             try {
                 val taskListId = taskRepository.createTaskList(title)
                 _selectedTaskListId.value = TaskListId(taskListId)
+                _successfulActions.emit(SuccessfulAction.TaskListCreated)
             } catch (e: Exception) {
                 logger.logError("Error while creating task list", e)
                 _eventFlow.emit(TaskEvent.Error.TaskList.Create)
@@ -339,6 +344,7 @@ class TaskListsViewModel(
             try {
                 _selectedTaskListId.value = taskListId
                 taskRepository.createTask(taskListId.value, null, title, notes, dueDate?.atStartOfDayIn(TimeZone.UTC))
+                _successfulActions.emit(SuccessfulAction.TaskCreated)
             } catch (e: Exception) {
                 logger.logError("Error while creating task ($taskListId)", e)
                 _eventFlow.emit(TaskEvent.Error.Task.Create)
@@ -356,6 +362,7 @@ class TaskListsViewModel(
                     notes,
                     dueDate?.atStartOfDayIn(TimeZone.UTC)
                 )
+                _successfulActions.emit(SuccessfulAction.TaskCreated)
             } catch (e: Exception) {
                 logger.logError("Error while creating sub task ($taskListId > ${parentTaskId})", e)
                 _eventFlow.emit(TaskEvent.Error.Task.CreateChild)
@@ -392,7 +399,10 @@ class TaskListsViewModel(
     fun toggleTaskCompletionState(taskId: TaskId) {
         viewModelScope.launch {
             try {
-                taskRepository.toggleTaskCompletionState(taskId.value)
+                val isCompleted = taskRepository.toggleTaskCompletionState(taskId.value)
+                if (isCompleted) {
+                    _successfulActions.emit(SuccessfulAction.TaskCompleted)
+                }
             } catch (e: Exception) {
                 logger.logError("Error while toggling task completion state ($taskId)", e)
                 _eventFlow.emit(TaskEvent.Error.Task.ToggleCompletionState)

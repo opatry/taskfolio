@@ -712,7 +712,7 @@
         },
         {
             "uniqueId": "androidx.datastore:datastore",
-            "artifactVersion": "1.2.1",
+            "artifactVersion": "1.3.0",
             "name": "DataStore",
             "description": "Android DataStore - contains the underlying store used by each serialization method along with components that require an Android dependency",
             "developers": [
@@ -729,7 +729,7 @@
         },
         {
             "uniqueId": "androidx.datastore:datastore-core",
-            "artifactVersion": "1.2.1",
+            "artifactVersion": "1.3.0",
             "name": "DataStore Core",
             "description": "Android DataStore Core - contains the underlying store used by each serialization method",
             "developers": [
@@ -746,7 +746,7 @@
         },
         {
             "uniqueId": "androidx.datastore:datastore-core-okio",
-            "artifactVersion": "1.2.1",
+            "artifactVersion": "1.3.0",
             "name": "DataStore Core Okio",
             "description": "Android DataStore Core Okio- contains APIs to use datastore-core in multiplatform via okio",
             "developers": [
@@ -763,7 +763,7 @@
         },
         {
             "uniqueId": "androidx.datastore:datastore-preferences",
-            "artifactVersion": "1.2.1",
+            "artifactVersion": "1.3.0",
             "name": "Preferences DataStore",
             "description": "Android Preferences DataStore",
             "developers": [
@@ -780,7 +780,7 @@
         },
         {
             "uniqueId": "androidx.datastore:datastore-preferences-core",
-            "artifactVersion": "1.2.1",
+            "artifactVersion": "1.3.0",
             "name": "Preferences DataStore Core",
             "description": "Android Preferences DataStore without the Android Dependencies",
             "developers": [
@@ -797,7 +797,7 @@
         },
         {
             "uniqueId": "androidx.datastore:datastore-preferences-external-protobuf",
-            "artifactVersion": "1.2.1",
+            "artifactVersion": "1.3.0",
             "name": "Preferences External Protobuf",
             "description": "Repackaged proto-lite dependency for use by datastore preferences",
             "developers": [
@@ -814,7 +814,7 @@
         },
         {
             "uniqueId": "androidx.datastore:datastore-preferences-proto",
-            "artifactVersion": "1.2.1",
+            "artifactVersion": "1.3.0",
             "name": "Preferences DataStore Proto",
             "description": "Jarjar the generated proto for use by datastore-preferences.",
             "developers": [
@@ -1465,14 +1465,17 @@
         },
         {
             "uniqueId": "androidx.tracing:tracing",
-            "artifactVersion": "1.2.0",
-            "name": "Android Tracing",
+            "artifactVersion": "2.0.1",
+            "name": "Tracing",
             "description": "Android Tracing",
             "developers": [
                 {
                     "name": "The Android Open Source Project"
                 }
             ],
+            "organization": {
+                "name": "The Android Open Source Project"
+            },
             "licenses": [
                 "Apache-2.0"
             ]
@@ -1771,8 +1774,20 @@
         },
         {
             "uniqueId": "com.google.android.play:core-common",
-            "artifactVersion": "2.0.3",
+            "artifactVersion": "2.0.4",
             "name": "core-common",
+            "description": "",
+            "developers": [
+                
+            ],
+            "licenses": [
+                "PCSDKToS"
+            ]
+        },
+        {
+            "uniqueId": "com.google.android.play:review",
+            "artifactVersion": "2.0.2",
+            "name": "review",
             "description": "",
             "developers": [
                 
@@ -3005,6 +3020,20 @@
             "developers": [
                 {
                     "name": "Kotlin Team"
+                }
+            ],
+            "licenses": [
+                "Apache-2.0"
+            ]
+        },
+        {
+            "uniqueId": "org.jetbrains.kotlinx:atomicfu",
+            "artifactVersion": "0.28.0",
+            "name": "atomicfu",
+            "description": "AtomicFU utilities",
+            "developers": [
+                {
+                    "name": "JetBrains Team"
                 }
             ],
             "licenses": [

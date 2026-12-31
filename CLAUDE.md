@@ -14,6 +14,7 @@ This repository is self-contained: it never assumes any other checkout exists on
 - `website/`: Jekyll static site on GitHub Pages.
 - `tools/store/`: generates the Google Play screenshots and feature graphic (see its `README.md`).
 - `tools/icons/`: generates the app icon for every platform (see its `README.md`).
+- `tools/lucide/`: adds icons to `:lucide-icons` and sets their stroke width (see its `README.md`).
 
 ## Commands
 

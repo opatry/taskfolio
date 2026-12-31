@@ -103,4 +103,75 @@ class AppUpdateViewModelTest {
         assertEquals(AppUpdateStep.Restart, viewModel.nextStep.value)
         verify(logger).logError(any(), any<IOException>())
     }
+
+    @Test
+    fun `given no answer from the store yet, then it isn't idle`() {
+        assertEquals(false, viewModel().isIdle.value)
+    }
+
+    @Test
+    fun `given no update, when checking, then it is idle`() {
+        updates.answer = { appUpdateReport(AppUpdateStatus.None) }
+        val viewModel = viewModel()
+
+        viewModel.checkForUpdate()
+
+        assertEquals(true, viewModel.isIdle.value)
+    }
+
+    @Test
+    fun `given a store that can't answer, when checking, then it is idle`() {
+        updates.answer = { throw IOException("offline") }
+        val viewModel = viewModel()
+
+        viewModel.checkForUpdate()
+
+        assertEquals(true, viewModel.isIdle.value)
+    }
+
+    @Test
+    fun `given an offer, then it isn't idle until the app starts again`() {
+        val viewModel = viewModel()
+        viewModel.checkForUpdate()
+        assertEquals(false, viewModel.isIdle.value, "offered")
+
+        viewModel.acceptOffer(hotfix)
+        assertEquals(false, viewModel.isIdle.value, "prompt of the store")
+
+        viewModel.checkForUpdate()
+        assertEquals(false, viewModel.isIdle.value, "dismissed")
+
+        // the activity was closed and opened again, offline
+        updates.answer = { throw IOException("offline") }
+        val newViewModel = viewModel()
+        newViewModel.checkForUpdate()
+        assertEquals(false, newViewModel.isIdle.value, "activity opened again")
+    }
+
+    @Test
+    fun `given an update downloading since a previous launch, when checking, then it isn't idle`() {
+        updates.answer = { appUpdateReport(AppUpdateStatus.InProgress) }
+        val viewModel = viewModel()
+
+        viewModel.checkForUpdate()
+        assertEquals(false, viewModel.isIdle.value)
+
+        updates.answer = { throw IOException("offline") }
+        viewModel.checkForUpdate()
+        assertEquals(false, viewModel.isIdle.value, "later check failed")
+    }
+
+    @Test
+    fun `given an idle app, when a download finishes, then it isn't idle until restarted`() = runTest {
+        updates.answer = { appUpdateReport(AppUpdateStatus.None) }
+        val viewModel = viewModel()
+        viewModel.checkForUpdate()
+
+        updates.downloads.emit(Unit)
+        assertEquals(false, viewModel.isIdle.value)
+
+        updates.answer = { appUpdateReport(AppUpdateStatus.Downloaded) }
+        viewModel.checkForUpdate()
+        assertEquals(false, viewModel.isIdle.value)
+    }
 }

@@ -29,6 +29,7 @@ import Github
 import LucideIcons
 import ShieldCheck
 import SquareArrowOutUpRight
+import Star
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -65,6 +66,7 @@ import net.opatry.tasks.resources.about_screen_app_version_subtitle
 import net.opatry.tasks.resources.about_screen_credits_item
 import net.opatry.tasks.resources.about_screen_github_item
 import net.opatry.tasks.resources.about_screen_privacy_policy_item
+import net.opatry.tasks.resources.about_screen_rate_item
 import net.opatry.tasks.resources.about_screen_website_item
 import net.opatry.tasks.resources.app_icon
 import org.jetbrains.compose.resources.painterResource
@@ -72,9 +74,11 @@ import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 
 
+/** @property storeUrl where the app can be rated, if it comes from a store. */
 data class AboutApp(
     val name: String,
     val version: String,
+    val storeUrl: String? = null,
     val aboutLibrariesJsonProvider: suspend () -> String
 )
 
@@ -105,7 +109,7 @@ fun AboutScreen(aboutApp: AboutApp) {
     ) { innerPadding ->
         Box(Modifier.padding(innerPadding)) {
             when (currentDestination) {
-                AboutScreenDestination.About -> AboutScreenContent { destination ->
+                AboutScreenDestination.About -> AboutScreenContent(aboutApp.storeUrl) { destination ->
                     currentDestination = destination
                 }
 
@@ -120,7 +124,7 @@ private const val TASKFOLIO_GITHUB_URL = "https://github.com/opatry/taskfolio"
 private const val TASKFOLIO_PRIVACY_POLICY_URL = "https://opatry.github.io/taskfolio/privacy-policy"
 
 @Composable
-fun AboutScreenContent(onNavigate: (AboutScreenDestination) -> Unit) {
+fun AboutScreenContent(storeUrl: String?, onNavigate: (AboutScreenDestination) -> Unit) {
     val uriHandler = LocalUriHandler.current
 
     LazyColumn {
@@ -132,6 +136,13 @@ fun AboutScreenContent(onNavigate: (AboutScreenDestination) -> Unit) {
         item {
             AboutExternalLink(stringResource(Res.string.about_screen_github_item), LucideIcons.Github) {
                 uriHandler.openUri(TASKFOLIO_GITHUB_URL)
+            }
+        }
+        if (storeUrl != null) {
+            item {
+                AboutExternalLink(stringResource(Res.string.about_screen_rate_item), LucideIcons.Star) {
+                    uriHandler.openUri(storeUrl)
+                }
             }
         }
         item {
@@ -202,6 +213,7 @@ private fun AboutScreenPreview() {
             AboutApp(
                 name = "Taskfolio",
                 version = "1.2.0",
+                storeUrl = "https://store",
                 aboutLibrariesJsonProvider = suspend { "" }
             ),
         )

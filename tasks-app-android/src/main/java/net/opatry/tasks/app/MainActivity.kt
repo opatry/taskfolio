@@ -37,6 +37,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import net.opatry.tasks.app.presentation.TaskListsViewModel
 import net.opatry.tasks.app.presentation.UserState
 import net.opatry.tasks.app.presentation.UserViewModel
+import net.opatry.tasks.app.ui.ReviewPrompt
 import net.opatry.tasks.app.ui.TasksApp
 import net.opatry.tasks.app.ui.component.AuthorizeGoogleTasksButton
 import net.opatry.tasks.app.ui.component.LoadingPane
@@ -44,9 +45,12 @@ import net.opatry.tasks.app.ui.screen.AboutApp
 import net.opatry.tasks.app.ui.screen.AuthorizationScreen
 import net.opatry.tasks.app.ui.theme.TaskfolioTheme
 import net.opatry.tasks.app.update.AppUpdatePrompt
+import net.opatry.tasks.app.update.AppUpdateViewModel
 import net.opatry.tasks.app.util.readText
 import org.koin.compose.viewmodel.koinViewModel
 
+// not the current application id, the `dev` flavor isn't on Google Play
+private const val PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=net.opatry.tasks.app"
 
 class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -65,7 +69,8 @@ class MainActivity : AppCompatActivity() {
             }
 
             val snackbarHostState = remember { SnackbarHostState() }
-            AppUpdatePrompt(snackbarHostState)
+            val appUpdateViewModel = koinViewModel<AppUpdateViewModel>()
+            AppUpdatePrompt(snackbarHostState, appUpdateViewModel)
 
             TaskfolioTheme {
                 Surface(Modifier.statusBarsPadding()) {
@@ -76,12 +81,15 @@ class MainActivity : AppCompatActivity() {
                         is UserState.SignedIn -> {
                             val aboutApp = AboutApp(
                                 name = getString(R.string.app_name),
-                                version = "${BuildConfig.VERSION_NAME}.${BuildConfig.VERSION_CODE}"
+                                version = "${BuildConfig.VERSION_NAME}.${BuildConfig.VERSION_CODE}",
+                                storeUrl = PLAY_STORE_URL,
                             ) {
                                 assets.readText("licenses_android.json")
                             }
                             val tasksViewModel = koinViewModel<TaskListsViewModel>()
                             TasksApp(aboutApp, userViewModel, tasksViewModel, snackbarHostState)
+                            val isAppUpdateIdle by appUpdateViewModel.isIdle.collectAsStateWithLifecycle()
+                            ReviewPrompt(tasksViewModel, isBlocked = !isAppUpdateIdle)
                         }
 
                         UserState.Newcomer -> AuthorizationScreen(userViewModel::skipSignIn) {

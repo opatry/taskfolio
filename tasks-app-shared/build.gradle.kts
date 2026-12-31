@@ -80,6 +80,9 @@ kotlin {
             implementation(libs.androidx.activity.compose)
 
             implementation(libs.play.services.auth)
+            implementation(libs.play.review)
+            implementation(libs.androidx.datastore.preferences)
+            implementation(libs.kotlinx.coroutines.play.services)
 
             // FIXME debug deps?
             implementation(libs.androidx.ui.tooling)
