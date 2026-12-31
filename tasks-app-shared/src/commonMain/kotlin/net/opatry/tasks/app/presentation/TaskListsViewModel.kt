@@ -38,8 +38,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -209,13 +210,13 @@ class TaskListsViewModel(
      * An ongoing sync isn't interrupted, it could lose the response of a request already applied remotely.
      */
     private suspend fun autoRefresh() {
-        var isBack = true
         while (true) {
+            val isBack = !autoRefreshIsEnabled.value
             autoRefreshIsEnabled.first { isEnabled -> isEnabled }
             val openTaskListId = _selectedTaskListId.value
             try {
                 val lastFullRefreshDate = lastFullRefreshDate
-                if (isBack && (lastFullRefreshDate == null || clock.now() - lastFullRefreshDate >= FullRefreshMinPeriod)) {
+                if (lastFullRefreshDate == null || (isBack && clock.now() - lastFullRefreshDate >= FullRefreshMinPeriod)) {
                     syncAll()
                 } else {
                     taskRepository.syncChanges(openTaskListId?.value)
@@ -228,13 +229,11 @@ class TaskListsViewModel(
                 // For now, do not notify user, it might flood the UI if network is unreachable
                 // see #114 + #115
             }
-            // wait for next period unless disabled, or a task list is opened, in the meantime
-            isBack = withTimeoutOrNull(autoRefreshPeriod) {
-                combine(autoRefreshIsEnabled, _selectedTaskListId) { isEnabled, taskListId ->
-                    val isOpened = taskListId != null && taskListId != openTaskListId
-                    (!isEnabled).takeIf { !isEnabled || isOpened }
-                }.firstOrNull { it != null }
-            } ?: false
+            withTimeoutOrNull(autoRefreshPeriod) {
+                val isPaused = autoRefreshIsEnabled.filter { isEnabled -> !isEnabled }
+                val isTaskListOpened = _selectedTaskListId.filter { it != null && it != openTaskListId }
+                merge(isPaused, isTaskListOpened).first()
+            }
         }
     }
 
