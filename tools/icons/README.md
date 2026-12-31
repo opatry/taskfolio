@@ -17,6 +17,8 @@ node tools/store/generate.mjs graphic     # the feature graphic also shows the i
 | `store` | Icon of the Google Play listing |
 | `desktop` | `icon.icns` (macOS), `icon.ico` (Windows), `icon.png` (Linux), and the icons of the window |
 | `web` | Favicon and icons of the website, and favicon of the page that ends the Google sign-in |
+| `idea` | Icon of the project in IntelliJ IDEA and Android Studio |
+| `google` | `build/google-consent-screen.png`, not committed: upload it in the Google Cloud console, under Branding |
 | `ios` | `AppIcon` and `AppIcon.dev`, with their dark and tinted versions. Skipped until `tasks-app-ios` is there |
 
 Up to 32 px, the ring would blur: the icon becomes the check alone, on a plain tile.

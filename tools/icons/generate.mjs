@@ -2,7 +2,7 @@
 // Writes every icon of the project from drawing.mjs.
 //
 //   node tools/icons/generate.mjs             # everything
-//   node tools/icons/generate.mjs android     # only some steps: android, shared, store, desktop, web, ios
+//   node tools/icons/generate.mjs android     # only some steps: android, shared, store, desktop, web, idea, google, ios
 //
 // Requires Google Chrome (override with CHROME=), ImageMagick, and macOS for the icon of the macOS app.
 import { execFileSync } from "node:child_process";
@@ -16,7 +16,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const chrome = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const { main } = flavors;
 
-const steps = { android, shared, store, desktop, web, ios };
+const steps = { android, shared, store, desktop, web, idea, google, ios };
 const wanted = process.argv.slice(2);
 for (const step of wanted) if (!steps[step]) throw new Error(`unknown step "${step}", expected: ${Object.keys(steps).join(", ")}`);
 
@@ -77,6 +77,21 @@ function web() {
   const [icon, maskable] = draw([tile(main, 512), square(main, 512, 84)]);
   save(icon, "website/icon.png");
   save(maskable, "website/icon-maskable.png", { opaque: true });
+}
+
+/** The project in the lists of IntelliJ IDEA and Android Studio, always shown small. */
+function idea() {
+  write(".idea/icon.svg", `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 16 16">
+  <rect width="16" height="16" rx="3.5" fill="${main.tile}"/>
+  <path fill="${main.mark}" d="${smallCheckPath}"/>
+</svg>
+`);
+}
+
+/** The logo of the Google consent screen: not in the repository, to upload by hand in the Google Cloud console. */
+function google() {
+  const [logo] = draw([square(main, 120)]);
+  save(logo, "tools/icons/build/google-consent-screen.png", { opaque: true });
 }
 
 /** One 1024 px picture per appearance: Xcode makes the other sizes, and iOS rounds the corners. */
