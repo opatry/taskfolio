@@ -168,7 +168,7 @@ aboutLibraries {
     }
     license {
         strictMode = StrictMode.FAIL
-        allowedLicenses.addAll("Apache-2.0", "asdkl", "MIT", "EPL-1.0", "BSD-3-Clause", "PCSDKToS")
+        allowedLicenses.addAll("Apache-2.0", "asdkl", "MIT", "EPL-1.0", "BSD-3-Clause")
     }
     library {
         duplicationMode = DuplicateMode.MERGE
