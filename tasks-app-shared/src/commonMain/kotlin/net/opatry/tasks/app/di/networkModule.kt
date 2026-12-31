@@ -90,11 +90,11 @@ val networkModule = module {
             }
             install(HttpCache)
             install(Auth) {
-                // TODO handle 401 (clear storage)
                 providers += StoredTokenAuthProvider(
                     credentialsStorage = get(),
                     nowProvider = get(),
                     logger = get(),
+                    signInExpiration = get(),
                     getAuthenticator = { get() },
                 )
             }

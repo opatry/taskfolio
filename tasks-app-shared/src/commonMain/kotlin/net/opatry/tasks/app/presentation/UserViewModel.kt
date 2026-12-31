@@ -36,6 +36,7 @@ import net.opatry.logging.Logger
 import net.opatry.tasks.CredentialsStorage
 import net.opatry.tasks.NowProvider
 import net.opatry.tasks.TokenCache
+import net.opatry.tasks.app.auth.SignInExpiration
 import net.opatry.tasks.data.TaskRepository
 import net.opatry.tasks.data.UserDao
 import net.opatry.tasks.data.entity.UserEntity
@@ -70,6 +71,7 @@ class UserViewModel(
     private val userInfoApi: UserInfoApi,
     private val nowProvider: NowProvider,
     private val taskRepository: TaskRepository,
+    private val signInExpiration: SignInExpiration,
 ) : ViewModel() {
 
     /** These changes are lost when signing out. */
@@ -78,6 +80,16 @@ class UserViewModel(
 
     private val _state = MutableStateFlow<UserState?>(null)
     val state = _state.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            // the account is remembered, unsent changes must not go to another one at next sign in
+            signInExpiration.events.collect { _state.value = UserState.Unsigned }
+        }
+    }
+
+    private suspend fun hasCredentials(): Boolean =
+        credentialsStorage.load()?.let { !it.accessToken.isNullOrEmpty() || !it.refreshToken.isNullOrEmpty() } == true
 
     private suspend fun fetchUserInfo(): UserInfo? {
         return try {
@@ -145,7 +157,7 @@ class UserViewModel(
             val currentUser = userDao.getCurrentUser()
             _state.value = when {
                 currentUser == null -> UserState.Newcomer
-                currentUser.remoteId == null -> UserState.Unsigned
+                currentUser.remoteId == null || !hasCredentials() -> UserState.Unsigned
                 else -> UserState.SignedIn(currentUser.name, currentUser.email, currentUser.avatarUrl)
             }
         }

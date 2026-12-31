@@ -22,12 +22,15 @@
 
 package net.opatry.tasks.app.auth
 
+import io.ktor.client.plugins.ClientRequestException
 import io.ktor.client.plugins.auth.AuthProvider
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.headers
 import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsText
 import io.ktor.client.statement.request
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.auth.AuthScheme
 import io.ktor.http.auth.HttpAuthHeader
 import kotlinx.coroutines.CancellationException
@@ -42,16 +45,22 @@ import kotlin.time.Duration.Companion.seconds
 
 private fun TokenCache.asAuthorization(): String? = accessToken?.takeIf(String::isNotEmpty)?.let { "${AuthScheme.Bearer} $it" }
 
+/** The refresh token is expired or revoked, unlike other failures (no network, server error…), trying again is useless. */
+private suspend fun Exception.isGrantRefused(): Boolean =
+    this is ClientRequestException && response.status == HttpStatusCode.BadRequest && "invalid_grant" in response.bodyAsText()
+
 /**
  * Authenticates requests with the token being stored, refreshing it when needed.
  *
  * Contrary to Ktor bearer provider, the token isn't kept in memory: signing out or in with another account applies
  * to the very next request.
+ * It's cleared once Google refuses to refresh it.
  */
 class StoredTokenAuthProvider(
     private val credentialsStorage: CredentialsStorage,
     private val nowProvider: NowProvider,
     private val logger: Logger,
+    private val signInExpiration: SignInExpiration,
     private val getAuthenticator: () -> GoogleAuthenticator,
 ) : AuthProvider {
     private val refreshMutex = Mutex()
@@ -91,6 +100,10 @@ class StoredTokenAuthProvider(
             throw e
         } catch (e: Exception) {
             logger.logError("Can't refresh token", e)
+            if (e.isGrantRefused() && credentialsStorage.load() == credentials) {
+                credentialsStorage.store(TokenCache())
+                signInExpiration.notifyExpired()
+            }
             return false
         }
         if (credentialsStorage.load() != credentials) {

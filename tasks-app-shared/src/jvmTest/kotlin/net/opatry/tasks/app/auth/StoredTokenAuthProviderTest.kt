@@ -23,17 +23,27 @@
 package net.opatry.tasks.app.auth
 
 import io.ktor.client.HttpClient
+import io.ktor.client.call.body
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.HttpResponseValidator
 import io.ktor.client.plugins.auth.Auth
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.request.get
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import net.opatry.google.auth.GoogleAuthenticator
 import net.opatry.google.tasks.HttpTasksApi
 import net.opatry.google.tasks.TasksApi
@@ -57,6 +67,7 @@ private const val UNAUTHORIZED_BODY =
 
 class StoredTokenAuthProviderTest {
     private var tokenCache: TokenCache? = null
+    private val signInExpiration = SignInExpiration()
     private val credentialsStorage = object : CredentialsStorage {
         override suspend fun load(): TokenCache? = tokenCache
         override suspend fun store(tokenCache: TokenCache) {
@@ -83,7 +94,7 @@ class StoredTokenAuthProviderTest {
             expectSuccess = true
             HttpResponseValidator(TasksApiHttpResponseValidator("localhost"))
             install(Auth) {
-                providers += StoredTokenAuthProvider(credentialsStorage, Clock.System::now, mock()) { authenticator }
+                providers += StoredTokenAuthProvider(credentialsStorage, Clock.System::now, mock(), signInExpiration) { authenticator }
             }
         }
         return HttpTasksApi(httpClient)
@@ -161,5 +172,45 @@ class StoredTokenAuthProviderTest {
         assertFailsWith<TasksApiException> { tasksApi.delete("list", "task") }
 
         assertEquals(TokenCache(), tokenCache)
+    }
+
+    /** Fails the same way as real ones, with the response of a token request. */
+    private suspend fun createFailingAuthenticator(status: HttpStatusCode, body: String): GoogleAuthenticator {
+        val httpClient = HttpClient(MockEngine { respond(body, status) }) { expectSuccess = true }
+        return mock {
+            onBlocking { getToken(any()) } doSuspendableAnswer { httpClient.get("https://localhost/token").body() }
+        }
+    }
+
+    /** @return `true` if user has to sign in again after a request. */
+    private suspend fun isSignInExpiredAfterRequest(tasksApi: TasksApi): Boolean = coroutineScope {
+        val isExpired = async(start = CoroutineStart.UNDISPATCHED) { withTimeoutOrNull(200.milliseconds) { signInExpiration.events.first() } != null }
+        assertFailsWith<TasksApiException> { tasksApi.delete("list", "task") }
+        isExpired.await()
+    }
+
+    @Test
+    fun `user has to sign in again when the refresh token is refused`() = runBlocking {
+        val authenticator = createFailingAuthenticator(HttpStatusCode.BadRequest, """{"error": "invalid_grant"}""")
+        val tasksApi = createTasksApi(TokenCache("expired", "revoked"), authenticator)
+
+        assertTrue(isSignInExpiredAfterRequest(tasksApi))
+
+        assertEquals(TokenCache(), tokenCache)
+    }
+
+    @Test
+    fun `user stays signed in when token refresh fails for another reason`() = runBlocking {
+        listOf(
+            createFailingAuthenticator(HttpStatusCode.InternalServerError, ""),
+            createFailingAuthenticator(HttpStatusCode.BadRequest, """{"error": "invalid_request"}"""),
+            mock { onBlocking { getToken(any()) } doSuspendableAnswer { error("no network") } },
+        ).forEach { authenticator ->
+            val tasksApi = createTasksApi(TokenCache("expired", "refresh"), authenticator)
+
+            assertFalse(isSignInExpiredAfterRequest(tasksApi))
+
+            assertEquals(TokenCache("expired", "refresh"), tokenCache)
+        }
     }
 }

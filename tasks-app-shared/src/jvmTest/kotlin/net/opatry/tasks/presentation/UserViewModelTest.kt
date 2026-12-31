@@ -34,6 +34,7 @@ import net.opatry.logging.Logger
 import net.opatry.tasks.CredentialsStorage
 import net.opatry.tasks.NowProvider
 import net.opatry.tasks.TokenCache
+import net.opatry.tasks.app.auth.SignInExpiration
 import net.opatry.tasks.app.presentation.UserState
 import net.opatry.tasks.app.presentation.UserViewModel
 import net.opatry.tasks.data.TaskRepository
@@ -51,12 +52,14 @@ import org.mockito.Mock
 import org.mockito.Mockito.lenient
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.verify
+import org.mockito.Spy
 import org.mockito.junit.MockitoJUnitRunner
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doSuspendableAnswer
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import org.mockito.kotlin.never
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(MockitoJUnitRunner::class)
@@ -81,6 +84,9 @@ class UserViewModelTest {
 
     @Mock
     private lateinit var taskRepository: TaskRepository
+
+    @Spy
+    private var signInExpiration = SignInExpiration()
 
     @InjectMocks
     private lateinit var viewModel: UserViewModel
@@ -288,6 +294,7 @@ class UserViewModelTest {
 
     @Test
     fun `refreshUserState updates state to SignedIn when current user has a remote ID`() = runTest {
+        given(credentialsStorage.load()).willReturn(TokenCache("accessToken", "refreshToken"))
         given(userDao.getCurrentUser()).willReturn(
             UserEntity(
                 remoteId = "remoteId",
@@ -299,6 +306,32 @@ class UserViewModelTest {
         advanceUntilIdle()
 
         assertEquals(UserState.SignedIn("name"), viewModel.state.value)
+    }
+
+    @Test
+    fun `refreshUserState updates state to Unsigned when credentials were refused`() = runTest {
+        given(credentialsStorage.load()).willReturn(TokenCache())
+        given(userDao.getCurrentUser()).willReturn(UserEntity(remoteId = "remoteId", name = "name"))
+
+        viewModel.refreshUserState()
+        advanceUntilIdle()
+
+        assertEquals(UserState.Unsigned, viewModel.state.value)
+    }
+
+    @Test
+    fun `user is Unsigned once credentials are refused but the account is remembered`() = runTest {
+        given(credentialsStorage.load()).willReturn(TokenCache("accessToken", "refreshToken"))
+        given(userDao.getCurrentUser()).willReturn(UserEntity(remoteId = "remoteId", name = "name"))
+        viewModel.refreshUserState()
+        advanceUntilIdle()
+
+        signInExpiration.notifyExpired()
+        advanceUntilIdle()
+
+        assertEquals(UserState.Unsigned, viewModel.state.value)
+        // needed to not send its changes to another account
+        then(userDao).should(never()).clearAllSignedInStatus()
     }
 
     private suspend fun signInAfter(previousUserId: String?) {
