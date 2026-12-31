@@ -83,7 +83,9 @@ private inline fun <reified T1, reified T2> List<*>.partitionByType(): Pair<List
 }
 
 private fun TaskListDataModel.asTaskListUIModel(isSelected: Boolean): TaskListUIModel {
-    val tasksUIModels = tasks.map(TaskDataModel::asTaskUIModel)
+    // last completed first, their position can't be used, it's only based on completion date once hidden by Google Tasks
+    val (completed, remaining) = tasks.partition(TaskDataModel::isCompleted)
+    val tasksUIModels = (remaining + completed.sortedByDescending(TaskDataModel::completionDate)).map(TaskDataModel::asTaskUIModel)
     val (completedTasks, remainingTasks) = tasksUIModels.partitionByType<TaskUIModel.Done, TaskUIModel.Todo>()
 
     val taskGroups = when (sorting) {

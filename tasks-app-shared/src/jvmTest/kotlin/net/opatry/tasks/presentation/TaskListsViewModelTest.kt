@@ -22,6 +22,7 @@
 
 package net.opatry.tasks.presentation
 
+import kotlin.time.Duration.Companion.days
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.toList
@@ -111,6 +112,54 @@ class TaskListsViewModelTest {
 
         // ViewModel must be created **AFTER** `taskRepository.getTaskLists()` is mocked
         viewModel = TaskListsViewModel(logger, taskRepository)
+    }
+
+    @Test
+    fun `last completed tasks are first whatever their position and the sorting`() = runTest {
+        val completionDate = Today.atTime(12, 0, 0).toInstant(TimeZone.UTC)
+        fun completedTask(id: Long, completionDate: Instant, position: String, indent: Int = 0) = TaskDataModel(
+            id = id,
+            title = "task$id",
+            notes = "",
+            isCompleted = true,
+            dueDate = null,
+            lastUpdateDate = completionDate,
+            completionDate = completionDate,
+            position = position,
+            indent = indent,
+            isParentTask = false,
+        )
+        val collectedTaskLists = mutableListOf<List<TaskListUIModel>>()
+        val collectorJob = launch { viewModel.taskLists.toList(collectedTaskLists) }
+        advanceUntilIdle()
+
+        TaskListSorting.entries.forEach { sorting ->
+            taskListsFlow.emit(
+                listOf(
+                    TaskListDataModel(
+                        id = 1,
+                        title = "list",
+                        lastUpdate = completionDate,
+                        tasks = listOf(
+                            // position is only based on completion date for tasks hidden by Google Tasks (3 & 4)
+                            completedTask(id = 1, completionDate - 2.days, position = "00000000000000000000"),
+                            completedTask(id = 2, completionDate, position = "00000000000000000001"),
+                            completedTask(id = 21, completionDate, position = "00000000000000000000", indent = 1),
+                            completedTask(id = 3, completionDate - 1.days, position = "09999999999999999998"),
+                            completedTask(id = 4, completionDate - 3.days, position = "09999999999999999999"),
+                        ),
+                        sorting = sorting,
+                        isDefault = true,
+                    )
+                )
+            )
+            advanceUntilIdle()
+
+            val completedTasks = collectedTaskLists.last().single().completedTasks
+            assertEquals(listOf<Long>(2, 21, 3, 1, 4), completedTasks.map { it.id.value }, "sorted by $sorting")
+        }
+
+        collectorJob.cancel()
     }
 
     @Test
