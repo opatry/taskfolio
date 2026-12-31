@@ -188,10 +188,11 @@ private fun TaskLists(taskLists: List<TaskListUIModel>, shownTaskList: TaskListU
                         actionRunCallback<ChooseTaskListAction>(
                             actionParametersOf(ChooseTaskListAction.TaskListIdKey to taskList.id.value)
                         )
-                    )
-                    .padding(horizontal = 16.dp),
+                    ),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                // insets are spacers, not padding, so the ripple covers the whole row edge to edge
+                Spacer(GlanceModifier.width(16.dp))
                 Text(
                     taskList.title,
                     GlanceModifier.defaultWeight(),
@@ -210,6 +211,7 @@ private fun TaskLists(taskLists: List<TaskListUIModel>, shownTaskList: TaskListU
                         style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 14.sp),
                     )
                 }
+                Spacer(GlanceModifier.width(16.dp))
             }
         }
     }
