@@ -72,12 +72,10 @@ I do not aim to implement advanced features beyond what is supported by the Goog
 
 <ul>
   <li>Authentication flow isn’t 100% reliable yet (<a href="https://github.com/opatry/taskfolio/issues/34">#34</a>).</li>
-  <li>Local-first support with Google Tasks sync is limited, in particular sorting &amp; conflict management is barely implemented (<a href="https://github.com/opatry/taskfolio/issues/140">#140</a>).</li>
-  <li>Task completion state toggle doesn’t honor indentation properly (ongoing) (<a href="https://github.com/opatry/taskfolio/issues/175">#175</a>)</li>
-  <li>No drag’n’drop to re-order tasks nor move them between lists (<a href="https://github.com/opatry/taskfolio/issues/133">#133</a>).</li>
+  <li>No drag’n’drop to re-order tasks nor move them between lists, only menu actions to move to top, indent or move to another list (<a href="https://github.com/opatry/taskfolio/issues/133">#133</a>).</li>
   <li>Task deletion undo is not implemented (<a href="https://github.com/opatry/taskfolio/issues/149">#149</a>).</li>
-  <li>Local action sync failure might not be synced again (<a href="https://github.com/opatry/taskfolio/issues/150">#150</a>).</li>
-  <li>Setting due date is partially supported (<a href="https://github.com/opatry/taskfolio/issues/155">#155</a>).</li>
+  <li>Due date can be set from the task list, but not from the task editor (<a href="https://github.com/opatry/taskfolio/issues/155">#155</a>).</li>
+  <li>Task deadlines aren’t supported (<a href="https://github.com/opatry/taskfolio/issues/285">#285</a>).</li>
 </ul>
 
 <h2 id="️-tech-stack">🛠️ Tech stack</h2>
@@ -85,12 +83,13 @@ I do not aim to implement advanced features beyond what is supported by the Goog
 <ul>
   <li><a href="https://kotlinlang.org/">Kotlin</a>, <a href="https://kotlinlang.org/docs/multiplatform.html">Multiplatform (aka KMP)</a> (currently Desktop &amp; Android are supported)
     <ul>
-      <li>iOS &amp; Web are not planned any time soon (contribution are welcome 🤝)</li>
+      <li>iOS wasn’t initially planned, but I bootstrapped a <a href="https://github.com/opatry/taskfolio/pull/269">PR to evaluate the feasibility of the iOS target</a>. It turned out to be quite achievable and just needs some polishing.</li>
+      <li>Web is not planned any time soon (contribution are welcome 🤝)</li>
     </ul>
   </li>
   <li><a href="https://kotlinlang.org/docs/reference/coroutines/coroutines-guide.html">Kotlin coroutines</a></li>
   <li><a href="https://ktor.io/">Ktor client</a> (+ <a href="https://kotlinlang.org/docs/serialization.html">Kotlinx serialization</a>)</li>
-  <li><a href="https://developer.android.com/training/data-storage/room">Room</a> for local persistance</li>
+  <li><a href="https://developer.android.com/training/data-storage/room">Room</a> for local persistence</li>
   <li><a href="https://insert-koin.io/">Koin</a> for dependency injection</li>
   <li><a href="https://developer.android.com/develop/ui/compose/designsystems/material3">Material Design 3 Components</a></li>
   <li><a href="https://developer.android.com/jetpack/compose">Jetpack Compose</a>, <a href="https://www.jetbrains.com/compose-multiplatform/">Multiplatform (aka CMP)</a></li>
