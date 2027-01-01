@@ -353,6 +353,59 @@ class TaskRepositoryCRUDTest {
     }
 
     @Test
+    fun move_task_after_another_task_reorders_top_level_tasks() = runTaskRepositoryTest { repository ->
+        val (taskList, task1) = repository.createAndGetTask("tasks", "t1")
+        val task2 = repository.createAndGetTask(taskList.id, "t2")
+        val task3 = repository.createAndGetTask(taskList.id, "t3")
+
+        // a newly created task goes first, so the list is t3, t2, t1
+        assertEquals(listOf(task3.id, task2.id, task1.id), repository.findTaskListById(taskList.id)?.tasks?.map { it.id })
+
+        repository.moveTaskAfter(task3.id, task1.id)
+
+        val tasks = repository.findTaskListById(taskList.id)?.tasks
+        assertNotNull(tasks)
+        assertEquals(listOf(task2.id, task1.id, task3.id), tasks.map { it.id })
+        assertEquals(listOf("00000000000000000000", "00000000000000000001", "00000000000000000002"), tasks.map { it.position })
+    }
+
+    @Test
+    fun move_task_after_null_moves_task_first() = runTaskRepositoryTest { repository ->
+        val (taskList, task1) = repository.createAndGetTask("tasks", "t1")
+        val task2 = repository.createAndGetTask(taskList.id, "t2")
+        val task3 = repository.createAndGetTask(taskList.id, "t3")
+
+        repository.moveTaskAfter(task1.id, null)
+
+        val tasks = repository.findTaskListById(taskList.id)?.tasks
+        assertNotNull(tasks)
+        assertEquals(listOf(task1.id, task3.id, task2.id), tasks.map { it.id })
+    }
+
+    @Test
+    fun move_task_after_its_current_predecessor_keeps_order() = runTaskRepositoryTest { repository ->
+        val (taskList, task1) = repository.createAndGetTask("tasks", "t1")
+        val task2 = repository.createAndGetTask(taskList.id, "t2")
+
+        // list is t2, t1: t1 already sits right after t2
+        repository.moveTaskAfter(task1.id, task2.id)
+
+        val tasks = repository.findTaskListById(taskList.id)?.tasks
+        assertNotNull(tasks)
+        assertEquals(listOf(task2.id, task1.id), tasks.map { it.id })
+        assertEquals(listOf("00000000000000000000", "00000000000000000001"), tasks.map { it.position })
+    }
+
+    @Test
+    fun move_task_after_itself_should_throw_IllegalArgumentException() = runTaskRepositoryTest { repository ->
+        val (_, task1) = repository.createAndGetTask("tasks", "t1")
+
+        assertFailsWith<IllegalArgumentException> {
+            repository.moveTaskAfter(task1.id, task1.id)
+        }
+    }
+
+    @Test
     fun move_task_to_list() = runTaskRepositoryTest { repository ->
         val (taskList1, task1) = repository.createAndGetTask("list1", "t1")
         val task2 = repository.createAndGetTask(taskList1.id, "t2")

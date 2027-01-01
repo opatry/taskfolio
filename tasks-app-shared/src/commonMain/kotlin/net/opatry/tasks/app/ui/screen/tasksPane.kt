@@ -238,6 +238,10 @@ fun TaskListDetail(
                     viewModel.moveToTop(action.task.id)
                 }
 
+                is TaskAction.MoveAfter -> {
+                    viewModel.moveTaskAfter(action.task.id, action.previousTask?.id)
+                }
+
                 is TaskAction.MoveToList -> {
                     viewModel.moveToList(action.task.id, action.targetParentList.id)
                 }

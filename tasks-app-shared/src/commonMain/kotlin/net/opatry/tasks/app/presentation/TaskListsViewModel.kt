@@ -568,6 +568,17 @@ class TaskListsViewModel(
         }
     }
 
+    fun moveTaskAfter(taskId: TaskId, previousTaskId: TaskId?) {
+        viewModelScope.launch {
+            try {
+                taskRepository.moveTaskAfter(taskId.value, previousTaskId?.value)
+            } catch (e: Exception) {
+                logger.logError("Error while moving task ($taskId) after ($previousTaskId)", e)
+                _eventFlow.emit(TaskEvent.Error.Task.Move)
+            }
+        }
+    }
+
     fun moveToList(taskId: TaskId, targetTaskListId: TaskListId) {
         viewModelScope.launch {
             try {

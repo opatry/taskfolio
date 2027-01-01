@@ -91,6 +91,7 @@ sealed interface TaskAction {
     data class UpdateDueDate(val task: TaskUIModel, val update: DueDateUpdate) : TaskAction
     data class AddSubTask(val task: TaskUIModel.Todo) : TaskAction
     data class MoveToTop(val task: TaskUIModel.Todo) : TaskAction
+    data class MoveAfter(val task: TaskUIModel.Todo, val previousTask: TaskUIModel.Todo?) : TaskAction
     data class Unindent(val task: TaskUIModel.Todo) : TaskAction
     data class Indent(val task: TaskUIModel.Todo) : TaskAction
     data class MoveToList(val task: TaskUIModel.Todo, val targetParentList: TaskListUIModel) : TaskAction
