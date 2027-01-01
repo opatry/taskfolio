@@ -28,6 +28,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -134,7 +135,7 @@ fun CreditsScreenContent(
         }
     }
 
-    LazyColumn(modifier, state = listState) {
+    LazyColumn(modifier, state = listState, contentPadding = PaddingValues(bottom = 8.dp)) {
         libraryGroups?.forEach { (authors, libs) ->
             stickyHeader(key = authors) {
                 LibraryAuthorsRow(

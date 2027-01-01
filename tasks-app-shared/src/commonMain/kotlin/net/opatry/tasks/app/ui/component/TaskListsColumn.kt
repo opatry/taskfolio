@@ -27,6 +27,7 @@ import LucideIcons
 import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -69,7 +70,11 @@ fun TaskListsColumn(
 ) {
     val listState = rememberLazyListState()
     PullToRefreshBox(isRefreshing, onRefresh) {
-        LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyColumn(
+            state = listState,
+            contentPadding = PaddingValues(bottom = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             stickyHeader(key = "new_task_list") {
                 LiftOnScroll(listState, Modifier.fillMaxWidth()) {
                     Box(Modifier.padding(horizontal = 8.dp)) {

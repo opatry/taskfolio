@@ -48,6 +48,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -91,7 +92,6 @@ import net.opatry.tasks.app.ui.component.AppListItem
 import net.opatry.tasks.app.ui.component.CloseIconButton
 import net.opatry.tasks.app.ui.component.LiftOnScroll
 import net.opatry.tasks.app.ui.component.ListDetailScaffold
-import net.opatry.tasks.app.ui.component.NoSettingSelectedEmptyState
 import net.opatry.tasks.app.ui.component.isDetailVisible
 import net.opatry.tasks.app.ui.component.isSideBySide
 import net.opatry.tasks.app.ui.tooling.TaskfolioThemedPreview
@@ -213,7 +213,7 @@ fun SettingsScreen(
                 }
                 AppAnimatedContent(targetState = shownDetail) { currentDetail ->
                     when (currentDetail) {
-                        null -> NoSettingSelectedEmptyState()
+                        null -> Box(Modifier.fillMaxSize())
 
                         SettingsScreenDetail.Credits -> {
                             val listState = rememberLazyListState()
@@ -255,7 +255,7 @@ private fun SettingsScreenContent(
     val uriHandler = LocalUriHandler.current
 
     // rows keep away from the edges, as their rounded shape shows once hovered or selected
-    LazyColumn(state = listState, contentPadding = PaddingValues(horizontal = 8.dp)) {
+    LazyColumn(state = listState, contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 8.dp)) {
         item(key = "header_account") {
             Box(Modifier.fillMaxWidth().animateItem()) {
                 SettingsSectionHeader(stringResource(Res.string.settings_section_account), first = true)

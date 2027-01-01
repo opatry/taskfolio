@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -69,7 +70,6 @@ import net.opatry.tasks.app.presentation.ThemeMode
 import net.opatry.tasks.app.presentation.UserViewModel
 import net.opatry.tasks.app.presentation.model.TaskListId
 import net.opatry.tasks.app.ui.component.LiftOnScrollTestTag.LIFTED_HEADER
-import net.opatry.tasks.app.ui.component.NoSettingSelectedEmptyStateTestTag.FAN
 import net.opatry.tasks.app.ui.component.TaskListsPaneTestTag.TASK_LIST_ROW
 import net.opatry.tasks.app.ui.component.TasksColumnTestTag.TASKS_COLUMN
 import net.opatry.tasks.app.ui.screen.SettingsApp
@@ -536,18 +536,16 @@ class TasksAppNavigationTest {
     }
 
     @Test
-    fun `on a wide window, the settings wait with an empty pane until the credits are open`() = runSkikoComposeUiTest(DesktopSize) {
+    fun `on a wide window, the credits are selected in the settings only while open`() = runSkikoComposeUiTest(DesktopSize) {
         setTasksApp()
         openSettings()
 
-        onNodeWithTag(FAN).assertExists()
         onNodeWithText(creditsLabel).assertIsNotSelected()
 
         onNodeWithText(creditsLabel).performClick()
         waitUntilExactlyOneExists(hasText(CREDITED_LIBRARY))
         waitForIdle()
 
-        onNodeWithTag(FAN).assertDoesNotExist()
         onNode(hasText(creditsLabel) and isSelectable()).assertIsSelected()
     }
 
@@ -566,6 +564,38 @@ class TasksAppNavigationTest {
         openSettings()
 
         assertEquals(left(themeLabel), left(USER_NAME))
+    }
+
+    private fun ComposeUiTest.assertSpaceBelowLastRow(lastRow: SemanticsMatcher) {
+        repeat(5) { onNode(hasScrollToNodeAction()).performTouchInput { swipeUp() } }
+        waitForIdle()
+
+        val listBottom = onNode(hasScrollToNodeAction()).getUnclippedBoundsInRoot().bottom
+        assertEquals(listBottom - 8.dp, onNode(lastRow).getUnclippedBoundsInRoot().bottom)
+    }
+
+    @Test
+    fun `the last task list keeps away from the bottom`() = runSkikoComposeUiTest(PhoneSize) {
+        taskLists.value = List(30) { groceries.copy(id = it + 1L, title = "List $it") }
+        setTasksApp()
+
+        assertSpaceBelowLastRow(hasText("List 29"))
+    }
+
+    @Test
+    fun `the last setting keeps away from the bottom`() = runSkikoComposeUiTest(TallPhoneSize) {
+        setTasksApp()
+        openSettings()
+
+        assertSpaceBelowLastRow(hasText(creditsLabel))
+    }
+
+    @Test
+    fun `the last credit keeps away from the bottom`() = runSkikoComposeUiTest(Size(400f, 130f)) {
+        setTasksApp()
+        openCredits()
+
+        assertSpaceBelowLastRow(hasText(CREDITED_LIBRARY))
     }
 
     /** Scrolls the only list shown, whose header must be lifted only once content is under it. */
@@ -600,7 +630,7 @@ class TasksAppNavigationTest {
     }
 
     @Test
-    fun `the header of the settings lifts on scroll`() = runSkikoComposeUiTest(PhoneSize) {
+    fun `the header of the settings lifts on scroll`() = runSkikoComposeUiTest(TallPhoneSize) {
         setTasksApp()
         openSettings()
 
@@ -634,6 +664,8 @@ class TasksAppNavigationTest {
     private companion object {
         /** Small enough for the settings to scroll. */
         val PhoneSize = Size(400f, 400f)
+        /** All the settings but the last ones are visible: loading a text while swiping blocks the test. */
+        val TallPhoneSize = Size(400f, 700f)
         val DesktopSize = Size(1200f, 800f)
 
         const val TRANSITION_MILLIS = 100L
