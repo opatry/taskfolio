@@ -64,6 +64,7 @@ import net.opatry.tasks.app.presentation.UserViewModel
 import net.opatry.tasks.app.ui.component.MissingScreen
 import net.opatry.tasks.app.ui.component.NewTaskListDialog
 import net.opatry.tasks.app.ui.component.ProfileIcon
+import net.opatry.tasks.app.ui.component.appCrossFade
 import net.opatry.tasks.app.ui.screen.SettingsApp
 import net.opatry.tasks.app.ui.screen.SettingsScreen
 import net.opatry.tasks.app.ui.screen.TaskListsMasterDetail
@@ -182,6 +183,9 @@ fun TasksApp(
             NavDisplay(
                 entries = tabNavigator.rememberEntries(entryProvider),
                 onBack = tabNavigator::goBack,
+                transitionSpec = { appCrossFade() },
+                popTransitionSpec = { appCrossFade() },
+                predictivePopTransitionSpec = { appCrossFade() },
             )
 
             SnackbarHost(

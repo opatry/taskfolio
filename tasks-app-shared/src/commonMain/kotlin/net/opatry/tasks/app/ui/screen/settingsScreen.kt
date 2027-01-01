@@ -43,8 +43,10 @@ import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -58,10 +60,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
+import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -72,10 +79,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import net.opatry.tasks.app.presentation.AppLanguage
 import net.opatry.tasks.app.presentation.ThemeMode
+import net.opatry.tasks.app.ui.component.AppAnimatedContent
 import net.opatry.tasks.app.ui.component.AppDropdownMenu
-import net.opatry.tasks.app.ui.component.MyBackHandler
+import net.opatry.tasks.app.ui.component.ListDetailScaffold
+import net.opatry.tasks.app.ui.component.isDetailVisible
+import net.opatry.tasks.app.ui.component.isSideBySide
 import net.opatry.tasks.app.ui.tooling.TaskfolioThemedPreview
 import net.opatry.tasks.resources.Res
 import net.opatry.tasks.resources.about_screen_add_widget_item
@@ -136,40 +147,61 @@ data class SettingsApp(
     val aboutLibrariesJsonProvider: suspend () -> String,
 )
 
-enum class SettingsScreenDestination {
-    Settings,
+enum class SettingsScreenDetail {
     Credits,
 }
 
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 fun SettingsScreen(settingsApp: SettingsApp) {
-    var currentDestination by remember { mutableStateOf(SettingsScreenDestination.Settings) }
+    val navigator = rememberListDetailPaneScaffoldNavigator<SettingsScreenDetail>()
+    val scope = rememberCoroutineScope()
+    val detail = navigator.currentDestination?.contentKey
 
-    MyBackHandler({ currentDestination != SettingsScreenDestination.Settings }) {
-        // TODO doesn't support deep navigation for now, would need a real "navigator.navigateBack()" if needed
-        //  kept simple for now, just handle Android native back to leave Credits screen
-        currentDestination = SettingsScreenDestination.Settings
-    }
+    BoxWithConstraints {
+        // of the screen, not of the pane
+        val compact = maxWidth < CompactWidth
 
-    Scaffold(
-        topBar = {
-            when (currentDestination) {
-                SettingsScreenDestination.Settings -> SettingsScreenTopAppBar()
-                SettingsScreenDestination.Credits -> CreditsScreenTopAppBar {
-                    currentDestination = SettingsScreenDestination.Settings
+        ListDetailScaffold(
+            navigator = navigator,
+            listPane = {
+                Row {
+                    Scaffold(Modifier.weight(1f), topBar = { SettingsScreenTopAppBar() }) { innerPadding ->
+                        Box(Modifier.padding(innerPadding)) {
+                            SettingsScreenContent(settingsApp, compact) { newDetail ->
+                                if (newDetail != detail) {
+                                    scope.launch { navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, newDetail) }
+                                }
+                            }
+                        }
+                    }
+                    if (navigator.isSideBySide) {
+                        VerticalDivider()
+                    }
                 }
-            }
-        }
-    ) { innerPadding ->
-        Box(Modifier.padding(innerPadding)) {
-            when (currentDestination) {
-                SettingsScreenDestination.Settings -> SettingsScreenContent(settingsApp) { destination ->
-                    currentDestination = destination
+            },
+            detailPane = {
+                // stays while the pane slides out
+                var shownDetail by remember { mutableStateOf(detail) }
+                if (navigator.isDetailVisible) {
+                    shownDetail = detail
                 }
+                AppAnimatedContent(targetState = shownDetail) { currentDetail ->
+                    when (currentDetail) {
+                        null -> Box(Modifier.fillMaxSize())
 
-                SettingsScreenDestination.Credits -> CreditsScreenContent(settingsApp.aboutLibrariesJsonProvider)
-            }
-        }
+                        SettingsScreenDetail.Credits -> {
+                            val onBack: () -> Unit = { scope.launch { navigator.navigateBack() } }
+                            Scaffold(
+                                topBar = { CreditsScreenTopAppBar(onBack.takeUnless { navigator.isSideBySide }) },
+                            ) { innerPadding ->
+                                CreditsScreenContent(settingsApp.aboutLibrariesJsonProvider, Modifier.padding(innerPadding))
+                            }
+                        }
+                    }
+                }
+            },
+        )
     }
 }
 
@@ -183,106 +215,103 @@ private val CompactWidth = 600.dp
 @Composable
 private fun SettingsScreenContent(
     settingsApp: SettingsApp,
-    onNavigate: (SettingsScreenDestination) -> Unit,
+    compact: Boolean,
+    onOpenDetail: (SettingsScreenDetail) -> Unit,
 ) {
     val uriHandler = LocalUriHandler.current
 
-    BoxWithConstraints {
-        val compact = maxWidth < CompactWidth
+    LazyColumn {
+        item(key = "header_appearance") {
+            Box(Modifier.fillMaxWidth().animateItem()) {
+                SettingsSectionHeader(stringResource(Res.string.settings_section_appearance), first = true)
+            }
+        }
+        item(key = "theme") {
+            Box(Modifier.fillMaxWidth().animateItem()) {
+                ChoiceItem(
+                    headline = Res.string.settings_theme,
+                    leadingIcon = themeModeIcon(settingsApp.themeMode, compact),
+                    options = ThemeMode.entries,
+                    selected = settingsApp.themeMode,
+                    label = { it.labelRes() },
+                    icon = { themeModeIcon(it, compact) },
+                    rowTag = SettingsScreenTestTag.THEME,
+                    optionTag = { SettingsScreenTestTag.themeMode(it) },
+                    onSelected = settingsApp.onThemeModeSelected,
+                )
+            }
+        }
+        item(key = "language") {
+            Box(Modifier.fillMaxWidth().animateItem()) {
+                ChoiceItem(
+                    headline = Res.string.settings_language,
+                    leadingIcon = LucideIcons.Languages,
+                    options = AppLanguage.entries,
+                    selected = settingsApp.language,
+                    label = { it.labelRes() },
+                    icon = null,
+                    rowTag = SettingsScreenTestTag.LANGUAGE,
+                    optionTag = { SettingsScreenTestTag.language(it) },
+                    onSelected = settingsApp.onLanguageSelected,
+                )
+            }
+        }
+        addWidgetItem(settingsApp)
 
-        LazyColumn {
-            item(key = "header_appearance") {
+        item(key = "header_about") {
+            Box(Modifier.fillMaxWidth().animateItem()) {
+                SettingsSectionHeader(stringResource(Res.string.settings_section_about))
+            }
+        }
+        item(key = "app_info") {
+            Box(Modifier.fillMaxWidth().animateItem()) {
+                AppInfoItem(settingsApp.name, settingsApp.version)
+            }
+        }
+        settingsApp.storeUrl?.let { storeUrl ->
+            item(key = "rate") {
                 Box(Modifier.fillMaxWidth().animateItem()) {
-                    SettingsSectionHeader(stringResource(Res.string.settings_section_appearance), first = true)
+                    AboutExternalLink(stringResource(Res.string.about_screen_rate_item), LucideIcons.Star) {
+                        uriHandler.openUri(storeUrl)
+                    }
                 }
             }
-            item(key = "theme") {
-                Box(Modifier.fillMaxWidth().animateItem()) {
-                    ChoiceItem(
-                        headline = Res.string.settings_theme,
-                        leadingIcon = themeModeIcon(settingsApp.themeMode, compact),
-                        options = ThemeMode.entries,
-                        selected = settingsApp.themeMode,
-                        label = { it.labelRes() },
-                        icon = { themeModeIcon(it, compact) },
-                        rowTag = SettingsScreenTestTag.THEME,
-                        optionTag = { SettingsScreenTestTag.themeMode(it) },
-                        onSelected = settingsApp.onThemeModeSelected,
-                    )
+        }
+        item(key = "website") {
+            Box(Modifier.fillMaxWidth().animateItem()) {
+                AboutExternalLink(stringResource(Res.string.about_screen_website_item), LucideIcons.Earth) {
+                    uriHandler.openUri(TASKFOLIO_WEBSITE_URL)
                 }
             }
-            item(key = "language") {
-                Box(Modifier.fillMaxWidth().animateItem()) {
-                    ChoiceItem(
-                        headline = Res.string.settings_language,
-                        leadingIcon = LucideIcons.Languages,
-                        options = AppLanguage.entries,
-                        selected = settingsApp.language,
-                        label = { it.labelRes() },
-                        icon = null,
-                        rowTag = SettingsScreenTestTag.LANGUAGE,
-                        optionTag = { SettingsScreenTestTag.language(it) },
-                        onSelected = settingsApp.onLanguageSelected,
-                    )
+        }
+        item(key = "github") {
+            Box(Modifier.fillMaxWidth().animateItem()) {
+                AboutExternalLink(stringResource(Res.string.about_screen_github_item), LucideIcons.Github) {
+                    uriHandler.openUri(TASKFOLIO_GITHUB_URL)
                 }
             }
-            addWidgetItem(settingsApp)
+        }
 
-            item(key = "header_about") {
-                Box(Modifier.fillMaxWidth().animateItem()) {
-                    SettingsSectionHeader(stringResource(Res.string.settings_section_about))
+        item(key = "header_privacy_credits") {
+            Box(Modifier.fillMaxWidth().animateItem()) {
+                SettingsSectionHeader(stringResource(Res.string.settings_section_privacy_credits))
+            }
+        }
+        item(key = "privacy") {
+            Box(Modifier.fillMaxWidth().animateItem()) {
+                AboutExternalLink(stringResource(Res.string.about_screen_privacy_policy_item), LucideIcons.ShieldCheck) {
+                    uriHandler.openUri(TASKFOLIO_PRIVACY_POLICY_URL)
                 }
             }
-            item(key = "app_info") {
-                Box(Modifier.fillMaxWidth().animateItem()) {
-                    AppInfoItem(settingsApp.name, settingsApp.version)
-                }
-            }
-            settingsApp.storeUrl?.let { storeUrl ->
-                item(key = "rate") {
-                    Box(Modifier.fillMaxWidth().animateItem()) {
-                        AboutExternalLink(stringResource(Res.string.about_screen_rate_item), LucideIcons.Star) {
-                            uriHandler.openUri(storeUrl)
-                        }
-                    }
-                }
-            }
-            item(key = "website") {
-                Box(Modifier.fillMaxWidth().animateItem()) {
-                    AboutExternalLink(stringResource(Res.string.about_screen_website_item), LucideIcons.Earth) {
-                        uriHandler.openUri(TASKFOLIO_WEBSITE_URL)
-                    }
-                }
-            }
-            item(key = "github") {
-                Box(Modifier.fillMaxWidth().animateItem()) {
-                    AboutExternalLink(stringResource(Res.string.about_screen_github_item), LucideIcons.Github) {
-                        uriHandler.openUri(TASKFOLIO_GITHUB_URL)
-                    }
-                }
-            }
-
-            item(key = "header_privacy_credits") {
-                Box(Modifier.fillMaxWidth().animateItem()) {
-                    SettingsSectionHeader(stringResource(Res.string.settings_section_privacy_credits))
-                }
-            }
-            item(key = "privacy") {
-                Box(Modifier.fillMaxWidth().animateItem()) {
-                    AboutExternalLink(stringResource(Res.string.about_screen_privacy_policy_item), LucideIcons.ShieldCheck) {
-                        uriHandler.openUri(TASKFOLIO_PRIVACY_POLICY_URL)
-                    }
-                }
-            }
-            item(key = "credits") {
-                Box(Modifier.fillMaxWidth().animateItem()) {
-                    ListItem(
-                        modifier = Modifier.clickable(onClick = { onNavigate(SettingsScreenDestination.Credits) }),
-                        leadingContent = { Icon(LucideIcons.Copyright, null) },
-                        headlineContent = { Text(stringResource(Res.string.about_screen_credits_item)) },
-                        trailingContent = { Icon(LucideIcons.ChevronRight, null) },
-                    )
-                }
+        }
+        item(key = "credits") {
+            Box(Modifier.fillMaxWidth().animateItem()) {
+                ListItem(
+                    modifier = Modifier.clickable(onClick = { onOpenDetail(SettingsScreenDetail.Credits) }),
+                    leadingContent = { Icon(LucideIcons.Copyright, null) },
+                    headlineContent = { Text(stringResource(Res.string.about_screen_credits_item)) },
+                    trailingContent = { Icon(LucideIcons.ChevronRight, null) },
+                )
             }
         }
     }

@@ -84,16 +84,19 @@ private fun rememberLibraries(block: suspend () -> String): State<Libs?> = produ
     }
 }
 
+/** @param onBack `null` when there is nothing to go back to, beside the settings. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CreditsScreenTopAppBar(onBack: () -> Unit) {
+fun CreditsScreenTopAppBar(onBack: (() -> Unit)?) {
     TopAppBar(
         title = {
             Text(stringResource(Res.string.credits_screen_title))
         },
         navigationIcon = {
-            IconButton(onClick = onBack) {
-                Icon(LucideIcons.ChevronLeft, null)
+            if (onBack != null) {
+                IconButton(onClick = onBack) {
+                    Icon(LucideIcons.ChevronLeft, null)
+                }
             }
         }
     )

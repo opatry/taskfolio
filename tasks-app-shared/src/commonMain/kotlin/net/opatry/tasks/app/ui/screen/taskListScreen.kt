@@ -25,6 +25,7 @@ package net.opatry.tasks.app.ui.screen
 import CloudOff
 import LucideIcons
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -33,31 +34,28 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
-import androidx.compose.material3.adaptive.layout.AnimatedPane
-import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffold
 import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
-import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.launch
 import net.opatry.network.networkStateFlow
 import net.opatry.tasks.app.presentation.TaskListsViewModel
 import net.opatry.tasks.app.ui.TaskEvent
 import net.opatry.tasks.app.ui.asLabel
 import net.opatry.tasks.app.ui.component.Banner
 import net.opatry.tasks.app.ui.component.AppAnimatedContent
+import net.opatry.tasks.app.ui.component.ListDetailScaffold
 import net.opatry.tasks.app.ui.component.LoadingPane
-import net.opatry.tasks.app.ui.component.MyBackHandler
 import net.opatry.tasks.app.ui.component.NoTaskListsEmptyState
 import net.opatry.tasks.app.ui.component.TaskListsColumn
+import net.opatry.tasks.app.ui.component.isDetailVisible
+import net.opatry.tasks.app.ui.component.isSideBySide
 import net.opatry.tasks.resources.Res
 import net.opatry.tasks.resources.network_unavailable_message
 import net.opatry.tasks.resources.task_lists_screen_default_task_list_title
@@ -77,7 +75,6 @@ fun TaskListsMasterDetail(
     // rememberListDetailPaneScaffoldNavigator, under the hood uses rememberSaveable with it
     // we use the TaskListUIModel.id as the key to save the state of the navigator
     val navigator = rememberListDetailPaneScaffoldNavigator<Long>()
-    val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     var errorEvent by remember { mutableStateOf<TaskEvent.Error?>(null) }
     var networkBannerDismissed by remember { mutableStateOf(true) }
@@ -86,18 +83,6 @@ fun TaskListsMasterDetail(
     LaunchedEffect(selectedTaskListId) {
         if (selectedTaskListId != null) {
             navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, selectedTaskListId?.value)
-        }
-    }
-
-    MyBackHandler(navigator::canNavigateBack) {
-        scope.launch {
-            // FIXME still a bit fragile depending on contentKey use depending on destination
-            //  it might be 2 destinations using the same value as contentKey
-            //  will be good enough to begin with
-            if (navigator.currentDestination?.contentKey == selectedTaskListId?.value) {
-                viewModel.selectTaskList(null)
-            }
-            navigator.navigateBack()
         }
     }
 
@@ -138,32 +123,38 @@ fun TaskListsMasterDetail(
                     networkBannerDismissed = true
                 }
             }
-            ListDetailPaneScaffold(
-                directive = navigator.scaffoldDirective,
-                value = navigator.scaffoldValue,
+            ListDetailScaffold(
+                navigator = navigator,
+                onBack = {
+                    // FIXME still a bit fragile depending on contentKey use depending on destination
+                    //  it might be 2 destinations using the same value as contentKey
+                    //  will be good enough to begin with
+                    if (navigator.currentDestination?.contentKey == selectedTaskListId?.value) {
+                        viewModel.selectTaskList(null)
+                    }
+                },
                 listPane = {
-
                     val lists = taskLists
                     val listPaneState = when {
                         lists == null -> ListPaneState.Loading
                         lists.isEmpty() -> ListPaneState.NoTaskLists
                         else -> ListPaneState.TaskLists
                     }
-                    AnimatedPane {
-                        AppAnimatedContent(targetState = listPaneState) { currentState ->
-                            when (currentState) {
-                                ListPaneState.Loading -> LoadingPane()
+                    AppAnimatedContent(targetState = listPaneState) { currentState ->
+                        when (currentState) {
+                            ListPaneState.Loading -> LoadingPane()
 
-                                ListPaneState.NoTaskLists -> {
-                                    val newTaskListName = stringResource(Res.string.task_lists_screen_default_task_list_title)
-                                    NoTaskListsEmptyState {
-                                        onNewTaskList(newTaskListName)
-                                    }
+                            ListPaneState.NoTaskLists -> {
+                                val newTaskListName = stringResource(Res.string.task_lists_screen_default_task_list_title)
+                                NoTaskListsEmptyState {
+                                    onNewTaskList(newTaskListName)
                                 }
+                            }
 
-                                ListPaneState.TaskLists -> {
-                                    if (lists != null) {
-                                        Row {
+                            ListPaneState.TaskLists -> {
+                                if (lists != null) {
+                                    Row {
+                                        Box(Modifier.weight(1f)) {
                                             TaskListsColumn(
                                                 lists,
                                                 onNewTaskList = { onNewTaskList("") },
@@ -173,13 +164,11 @@ fun TaskListsMasterDetail(
                                                 isRefreshing = isRefreshing,
                                                 onRefresh = viewModel::refresh,
                                             )
+                                        }
 
-                                            // only between both panes, not while one slides over the other
-                                            if (navigator.scaffoldValue.primary == PaneAdaptedValue.Expanded
-                                                && navigator.scaffoldValue.secondary == PaneAdaptedValue.Expanded
-                                            ) {
-                                                VerticalDivider()
-                                            }
+                                        // only between both panes, not while one slides over the other
+                                        if (navigator.isSideBySide) {
+                                            VerticalDivider()
                                         }
                                     }
                                 }
@@ -188,14 +177,12 @@ fun TaskListsMasterDetail(
                     }
                 },
                 detailPane = {
-                    AnimatedPane {
-                        TaskListDetailPane(
-                            viewModel = viewModel,
-                            taskLists = taskLists,
-                            selectedTaskList = taskLists?.firstOrNull { it.id == selectedTaskListId },
-                            isPaneVisible = navigator.scaffoldValue.primary != PaneAdaptedValue.Hidden,
-                        )
-                    }
+                    TaskListDetailPane(
+                        viewModel = viewModel,
+                        taskLists = taskLists,
+                        selectedTaskList = taskLists?.firstOrNull { it.id == selectedTaskListId },
+                        isPaneVisible = navigator.isDetailVisible,
+                    )
                 },
             )
         }
