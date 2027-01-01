@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.NavigationEventTransitionState
 import androidx.navigationevent.compose.NavigationBackHandler
@@ -94,7 +95,8 @@ fun <T> ListDetailScaffold(
     )
 
     ListDetailPaneScaffold(
-        directive = navigator.scaffoldDirective,
+        // a divider separates the panes, each one fills its side up to it
+        directive = navigator.scaffoldDirective.copy(horizontalPartitionSpacerSize = 0.dp),
         scaffoldState = navigator.scaffoldState,
         listPane = { AnimatedPane { listPane() } },
         detailPane = { AnimatedPane { detailPane(navigateBack.takeUnless { navigator.isSideBySide }) } },

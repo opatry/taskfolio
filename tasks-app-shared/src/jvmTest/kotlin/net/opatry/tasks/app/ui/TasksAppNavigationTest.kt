@@ -22,6 +22,7 @@
 
 package net.opatry.tasks.app.ui
 
+import androidx.compose.material3.DividerDefaults
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,6 +69,8 @@ import net.opatry.tasks.app.presentation.ThemeMode
 import net.opatry.tasks.app.presentation.UserViewModel
 import net.opatry.tasks.app.presentation.model.TaskListId
 import net.opatry.tasks.app.ui.component.LiftOnScrollTestTag.LIFTED_HEADER
+import net.opatry.tasks.app.ui.component.TaskListsPaneTestTag.TASK_LIST_ROW
+import net.opatry.tasks.app.ui.component.TasksColumnTestTag.TASKS_COLUMN
 import net.opatry.tasks.app.ui.screen.SettingsApp
 import net.opatry.tasks.data.TaskListSorting
 import net.opatry.tasks.data.TaskRepository
@@ -118,6 +121,16 @@ class TasksAppNavigationTest {
 
     private val groceries =
         TaskListDataModel(1, "Groceries", Instant.fromEpochSeconds(0), emptyList(), TaskListSorting.Manual, isDefault = true)
+    private val longGroceries = groceries.copy(tasks = List(30) {
+        TaskDataModel(
+            id = it + 1L,
+            title = "Task $it",
+            lastUpdateDate = Instant.fromEpochSeconds(0),
+            position = it.toString().padStart(2, '0'),
+            indent = 0,
+            isParentTask = false,
+        )
+    })
     private val taskLists = MutableStateFlow(emptyList<TaskListDataModel>())
     private val taskRepository = mock<TaskRepository> {
         on { getTaskLists() } doReturn taskLists
@@ -579,17 +592,7 @@ class TasksAppNavigationTest {
 
     @Test
     fun `the header of a task list lifts on scroll`() = runSkikoComposeUiTest(PhoneSize) {
-        val tasks = List(30) {
-            TaskDataModel(
-                id = it + 1L,
-                title = "Task $it",
-                lastUpdateDate = Instant.fromEpochSeconds(0),
-                position = it.toString().padStart(2, '0'),
-                indent = 0,
-                isParentTask = false,
-            )
-        }
-        taskLists.value = listOf(groceries.copy(tasks = tasks))
+        taskLists.value = listOf(longGroceries)
         setTasksApp()
         onNodeWithText("Groceries").performClick()
         waitForIdle()
@@ -611,6 +614,22 @@ class TasksAppNavigationTest {
         openCredits()
 
         assertHeaderLiftsOnScroll()
+    }
+
+    @Test
+    fun `on a wide window, the header of the open list reaches the divider`() = runSkikoComposeUiTest(DesktopSize) {
+        taskLists.value = listOf(longGroceries)
+        setTasksApp()
+        onNodeWithText("Groceries").performClick()
+        waitForIdle()
+        onNodeWithTag(TASKS_COLUMN).performTouchInput { swipeUp() }
+        waitForIdle()
+
+        val rowRight = onNodeWithTag(TASK_LIST_ROW).getUnclippedBoundsInRoot().right
+        val headerLeft = onNodeWithTag(LIFTED_HEADER).getUnclippedBoundsInRoot().left
+
+        // only the divider between them, the margin of the row is part of it
+        assertEquals(rowRight + DividerDefaults.Thickness, headerLeft)
     }
 
     private companion object {
