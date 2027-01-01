@@ -31,7 +31,9 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -41,7 +43,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
@@ -91,7 +95,7 @@ fun AppDropdownMenu(
                     ),
         ) {
             Surface(
-                modifier = modifier,
+                modifier = modifier.graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen),
                 shape = MaterialTheme.shapes.medium,
                 color = MenuDefaults.containerColor,
                 tonalElevation = MenuDefaults.TonalElevation,
@@ -99,6 +103,7 @@ fun AppDropdownMenu(
             ) {
                 Column(
                     Modifier
+                        .width(IntrinsicSize.Max)
                         .widthIn(min = DropdownMenuMinWidth)
                         .verticalScroll(rememberScrollState())
                         .padding(vertical = DropdownMenuVerticalPadding),
@@ -128,7 +133,10 @@ private class DropdownMenuPositionProvider(private val edgeMarginPx: Int) : Popu
     ): IntOffset = dropdownMenuOffset(anchorBounds, windowSize, popupContentSize, edgeMarginPx)
 }
 
-/** Offset of a dropdown menu of [menuSize] below [anchorBounds], aligned to its end, kept [edgeMarginPx] away from the window edges. */
+/**
+ * Offset of a dropdown menu of [menuSize] beside [anchorBounds]: below it, aligned to its end, or above when there is no room
+ * below. Kept [edgeMarginPx] away from the window edges.
+ */
 internal fun dropdownMenuOffset(
     anchorBounds: IntRect,
     windowSize: IntSize,
@@ -140,7 +148,10 @@ internal fun dropdownMenuOffset(
     val minY = edgeMarginPx
     val maxY = windowSize.height - menuSize.height - edgeMarginPx
     val x = anchorBounds.right - menuSize.width
-    val y = anchorBounds.bottom
+    // below the anchor, or above it when there is no room below
+    val belowY = anchorBounds.bottom
+    val fitsBelow = belowY + menuSize.height <= windowSize.height - edgeMarginPx
+    val y = if (fitsBelow) belowY else anchorBounds.top - menuSize.height
     return IntOffset(
         x = x.coerceAtMost(maxX).coerceAtLeast(minX),
         y = y.coerceAtMost(maxY).coerceAtLeast(minY),

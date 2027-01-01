@@ -53,12 +53,12 @@ class AppDropdownMenuPositionTest {
     }
 
     @Test
-    fun menu_opened_near_the_bottom_edge_stays_inside_the_margin() {
+    fun menu_without_room_below_opens_above_its_anchor() {
         val anchor = IntRect(left = 200, top = 760, right = 240, bottom = 790)
 
         val offset = dropdownMenuOffset(anchor, window, menu, margin)
 
-        assertEquals(window.height - margin - menu.height, offset.y)
+        assertEquals(IntOffset(x = 40, y = 760 - menu.height), offset)
     }
 
     @Test
