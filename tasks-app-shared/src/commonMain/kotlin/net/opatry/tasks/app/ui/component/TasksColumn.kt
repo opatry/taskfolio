@@ -84,7 +84,6 @@ fun TasksColumn(
     onDeleteList: () -> Unit = {},
     onRepairList: () -> Unit = {},
     onTaskAction: (TaskAction) -> Unit = {},
-    isFetchingUnknownTasks: Boolean = false,
     showCompletedDefaultValue: Boolean = false,
     scrollToTaskId: TaskId? = null,
     onScrolledToTask: () -> Unit = {},
@@ -103,8 +102,6 @@ fun TasksColumn(
     }
 
     val state = when {
-        // tasks of a list are unknown until they are fetched, an empty list is only shown once they are
-        selectedTaskList.isEmpty && isFetchingUnknownTasks -> TasksColumnState.Loading
         selectedTaskList.isEmpty -> TasksColumnState.NoTasks
         selectedTaskList.hasBrokenIndentation() -> TasksColumnState.BrokenIndentation
         else -> TasksColumnState.Content
@@ -112,7 +109,6 @@ fun TasksColumn(
 
     AppAnimatedContent(targetState = state) { currentState ->
         when (currentState) {
-            TasksColumnState.Loading -> LoadingPane()
             TasksColumnState.NoTasks -> NoTasksEmptyState()
             TasksColumnState.BrokenIndentation -> BrokenListIndentationEmptyState(
                 onDeleteList = onDeleteList,
@@ -224,7 +220,6 @@ fun TasksColumn(
 }
 
 private sealed interface TasksColumnState {
-    data object Loading : TasksColumnState
     data object NoTasks : TasksColumnState
     data object BrokenIndentation : TasksColumnState
     data object Content : TasksColumnState

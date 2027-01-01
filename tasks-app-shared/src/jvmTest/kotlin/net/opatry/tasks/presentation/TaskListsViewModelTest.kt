@@ -1264,17 +1264,37 @@ class TaskListsViewModelTest {
     }
 
     @Test
-    fun `tasks are unknown while the first fetch is running, and no longer once it failed`() = runTest {
+    fun `refresh is shown while tasks are fetched for the first time, and no longer once it failed`() = runTest {
         val syncResult = CompletableDeferred<Unit>()
         taskRepository.stub { onBlocking { sync() } doSuspendableAnswer { syncResult.await() } }
-        assertFalse(viewModel.isFetchingUnknownTasks.value, "Nothing is being fetched, such as when signed out")
+        assertFalse(viewModel.isRefreshing.value, "Nothing is being fetched, such as when signed out")
 
         viewModel.enableAutoRefresh(true)
-        viewModel.isFetchingUnknownTasks.first { it }
+        viewModel.isRefreshing.first { it }
 
         syncResult.completeExceptionally(IllegalStateException("no network"))
-        viewModel.isFetchingUnknownTasks.first { !it }
+        viewModel.isRefreshing.first { !it }
 
+        viewModel.enableAutoRefresh(false)
+    }
+
+    @Test
+    fun `refresh is not shown for an automatic one once tasks were fetched`() = runTest {
+        hasFetchedAllTasks.value = true
+        val isSyncing = CompletableDeferred<Unit>()
+        val syncResult = CompletableDeferred<Unit>()
+        taskRepository.stub {
+            onBlocking { sync() } doSuspendableAnswer {
+                isSyncing.complete(Unit)
+                syncResult.await()
+            }
+        }
+
+        viewModel.enableAutoRefresh(true)
+        isSyncing.await()
+
+        assertFalse(viewModel.isRefreshing.value)
+        syncResult.complete(Unit)
         viewModel.enableAutoRefresh(false)
     }
 }
