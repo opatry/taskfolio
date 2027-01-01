@@ -61,6 +61,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.VerticalDivider
@@ -92,6 +94,7 @@ import net.opatry.tasks.app.ui.component.AppListItem
 import net.opatry.tasks.app.ui.component.CloseIconButton
 import net.opatry.tasks.app.ui.component.LiftOnScroll
 import net.opatry.tasks.app.ui.component.ListDetailScaffold
+import net.opatry.tasks.app.ui.component.isCopyConfirmedBySystem
 import net.opatry.tasks.app.ui.component.isDetailVisible
 import net.opatry.tasks.app.ui.component.isSideBySide
 import net.opatry.tasks.app.ui.tooling.TaskfolioThemedPreview
@@ -103,6 +106,7 @@ import net.opatry.tasks.resources.about_screen_github_item
 import net.opatry.tasks.resources.about_screen_privacy_policy_item
 import net.opatry.tasks.resources.about_screen_rate_item
 import net.opatry.tasks.resources.about_screen_website_item
+import net.opatry.tasks.resources.settings_copied
 import net.opatry.tasks.resources.settings_copy_version
 import net.opatry.tasks.resources.settings_language
 import net.opatry.tasks.resources.settings_language_english
@@ -178,12 +182,15 @@ fun SettingsScreen(
             navigator = navigator,
             listPane = {
                 val listState = rememberLazyListState()
+                val snackbarHostState = remember { SnackbarHostState() }
+                val copiedMessage = stringResource(Res.string.settings_copied)
                 Row {
                     Scaffold(
                         modifier = Modifier.weight(1f),
                         topBar = {
                             LiftOnScroll(listState) { SettingsScreenTopAppBar(onClose) }
                         },
+                        snackbarHost = { SnackbarHost(snackbarHostState) },
                     ) { innerPadding ->
                         Box(Modifier.padding(innerPadding)) {
                             SettingsScreenContent(
@@ -193,6 +200,15 @@ fun SettingsScreen(
                                 accountSection = accountSection,
                                 // only when it is shown beside
                                 selectedDetail = detail.takeIf { navigator.isSideBySide },
+                                onCopied = {
+                                    if (!isCopyConfirmedBySystem) {
+                                        scope.launch {
+                                            // copying again confirms again, instead of waiting for its turn
+                                            snackbarHostState.currentSnackbarData?.dismiss()
+                                            snackbarHostState.showSnackbar(copiedMessage)
+                                        }
+                                    }
+                                },
                             ) { newDetail ->
                                 if (newDetail != detail) {
                                     scope.launch { navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, newDetail) }
@@ -250,6 +266,7 @@ private fun SettingsScreenContent(
     compact: Boolean,
     accountSection: @Composable () -> Unit,
     selectedDetail: SettingsScreenDetail?,
+    onCopied: () -> Unit,
     onOpenDetail: (SettingsScreenDetail) -> Unit,
 ) {
     val uriHandler = LocalUriHandler.current
@@ -311,7 +328,7 @@ private fun SettingsScreenContent(
         }
         item(key = "app_info") {
             Box(Modifier.fillMaxWidth().animateItem()) {
-                AppInfoItem(settingsApp.name, settingsApp.version)
+                AppInfoItem(settingsApp.name, settingsApp.version, onCopied)
             }
         }
         settingsApp.storeUrl?.let { storeUrl ->
@@ -487,13 +504,16 @@ internal fun SettingsScreenTopAppBar(onClose: () -> Unit) {
 }
 
 @Composable
-private fun AppInfoItem(appName: String, appVersion: String) {
+private fun AppInfoItem(appName: String, appVersion: String, onCopied: () -> Unit) {
     val clipboard = LocalClipboardManager.current
     val appInfo = "$appName $appVersion"
 
     AppListItem(
         modifier = Modifier.testTag(SettingsScreenTestTag.APP_INFO),
-        onClick = { clipboard.setText(AnnotatedString(appInfo)) },
+        onClick = {
+            clipboard.setText(AnnotatedString(appInfo))
+            onCopied()
+        },
         leadingContent = { Icon(LucideIcons.Info, null) },
         headlineContent = { Text(appName) },
         supportingContent = { Text(stringResource(Res.string.about_screen_app_version_subtitle, appVersion)) },

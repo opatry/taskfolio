@@ -30,10 +30,12 @@ import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.ClipboardManager
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -49,7 +51,9 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runSkikoComposeUiTest
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.waitUntilDoesNotExist
 import androidx.compose.ui.test.waitUntilExactlyOneExists
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.NavigationEvent
@@ -73,6 +77,7 @@ import net.opatry.tasks.app.ui.component.LiftOnScrollTestTag.LIFTED_HEADER
 import net.opatry.tasks.app.ui.component.TaskListsPaneTestTag.TASK_LIST_ROW
 import net.opatry.tasks.app.ui.component.TasksColumnTestTag.TASKS_COLUMN
 import net.opatry.tasks.app.ui.screen.SettingsApp
+import net.opatry.tasks.app.ui.screen.SettingsScreenTestTag.APP_INFO
 import net.opatry.tasks.data.TaskListSorting
 import net.opatry.tasks.data.TaskRepository
 import net.opatry.tasks.data.UserDao
@@ -86,6 +91,7 @@ import net.opatry.tasks.resources.app_name
 import net.opatry.tasks.resources.navigation_back_icon_content_desc
 import net.opatry.tasks.resources.navigation_close_icon_content_desc
 import net.opatry.tasks.resources.navigation_settings_icon_content_desc
+import net.opatry.tasks.resources.settings_copied
 import net.opatry.tasks.resources.settings_theme
 import net.opatry.tasks.resources.settings_theme_dark
 import net.opatry.tasks.resources.settings_title
@@ -116,7 +122,19 @@ class TasksAppNavigationTest {
     private val privacyLabel = runBlocking { getString(Res.string.about_screen_privacy_policy_item) }
     private val noTasksLabel = runBlocking { getString(Res.string.task_lists_screen_empty_list_title) }
     private val backLabel = runBlocking { getString(Res.string.navigation_back_icon_content_desc) }
+    private val copiedLabel = runBlocking { getString(Res.string.settings_copied) }
     private val creditsLabel = runBlocking { getString(Res.string.about_screen_credits_item) }
+
+    /** Leaves the one of the computer alone. */
+    private val clipboard = object : ClipboardManager {
+        private var text: AnnotatedString? = null
+
+        override fun getText() = text
+
+        override fun setText(annotatedString: AnnotatedString) {
+            text = annotatedString
+        }
+    }
 
     private val groceries =
         TaskListDataModel(1, "Groceries", Instant.fromEpochSeconds(0), emptyList(), TaskListSorting.Manual, isDefault = true)
@@ -164,6 +182,7 @@ class TasksAppNavigationTest {
                 CompositionLocalProvider(
                     LocalSaveableStateRegistry provides registry,
                     LocalNavigationEventDispatcherOwner provides backDispatcherOwner,
+                    LocalClipboardManager provides clipboard,
                 ) {
                     TasksApp(settingsApp, userViewModel, tasksViewModel)
                 }
@@ -564,6 +583,20 @@ class TasksAppNavigationTest {
         openSettings()
 
         assertEquals(left(themeLabel), left(USER_NAME))
+    }
+
+    @Test
+    fun `copying the app info is confirmed, each time`() = runSkikoComposeUiTest(TallPhoneSize) {
+        setTasksApp()
+        openSettings()
+        onNodeWithText(copiedLabel).assertDoesNotExist()
+
+        repeat(2) {
+            onNodeWithTag(APP_INFO).performClick()
+            waitUntilExactlyOneExists(hasText(copiedLabel))
+            waitUntilDoesNotExist(hasText(copiedLabel), timeoutMillis = 10_000)
+        }
+        assertEquals("Settings app name 1.0", clipboard.getText()?.text)
     }
 
     private fun ComposeUiTest.assertSpaceBelowLastRow(lastRow: SemanticsMatcher) {

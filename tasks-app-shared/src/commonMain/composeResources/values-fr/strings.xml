@@ -161,6 +161,7 @@
     <string name="settings_section_privacy_credits">Confidentialité et crédits</string>
     <string name="settings_theme">Thème</string>
     <string name="settings_copy_version">Copier la version</string>
+    <string name="settings_copied">Copié dans le presse-papiers</string>
     <string name="settings_language">Langue</string>
     <string name="settings_language_system">Système</string>
     <string name="settings_language_english">English</string>
