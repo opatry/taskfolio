@@ -158,8 +158,6 @@
     <string name="about_screen_rate_item">Rate the app</string>
     <string name="about_screen_privacy_policy_item">Privacy Policy</string>
     <string name="about_screen_credits_item">Credits</string>
-    <string name="settings_empty_detail_title">On a break</string>
-    <string name="settings_empty_detail_desc">This side of the screen has nothing to do today. Lucky thing.</string>
     <string name="settings_section_account">Account</string>
     <string name="settings_section_appearance">Appearance</string>
     <string name="settings_section_about">About</string>

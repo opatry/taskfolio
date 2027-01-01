@@ -69,6 +69,7 @@ import net.opatry.tasks.app.presentation.ThemeMode
 import net.opatry.tasks.app.presentation.UserViewModel
 import net.opatry.tasks.app.presentation.model.TaskListId
 import net.opatry.tasks.app.ui.component.LiftOnScrollTestTag.LIFTED_HEADER
+import net.opatry.tasks.app.ui.component.NoSettingSelectedEmptyStateTestTag.FAN
 import net.opatry.tasks.app.ui.component.TaskListsPaneTestTag.TASK_LIST_ROW
 import net.opatry.tasks.app.ui.component.TasksColumnTestTag.TASKS_COLUMN
 import net.opatry.tasks.app.ui.screen.SettingsApp
@@ -85,7 +86,6 @@ import net.opatry.tasks.resources.app_name
 import net.opatry.tasks.resources.navigation_back_icon_content_desc
 import net.opatry.tasks.resources.navigation_close_icon_content_desc
 import net.opatry.tasks.resources.navigation_settings_icon_content_desc
-import net.opatry.tasks.resources.settings_empty_detail_title
 import net.opatry.tasks.resources.settings_theme
 import net.opatry.tasks.resources.settings_theme_dark
 import net.opatry.tasks.resources.settings_title
@@ -116,7 +116,6 @@ class TasksAppNavigationTest {
     private val privacyLabel = runBlocking { getString(Res.string.about_screen_privacy_policy_item) }
     private val noTasksLabel = runBlocking { getString(Res.string.task_lists_screen_empty_list_title) }
     private val backLabel = runBlocking { getString(Res.string.navigation_back_icon_content_desc) }
-    private val emptyDetailLabel = runBlocking { getString(Res.string.settings_empty_detail_title) }
     private val creditsLabel = runBlocking { getString(Res.string.about_screen_credits_item) }
 
     private val groceries =
@@ -541,14 +540,14 @@ class TasksAppNavigationTest {
         setTasksApp()
         openSettings()
 
-        onNodeWithText(emptyDetailLabel).assertExists()
+        onNodeWithTag(FAN).assertExists()
         onNodeWithText(creditsLabel).assertIsNotSelected()
 
         onNodeWithText(creditsLabel).performClick()
         waitUntilExactlyOneExists(hasText(CREDITED_LIBRARY))
         waitForIdle()
 
-        onNodeWithText(emptyDetailLabel).assertDoesNotExist()
+        onNodeWithTag(FAN).assertDoesNotExist()
         onNode(hasText(creditsLabel) and isSelectable()).assertIsSelected()
     }
 
