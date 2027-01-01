@@ -32,11 +32,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.animateFloatingActionButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import net.opatry.tasks.app.presentation.model.TaskId
 import net.opatry.tasks.app.presentation.model.TaskListUIModel
 import net.opatry.tasks.app.ui.component.TaskListScaffoldTestTag.ADD_TASK_FAB
@@ -76,14 +80,27 @@ fun TaskListScaffold(
         },
         // FIXME should be driven by the NavigationRail
         floatingActionButton = {
-            if (!selectedTaskList.hasBrokenIndentation()) {
-                // FIXME hides bottom of screen
-                FloatingActionButton(
-                    onClick = onNewTask,
-                    modifier = Modifier.testTag(ADD_TASK_FAB)
-                ) {
-                    Icon(LucideIcons.Plus, null)
-                }
+            val canAddTask = !selectedTaskList.hasBrokenIndentation()
+            // FIXME hides bottom of screen
+            FloatingActionButton(
+                onClick = onNewTask,
+                modifier = Modifier
+                    .animateFloatingActionButton(
+                        visible = canAddTask,
+                        alignment = Alignment.Center,
+                    )
+                    .then(
+                        if (canAddTask) {
+                            Modifier.testTag(ADD_TASK_FAB)
+                        } else {
+                            // stays composed once hidden, must not be reachable by keyboard nor accessibility services
+                            Modifier
+                                .focusProperties { canFocus = false }
+                                .clearAndSetSemantics {}
+                        }
+                    )
+            ) {
+                Icon(LucideIcons.Plus, null)
             }
         }
     ) { innerPadding ->
