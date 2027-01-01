@@ -1,7 +1,9 @@
+Taskfolio's feature set is now complete, and sync is reliable, online and offline.
+
 • Home screen widget and shortcut to create a task
-• Reliable sync: offline changes are kept and sent once you're back online, without duplicated tasks
-• Pull to refresh, and lists update automatically
+• Drag tasks to reorder them, swipe to indent or unindent
+• Undo a task deletion
+• Choose the theme and language in the new Settings
+• Pull to refresh
 • Completed tasks sorted by completion date
-• Fixed indenting tasks placed after completed ones
-• Fixed Google sign-in getting stuck after cancelling
-• Sign in again when Google access expires
+• New icon and smoother animations
