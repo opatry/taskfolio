@@ -350,7 +350,14 @@ class TaskListsViewModel(
     }
 
     fun repairTaskList(taskListId: TaskListId) {
-        // TODO
+        viewModelScope.launch {
+            try {
+                taskRepository.repairTaskList(taskListId.value)
+            } catch (e: Exception) {
+                logger.logError("Error while repairing task list ($taskListId)", e)
+                _eventFlow.emit(TaskEvent.Error.TaskList.Repair)
+            }
+        }
     }
 
     fun renameTaskList(taskListId: TaskListId, newTitle: String) {

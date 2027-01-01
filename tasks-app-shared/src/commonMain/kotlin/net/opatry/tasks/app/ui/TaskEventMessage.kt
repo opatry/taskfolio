@@ -37,6 +37,7 @@ import net.opatry.tasks.resources.task_event_error_tasklist_clear_completed
 import net.opatry.tasks.resources.task_event_error_tasklist_create
 import net.opatry.tasks.resources.task_event_error_tasklist_delete
 import net.opatry.tasks.resources.task_event_error_tasklist_rename
+import net.opatry.tasks.resources.task_event_error_tasklist_repair
 import net.opatry.tasks.resources.task_event_error_tasklist_sort
 import org.jetbrains.compose.resources.StringResource
 
@@ -58,6 +59,7 @@ val TaskEvent.Error.asLabel: StringResource
         TaskEvent.Error.TaskList.Create -> Res.string.task_event_error_tasklist_create
         TaskEvent.Error.TaskList.Delete -> Res.string.task_event_error_tasklist_delete
         TaskEvent.Error.TaskList.Rename -> Res.string.task_event_error_tasklist_rename
+        TaskEvent.Error.TaskList.Repair -> Res.string.task_event_error_tasklist_repair
         TaskEvent.Error.TaskList.ClearCompletedTasks -> Res.string.task_event_error_tasklist_clear_completed
         TaskEvent.Error.TaskList.Sort -> Res.string.task_event_error_tasklist_sort
     }

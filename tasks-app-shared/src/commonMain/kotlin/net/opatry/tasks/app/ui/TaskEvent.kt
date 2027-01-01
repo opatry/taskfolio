@@ -33,6 +33,7 @@ sealed interface TaskEvent {
             Create,
             Delete,
             Rename,
+            Repair,
             ClearCompletedTasks,
             Sort,
         }
