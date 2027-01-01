@@ -244,9 +244,11 @@ class PendingChangesSyncTest {
                             9 -> if (task != null) changes += "toggle ${task.title}".also { toggleTaskCompletionState(task.id) }
                             10 -> changes += "rename list ${taskList.title} to $name".also { renameTaskList(taskList.id, name) }
                             11 -> if (task != null) {
-                                val previousTask = taskLists.first { task in it.tasks }.tasks.randomOrNull(random)
-                                changes += "move ${task.title} after ${previousTask?.title}"
-                                    .takeIf { runCatching { moveTaskAfter(task.id, previousTask?.id) }.isSuccess }.orEmpty()
+                                val siblings = taskLists.first { task in it.tasks }.tasks
+                                val parentTask = siblings.filter { it.indent == 0 }.randomOrNull(random).takeIf { random.nextBoolean() }
+                                val previousTask = siblings.randomOrNull(random).takeIf { random.nextBoolean() }
+                                changes += "move ${task.title} after ${previousTask?.title} under ${parentTask?.title}"
+                                    .takeIf { runCatching { moveTaskAfter(task.id, previousTask?.id, parentTask?.id) }.isSuccess }.orEmpty()
                             }
                         }
                     }

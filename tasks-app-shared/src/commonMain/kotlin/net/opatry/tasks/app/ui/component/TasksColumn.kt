@@ -28,6 +28,7 @@ import ChevronRight
 import LucideIcons
 import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -36,6 +37,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -59,7 +61,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -154,10 +155,11 @@ fun TasksColumn(
             )
 
             TasksColumnState.Content -> {
-                Box {
+                Box(Modifier.fillMaxSize()) {
                     LazyColumn(
                         state = listState,
                         modifier = Modifier
+                            .fillMaxSize()
                             .testTag(TASKS_COLUMN)
                             .then(
                                 when {
@@ -330,18 +332,17 @@ private fun TaskReorderOverlay(
         dropTarget?.let { lastDropTarget = it }
     }
 
-    Box(modifier.clipToBounds()) {
+    Box(modifier) {
         reorder.draggedTask?.let { task ->
             Surface(
                 modifier = Modifier
                     .offset { IntOffset(0, reorder.draggedRowY.roundToInt()) }
-                    .alpha(0.9f)
                     .clearAndSetSemantics { testTag = DRAGGED_TASK },
                 shape = MaterialTheme.shapes.large,
                 tonalElevation = 3.dp,
                 shadowElevation = 6.dp,
             ) {
-                RemainingTaskRow(taskLists, task, onAction = {})
+                RemainingTaskRow(taskLists, task.copy(indent = dropTarget?.indent ?: task.indent), onAction = {})
             }
         }
 
@@ -353,10 +354,11 @@ private fun TaskReorderOverlay(
         ) {
             val target = dropTarget ?: lastDropTarget ?: return@AnimatedVisibility
             val lineY by animateFloatAsState(target.lineY)
+            val indentPadding by animateDpAsState(TaskIndentWidth * target.indent)
             Box(
                 Modifier
                     .offset { IntOffset(0, (lineY - (DropLineThickness / 2).toPx()).roundToInt()) }
-                    .padding(start = 12.dp + TaskIndentWidth * target.indent, end = 12.dp)
+                    .padding(start = 12.dp + indentPadding, end = 12.dp)
                     .fillMaxWidth()
                     .height(DropLineThickness)
                     .background(MaterialTheme.colorScheme.primary, CircleShape)

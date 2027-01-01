@@ -29,19 +29,26 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import net.opatry.tasks.app.presentation.model.TaskListUIModel
 import net.opatry.tasks.app.presentation.model.TaskUIModel
+import net.opatry.tasks.app.ui.component.RemainingTaskRowTestTag.ROW
 import net.opatry.tasks.app.ui.component.TaskAction
 import net.opatry.tasks.app.ui.component.TasksColumn
 import net.opatry.tasks.app.ui.component.TasksColumnTestTag.COMPLETED_TASKS_TOGGLE
+import net.opatry.tasks.app.ui.component.TasksColumnTestTag.DRAGGED_TASK
 import net.opatry.tasks.app.ui.component.TasksColumnTestTag.DROP_LINE
 import net.opatry.tasks.app.ui.component.TasksColumnTestTag.TASKS_COLUMN
 import net.opatry.tasks.data.TaskListSorting
@@ -56,8 +63,8 @@ class TasksColumnReorderTest {
     private fun taskListOf(vararg tasks: TaskUIModel.Todo) =
         createTaskList().copy(remainingTasks = mapOf(null to tasks.toList()))
 
-    private fun ComposeUiTest.setTasksColumn(taskList: TaskListUIModel) = setContent {
-        Box(Modifier.height(500.dp)) {
+    private fun ComposeUiTest.setTasksColumn(taskList: TaskListUIModel, height: Dp = 500.dp) = setContent {
+        Box(Modifier.height(height)) {
             TasksColumn(listOf(taskList), taskList, onTaskAction = actions::add, showCompletedDefaultValue = true)
         }
     }
@@ -94,7 +101,7 @@ class TasksColumnReorderTest {
         dragTo((centerOf("B1").y + centerOf("C").y) / 2)
         drop()
 
-        assertEquals(listOf<TaskAction>(TaskAction.MoveAfter(a, b)), actions)
+        assertEquals(listOf<TaskAction>(TaskAction.MoveAfter(a, b, parentTask = null)), actions)
     }
 
     @Test
@@ -107,7 +114,7 @@ class TasksColumnReorderTest {
         dragTo((centerOf("A2").y + centerOf("A3").y) / 2)
         drop()
 
-        assertEquals(listOf<TaskAction>(TaskAction.MoveAfter(a1, a2)), actions)
+        assertEquals(listOf<TaskAction>(TaskAction.MoveAfter(a1, a2, parentTask = a)), actions)
     }
 
     @Test
@@ -120,20 +127,82 @@ class TasksColumnReorderTest {
         dragTo((centerOf("B").y + centerOf("B1").y) / 2)
         drop()
 
-        assertEquals(listOf<TaskAction>(TaskAction.MoveAfter(b2, null)), actions)
+        assertEquals(listOf<TaskAction>(TaskAction.MoveAfter(b2, null, parentTask = b)), actions)
+    }
+
+    /** Drops A1 of a list made of A (A1, A2), B (B1) and C. */
+    private fun checkSubtaskDrop(
+        dropY: ComposeUiTest.() -> Float,
+        expectedPrevious: String?,
+        expectedParent: String?,
+    ) = runComposeUiTest {
+        val (a, b, c) = listOf("A", "B", "C").map { createTask(it) }
+        val (a1, a2, b1) = listOf("A1", "A2", "B1").map { createTask(it).copy(indent = 1) }
+        val tasks = listOf(a, a1, a2, b, b1, c)
+        // high enough not to scroll
+        setTasksColumn(taskListOf(*tasks.toTypedArray()), height = 720.dp)
+
+        val y = dropY()
+        pickUp("A1")
+        dragTo(y)
+        drop()
+
+        val expectedAction = TaskAction.MoveAfter(
+            task = a1,
+            previousTask = tasks.find { it.title == expectedPrevious },
+            parentTask = tasks.find { it.title == expectedParent },
+        )
+        assertEquals(listOf<TaskAction>(expectedAction), actions)
+    }
+
+    private fun ComposeUiTest.rowBounds(title: String): Rect =
+        onNode(hasTestTag(ROW) and hasAnyDescendant(hasText(title)), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+
+    @Test
+    fun when_subtask_is_dropped_on_the_top_of_a_task_then_it_should_become_the_top_level_task_before_it() =
+        checkSubtaskDrop({ rowBounds("B").top + 5f }, expectedPrevious = "A", expectedParent = null)
+
+    @Test
+    fun when_subtask_is_dropped_on_the_bottom_of_the_last_subtask_then_it_should_be_under_the_same_parent() =
+        checkSubtaskDrop({ rowBounds("B1").bottom - 5f }, expectedPrevious = "B1", expectedParent = "B")
+
+    @Test
+    fun when_subtask_is_dropped_between_a_task_and_its_subtasks_then_it_should_move_first_under_it() =
+        checkSubtaskDrop({ rowBounds("B").bottom - 5f }, expectedPrevious = null, expectedParent = "B")
+
+    @Test
+    fun when_subtask_is_dropped_on_the_bottom_of_a_task_without_subtasks_then_it_should_become_the_top_level_task_after_it() =
+        checkSubtaskDrop({ rowBounds("C").bottom - 5f }, expectedPrevious = "C", expectedParent = null)
+
+    @Test
+    fun when_subtask_is_dropped_above_all_tasks_then_it_should_become_the_first_top_level_task() =
+        checkSubtaskDrop({ 1f }, expectedPrevious = null, expectedParent = null)
+
+    @Test
+    fun when_last_subtask_is_dropped_below_the_list_then_it_should_become_a_top_level_task() = runComposeUiTest {
+        val a = createTask("A")
+        val a1 = createTask("A1").copy(indent = 1)
+        setTasksColumn(taskListOf(a, a1))
+
+        val listBottom = rowBounds("A1").bottom
+        pickUp("A1")
+        dragTo(listBottom + 20f)
+        drop()
+
+        assertEquals(listOf<TaskAction>(TaskAction.MoveAfter(a1, a, parentTask = null)), actions)
     }
 
     @Test
-    fun when_subtask_is_dropped_outside_of_its_parent_then_it_should_stay_under_it() = runComposeUiTest {
-        val (a, b) = listOf("A", "B").map { createTask(it) }
-        val (a1, a2, b1) = listOf("A1", "A2", "B1").map { createTask(it).copy(indent = 1) }
-        setTasksColumn(taskListOf(a, a1, a2, b, b1))
+    fun when_only_subtask_is_dropped_right_below_its_parent_then_nothing_should_happen() = runComposeUiTest {
+        val a = createTask("A")
+        val a1 = createTask("A1").copy(indent = 1)
+        setTasksColumn(taskListOf(a, a1))
 
         pickUp("A1")
-        dragTo(centerOf("B1").y + 20f)
+        dragTo(rowBounds("A").bottom - 5f)
         drop()
 
-        assertEquals(listOf<TaskAction>(TaskAction.MoveAfter(a1, a2)), actions)
+        assertEquals(emptyList(), actions)
     }
 
     @Test
@@ -145,7 +214,7 @@ class TasksColumnReorderTest {
         dragTo(1f)
         drop()
 
-        assertEquals(listOf<TaskAction>(TaskAction.MoveAfter(c, null)), actions)
+        assertEquals(listOf<TaskAction>(TaskAction.MoveAfter(c, null, parentTask = null)), actions)
     }
 
     @Test
@@ -161,19 +230,33 @@ class TasksColumnReorderTest {
     }
 
     @Test
-    fun when_dragging_then_drop_line_should_only_be_displayed_where_the_task_can_move() = runComposeUiTest {
+    fun when_dragging_then_drop_line_should_be_displayed_even_where_the_task_was() = runComposeUiTest {
         val (a, b, c) = listOf("A", "B", "C").map { createTask(it) }
         setTasksColumn(taskListOf(a, b, c))
 
         pickUp("A")
         waitForIdle()
-        onNodeWithTag(DROP_LINE).assertDoesNotExist()
+        onNodeWithTag(DROP_LINE).assertIsDisplayed()
 
         dragTo((centerOf("B").y + centerOf("C").y) / 2)
         onNodeWithTag(DROP_LINE).assertIsDisplayed()
 
         drop()
         onNodeWithTag(DROP_LINE).assertDoesNotExist()
+    }
+
+    @Test
+    fun when_dragging_below_a_short_list_then_dragged_task_should_not_be_cut() = runComposeUiTest {
+        val (a, b) = listOf("A", "B").map { createTask(it) }
+        setTasksColumn(taskListOf(a, b))
+
+        pickUp("B")
+        listOf(centerOf("B").y + 60f, 5_000f, -5_000f).forEach { y ->
+            dragTo(y)
+
+            val draggedTask = onNodeWithTag(DRAGGED_TASK).fetchSemanticsNode()
+            assertEquals(draggedTask.size.height.toFloat(), draggedTask.boundsInRoot.height, "dragged to $y")
+        }
     }
 
     @Test
@@ -186,7 +269,7 @@ class TasksColumnReorderTest {
         onNodeWithText("T29").assertIsDisplayed()
         drop()
 
-        assertEquals(listOf<TaskAction>(TaskAction.MoveAfter(tasks.first(), tasks.last())), actions)
+        assertEquals(listOf<TaskAction>(TaskAction.MoveAfter(tasks.first(), tasks.last(), parentTask = null)), actions)
     }
 
     @Test

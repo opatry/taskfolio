@@ -239,7 +239,7 @@ fun TaskListDetail(
                 }
 
                 is TaskAction.MoveAfter -> {
-                    viewModel.moveTaskAfter(action.task.id, action.previousTask?.id)
+                    viewModel.moveTaskAfter(action.task.id, action.previousTask?.id, action.parentTask?.id)
                 }
 
                 is TaskAction.MoveToList -> {

@@ -556,28 +556,46 @@ class TaskRepository(
     }
 
     /**
-     * Moves a task right after [previousTaskId] among the tasks sharing the same parent, or first when [previousTaskId] is `null`.
-     * The task keeps its parent, and its subtasks move along with it.
+     * Moves a task within its list, under [parentTaskId] or at top level when it's `null`.
+     * It's put right after [previousTaskId], which must be there too, or first when [previousTaskId] is `null`.
+     * The subtasks of the task move along with it.
      */
-    suspend fun moveTaskAfter(taskId: Long, previousTaskId: Long?) = applyChange { now ->
+    suspend fun moveTaskAfter(taskId: Long, previousTaskId: Long?, parentTaskId: Long?) = applyChange { now ->
         val taskEntity = requireNotNull(taskDao.getById(taskId)) { "Invalid task id $taskId" }
         require(!taskEntity.isCompleted) { "Can't move completed tasks" }
         require(previousTaskId != taskId) { "Can't move a task after itself" }
-        val parentTaskEntity = taskEntity.parentTaskLocalId?.let { parentTaskId ->
-            requireNotNull(taskDao.getById(parentTaskId)) { "Invalid parent task id $parentTaskId" }
+        val parentTaskEntity = parentTaskId?.let { requireNotNull(taskDao.getById(it)) { "Invalid parent task id $it" } }
+        val isSameParent = parentTaskId == taskEntity.parentTaskLocalId
+        if (parentTaskEntity != null && !isSameParent) {
+            require(parentTaskId != taskId) { "Can't move a task under itself" }
+            require(parentTaskEntity.parentListLocalId == taskEntity.parentListLocalId) { "Parent task must be in the same list" }
+            require(parentTaskEntity.parentTaskLocalId == null) { "Parent task must be a top level task" }
+            require(!parentTaskEntity.isCompleted) { "Can't move a task under a completed one" }
+            require(taskDao.getSubTasks(taskId).isEmpty()) { "Can't move a task with subtasks under another one" }
         }
 
-        val siblings = taskDao.getTasksFromPositionOnward(taskEntity.parentListLocalId, taskEntity.parentTaskLocalId, 0.toTaskPosition())
-        val initialIndex = siblings.indexOfFirst { it.id == taskId }
-        val reorderedSiblings = siblings.filterNot { it.id == taskId }.toMutableList()
+        val initialSiblings = taskDao.getTasksFromPositionOnward(taskEntity.parentListLocalId, taskEntity.parentTaskLocalId, 0.toTaskPosition())
+        val initialIndex = initialSiblings.indexOfFirst { it.id == taskId }
+        val remainingSiblings = initialSiblings.filterNot { it.id == taskId }
+        val targetSiblings = when {
+            isSameParent -> remainingSiblings
+            else -> taskDao.getTasksFromPositionOnward(taskEntity.parentListLocalId, parentTaskId, 0.toTaskPosition())
+        }.toMutableList()
         val previousTaskEntity = previousTaskId?.let { id ->
-            requireNotNull(reorderedSiblings.find { it.id == id }) { "Task $id isn't a remaining sibling of task $taskId" }
+            requireNotNull(targetSiblings.find { it.id == id }) { "Task $id isn't a remaining task under $parentTaskId" }
         }
-        val targetIndex = previousTaskEntity?.let { reorderedSiblings.indexOf(it) + 1 } ?: 0
-        if (targetIndex == initialIndex) return@applyChange
+        val targetIndex = previousTaskEntity?.let { targetSiblings.indexOf(it) + 1 } ?: 0
+        if (isSameParent && targetIndex == initialIndex) return@applyChange
 
-        reorderedSiblings.add(targetIndex, taskEntity.copy(lastUpdateDate = now))
-        taskDao.upsertAll(computeTaskPositions(reorderedSiblings))
+        val updatedTaskEntity = when {
+            isSameParent -> taskEntity
+            else -> taskEntity.copy(parentTaskLocalId = parentTaskId, parentTaskRemoteId = parentTaskEntity?.remoteId)
+        }
+        targetSiblings.add(targetIndex, updatedTaskEntity.copy(lastUpdateDate = now))
+        taskDao.upsertAll(computeTaskPositions(targetSiblings))
+        if (!isSameParent) {
+            taskDao.upsertAll(computeTaskPositions(remainingSiblings))
+        }
 
         pendingChangeRecorder.recordTaskMove(
             initialTask = taskEntity,
