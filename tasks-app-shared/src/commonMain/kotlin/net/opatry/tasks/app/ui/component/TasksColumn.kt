@@ -27,28 +27,47 @@ import ChevronDown
 import ChevronRight
 import LucideIcons
 import androidx.annotation.VisibleForTesting
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import net.opatry.tasks.app.presentation.model.DateRange
 import net.opatry.tasks.app.presentation.model.TaskId
@@ -57,6 +76,8 @@ import net.opatry.tasks.app.ui.component.TasksColumnTestTag.ALL_TASKS_COMPLETED_
 import net.opatry.tasks.app.ui.component.TasksColumnTestTag.COMPLETED_TASKS_TOGGLE
 import net.opatry.tasks.app.ui.component.TasksColumnTestTag.COMPLETED_TASKS_TOGGLE_LABEL
 import net.opatry.tasks.app.ui.component.TasksColumnTestTag.DATE_RANGE_STICKY_HEADER
+import net.opatry.tasks.app.ui.component.TasksColumnTestTag.DRAGGED_TASK
+import net.opatry.tasks.app.ui.component.TasksColumnTestTag.DROP_LINE
 import net.opatry.tasks.app.ui.component.TasksColumnTestTag.TASKS_COLUMN
 import net.opatry.tasks.app.ui.tooling.TaskfolioThemedPreview
 import net.opatry.tasks.data.TaskListSorting
@@ -65,6 +86,7 @@ import net.opatry.tasks.resources.task_list_pane_all_tasks_complete_desc
 import net.opatry.tasks.resources.task_list_pane_all_tasks_complete_title
 import net.opatry.tasks.resources.task_list_pane_completed_section_title_with_count
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 
@@ -75,6 +97,8 @@ object TasksColumnTestTag {
     const val DATE_RANGE_STICKY_HEADER = "DATE_RANGE_STICKY_HEADER_"
     const val COMPLETED_TASKS_TOGGLE = "COMPLETED_TASKS_TOGGLE"
     const val COMPLETED_TASKS_TOGGLE_LABEL = "COMPLETED_TASKS_TOGGLE_LABEL"
+    const val DRAGGED_TASK = "DRAGGED_TASK"
+    const val DROP_LINE = "DROP_LINE"
 }
 
 @Composable
@@ -90,6 +114,21 @@ fun TasksColumn(
 ) {
     var showCompleted by remember(selectedTaskList.id) { mutableStateOf(showCompletedDefaultValue) }
     val listState = rememberLazyListState()
+    // drag gestures outlive recompositions, they must read the latest values
+    val currentTaskList by rememberUpdatedState(selectedTaskList)
+    val currentOnTaskAction by rememberUpdatedState(onTaskAction)
+    val reorder = remember(selectedTaskList.id) { TaskReorderState(listState) { currentTaskList } }
+    val isManuallySorted = selectedTaskList.sorting == TaskListSorting.Manual
+    val hapticFeedback = LocalHapticFeedback.current
+
+    SideEffect {
+        reorder.keepScrollPositionAfterDrop()
+    }
+
+    val autoScrollMaxSpeed = with(LocalDensity.current) { AutoScrollMaxSpeed.toPx() }
+    LaunchedEffect(reorder, reorder.isAutoScrolling, autoScrollMaxSpeed) {
+        reorder.autoScroll(autoScrollMaxSpeed)
+    }
 
     LaunchedEffect(scrollToTaskId, selectedTaskList) {
         val taskId = scrollToTaskId ?: return@LaunchedEffect
@@ -116,103 +155,134 @@ fun TasksColumn(
             )
 
             TasksColumnState.Content -> {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.testTag(TASKS_COLUMN),
-                    contentPadding = PaddingValues(vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    if (selectedTaskList.isEmptyRemainingTasksVisible) {
-                        item(key = "all_tasks_complete") {
-                            EmptyState(
-                                icon = LucideIcons.CheckCheck,
-                                title = stringResource(Res.string.task_list_pane_all_tasks_complete_title),
-                                description = stringResource(Res.string.task_list_pane_all_tasks_complete_desc),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 24.dp)
-                                    .testTag(ALL_TASKS_COMPLETED_EMPTY_STATE)
-                                    .animateItem(),
-                            )
-                        }
-                    }
+                Box(Modifier.fillMaxSize()) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag(TASKS_COLUMN)
+                            .then(
+                                when {
+                                    isManuallySorted -> Modifier.reorderTasksOnLongPress(
+                                        state = reorder,
+                                        onPickUp = { hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress) },
+                                        onDrop = { currentOnTaskAction(it) },
+                                    )
 
-                    selectedTaskList.remainingTasks.forEach { (dateRange, tasks) ->
-                        if (dateRange != null) {
-                            stickyHeader(key = dateRange.key) {
+                                    else -> Modifier
+                                }
+                            ),
+                        userScrollEnabled = !reorder.isDragging,
+                        contentPadding = PaddingValues(vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (selectedTaskList.isEmptyRemainingTasksVisible) {
+                            item(key = "all_tasks_complete") {
+                                EmptyState(
+                                    icon = LucideIcons.CheckCheck,
+                                    title = stringResource(Res.string.task_list_pane_all_tasks_complete_title),
+                                    description = stringResource(Res.string.task_list_pane_all_tasks_complete_desc),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 24.dp)
+                                        .testTag(ALL_TASKS_COMPLETED_EMPTY_STATE)
+                                        .animateItem(),
+                                )
+                            }
+                        }
+
+                        selectedTaskList.remainingTasks.forEach { (dateRange, tasks) ->
+                            if (dateRange != null) {
+                                stickyHeader(key = dateRange.key) {
+                                    Box(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .background(MaterialTheme.colorScheme.background)
+                                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                                    ) {
+                                        Text(
+                                            text = dateRange.toLabel(sectionLabel = true),
+                                            modifier = Modifier.testTag(DATE_RANGE_STICKY_HEADER + dateRange.key),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = dateRange.toColor(),
+                                        )
+                                    }
+                                }
+                            }
+                            items(tasks, key = { it.id.value }) { task ->
+                                SwipeToIndentBox(
+                                    canIndent = isManuallySorted && task.canIndent && !reorder.isDragging,
+                                    canUnindent = isManuallySorted && task.canUnindent && !reorder.isDragging,
+                                    onIndent = { onTaskAction(TaskAction.Indent(task)) },
+                                    onUnindent = { onTaskAction(TaskAction.Unindent(task)) },
+                                    modifier = Modifier
+                                        .animateItem()
+                                        .alpha(if (task.id in reorder.draggedTaskIds) 0.3f else 1f),
+                                ) {
+                                    RemainingTaskRow(
+                                        taskLists,
+                                        task,
+                                        // TODO could come from the UI mapper/UI state
+                                        showDate = when (selectedTaskList.sorting) {
+                                            TaskListSorting.Manual -> true
+                                            TaskListSorting.Title -> true
+                                            TaskListSorting.DueDate if dateRange is DateRange.None -> true
+                                            else -> dateRange is DateRange.Overdue
+                                        },
+                                        onAction = onTaskAction,
+                                    )
+                                }
+                            }
+                        }
+
+                        if (selectedTaskList.hasCompletedTasks) {
+                            stickyHeader(key = "completed") {
                                 Box(
                                     Modifier
+                                        .clip(MaterialTheme.shapes.large)
                                         .fillMaxWidth()
+                                        .clickable { showCompleted = !showCompleted }
                                         .background(MaterialTheme.colorScheme.background)
                                         .padding(horizontal = 12.dp, vertical = 8.dp)
+                                        .testTag(COMPLETED_TASKS_TOGGLE)
                                 ) {
-                                    Text(
-                                        text = dateRange.toLabel(sectionLabel = true),
-                                        modifier = Modifier.testTag(DATE_RANGE_STICKY_HEADER + dateRange.key),
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = dateRange.toColor(),
-                                    )
-                                }
-                            }
-                        }
-                        items(tasks, key = { it.id.value }) { task ->
-                            RemainingTaskRow(
-                                taskLists,
-                                task,
-                                // TODO could come from the UI mapper/UI state
-                                showDate = when (selectedTaskList.sorting) {
-                                    TaskListSorting.Manual -> true
-                                    TaskListSorting.Title -> true
-                                    TaskListSorting.DueDate if dateRange is DateRange.None -> true
-                                    else -> dateRange is DateRange.Overdue
-                                },
-                                onAction = onTaskAction,
-                                modifier = Modifier.animateItem(),
-                            )
-                        }
-                    }
-
-                    if (selectedTaskList.hasCompletedTasks) {
-                        stickyHeader(key = "completed") {
-                            Box(
-                                Modifier
-                                    .clip(MaterialTheme.shapes.large)
-                                    .fillMaxWidth()
-                                    .clickable { showCompleted = !showCompleted }
-                                    .background(MaterialTheme.colorScheme.background)
-                                    .padding(horizontal = 12.dp, vertical = 8.dp)
-                                    .testTag(COMPLETED_TASKS_TOGGLE)
-                            ) {
-                                RowWithIcon(
-                                    icon = {
-                                        when {
-                                            showCompleted -> Icon(LucideIcons.ChevronDown, null)
-                                            else -> Icon(LucideIcons.ChevronRight, null)
+                                    RowWithIcon(
+                                        icon = {
+                                            when {
+                                                showCompleted -> Icon(LucideIcons.ChevronDown, null)
+                                                else -> Icon(LucideIcons.ChevronRight, null)
+                                            }
                                         }
+                                    ) {
+                                        Text(
+                                            stringResource(
+                                                Res.string.task_list_pane_completed_section_title_with_count,
+                                                selectedTaskList.completedTasks.size
+                                            ),
+                                            modifier = Modifier.testTag(COMPLETED_TASKS_TOGGLE_LABEL),
+                                            style = MaterialTheme.typography.titleSmall
+                                        )
                                     }
-                                ) {
-                                    Text(
-                                        stringResource(
-                                            Res.string.task_list_pane_completed_section_title_with_count,
-                                            selectedTaskList.completedTasks.size
-                                        ),
-                                        modifier = Modifier.testTag(COMPLETED_TASKS_TOGGLE_LABEL),
-                                        style = MaterialTheme.typography.titleSmall
-                                    )
                                 }
+                            }
+                        }
+
+                        if (showCompleted) {
+                            items(selectedTaskList.completedTasks, key = { it.id.value }) { task ->
+                                CompletedTaskRow(
+                                    task,
+                                    onAction = onTaskAction,
+                                    modifier = Modifier.animateItem(),
+                                )
                             }
                         }
                     }
 
-                    if (showCompleted) {
-                        items(selectedTaskList.completedTasks, key = { it.id.value }) { task ->
-                            CompletedTaskRow(
-                                task,
-                                onAction = onTaskAction,
-                                modifier = Modifier.animateItem(),
-                            )
-                        }
-                    }
+                    TaskReorderOverlay(
+                        reorder = reorder,
+                        taskLists = taskLists,
+                        modifier = Modifier.matchParentSize(),
+                    )
                 }
             }
         }
@@ -247,6 +317,58 @@ private fun TaskListUIModel.indexOfRemainingTask(taskId: TaskId): Int? {
     }
     return null
 }
+
+/** The dragged task under the pointer, and a line where it would be dropped. */
+@Composable
+private fun TaskReorderOverlay(
+    reorder: TaskReorderState,
+    taskLists: List<TaskListUIModel>,
+    modifier: Modifier = Modifier,
+) {
+    val dropTarget = reorder.dropTarget
+    // the line fades out where it was
+    var lastDropTarget by remember { mutableStateOf<TaskDropTarget?>(null) }
+    SideEffect {
+        dropTarget?.let { lastDropTarget = it }
+    }
+
+    Box(modifier) {
+        reorder.draggedTask?.let { task ->
+            Surface(
+                modifier = Modifier
+                    .offset { IntOffset(0, reorder.draggedRowY.roundToInt()) }
+                    .clearAndSetSemantics { testTag = DRAGGED_TASK },
+                shape = MaterialTheme.shapes.large,
+                tonalElevation = 3.dp,
+                shadowElevation = 6.dp,
+            ) {
+                RemainingTaskRow(taskLists, task.copy(indent = dropTarget?.indent ?: task.indent), onAction = {})
+            }
+        }
+
+        // above the dragged task, which would hide it
+        AnimatedVisibility(
+            visible = dropTarget != null,
+            enter = fadeIn(),
+            exit = fadeOut(),
+        ) {
+            val target = dropTarget ?: lastDropTarget ?: return@AnimatedVisibility
+            val lineY by animateFloatAsState(target.lineY)
+            val indentPadding by animateDpAsState(TaskIndentWidth * target.indent)
+            Box(
+                Modifier
+                    .offset { IntOffset(0, (lineY - (DropLineThickness / 2).toPx()).roundToInt()) }
+                    .padding(start = 12.dp + indentPadding, end = 12.dp)
+                    .fillMaxWidth()
+                    .height(DropLineThickness)
+                    .background(MaterialTheme.colorScheme.primary, CircleShape)
+                    .testTag(DROP_LINE)
+            )
+        }
+    }
+}
+
+private val DropLineThickness = 2.dp
 
 @Preview
 @Composable

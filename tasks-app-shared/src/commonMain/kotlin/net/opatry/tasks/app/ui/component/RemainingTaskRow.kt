@@ -28,6 +28,7 @@ import Circle
 import EllipsisVertical
 import LucideIcons
 import androidx.annotation.VisibleForTesting
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,6 +48,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
@@ -163,6 +165,8 @@ internal fun DateRange.toLabel(sectionLabel: Boolean = false): String = when (th
     }
 }
 
+internal val TaskIndentWidth = 36.dp
+
 @Composable
 fun RemainingTaskRow(
     taskLists: List<TaskListUIModel>,
@@ -172,17 +176,19 @@ fun RemainingTaskRow(
     onAction: (TaskAction) -> Unit,
 ) {
     var showContextualMenu by remember { mutableStateOf(false) }
+    val indentPadding by animateDpAsState(TaskIndentWidth * task.indent)
 
     Row(
         modifier
             .testTag(ROW)
+            .clip(MaterialTheme.shapes.large)
             .clickable(onClick = { onAction(TaskAction.Edit(task)) })
     ) {
         IconButton(
             onClick = { onAction(TaskAction.ToggleCompletion(task)) },
             modifier = Modifier
                 .testTag(TOGGLE_ICON)
-                .padding(start = 36.dp * task.indent)
+                .padding(start = indentPadding)
         ) {
             Icon(LucideIcons.Circle, null, tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
         }

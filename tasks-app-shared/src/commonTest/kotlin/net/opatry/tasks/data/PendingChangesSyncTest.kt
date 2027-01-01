@@ -221,7 +221,7 @@ class PendingChangesSyncTest {
                         val taskList = taskLists.random(random)
                         val task = taskLists.flatMap { it.tasks }.filterNot { it.isCompleted }.randomOrNull(random)
                         val name = "n${count++}"
-                        when (random.nextInt(11)) {
+                        when (random.nextInt(12)) {
                             0 -> changes += "create $name in ${taskList.title}".also { createTask(taskList.id, title = name) }
                             1 -> if (task != null && task.indent == 0) {
                                 val parentList = taskLists.first { task in it.tasks }
@@ -243,6 +243,13 @@ class PendingChangesSyncTest {
                             8 -> if (task != null) changes += "move ${task.title} to new $name".also { moveToNewList(task.id, name) }
                             9 -> if (task != null) changes += "toggle ${task.title}".also { toggleTaskCompletionState(task.id) }
                             10 -> changes += "rename list ${taskList.title} to $name".also { renameTaskList(taskList.id, name) }
+                            11 -> if (task != null) {
+                                val siblings = taskLists.first { task in it.tasks }.tasks
+                                val parentTask = siblings.filter { it.indent == 0 }.randomOrNull(random).takeIf { random.nextBoolean() }
+                                val previousTask = siblings.randomOrNull(random).takeIf { random.nextBoolean() }
+                                changes += "move ${task.title} after ${previousTask?.title} under ${parentTask?.title}"
+                                    .takeIf { runCatching { moveTaskAfter(task.id, previousTask?.id, parentTask?.id) }.isSuccess }.orEmpty()
+                            }
                         }
                     }
                 }
