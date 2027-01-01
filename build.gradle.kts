@@ -78,7 +78,6 @@ val koverExcludedClasses = listOf(
     "net.opatry.tasks.app.ui.*PreviewData*",
     "net.opatry.tasks.app.ui.component.LoadingIndicator*",
     "net.opatry.tasks.app.ui.component.LoadingPane*",
-    "net.opatry.tasks.app.ui.component.MissingScreen*",
     "net.opatry.tasks.app.ui.component.ComposableSingletons*",
     "net.opatry.tasks.app.ui.component.AuthorizeGoogleTasksButton*",
     "net.opatry.tasks.app.ui.component.BackHandler*",

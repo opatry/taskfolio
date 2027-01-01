@@ -31,8 +31,6 @@
     <string name="edit_text_dialog_empty_title_error">Le texte ne peut pas être vide</string>
 
     <string name="navigation_tasks">Tâches</string>
-    <string name="navigation_calendar">Calendrier</string>
-    <string name="navigation_search">Recherche</string>
     <string name="navigation_settings">Paramètres</string>
     <string name="navigation_back_icon_content_desc">Retour</string>
 

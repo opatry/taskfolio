@@ -22,11 +22,9 @@
 
 package net.opatry.tasks.app.ui
 
-import Calendar
 import Settings
 import ListTodo
 import LucideIcons
-import Search
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -60,7 +58,6 @@ import kotlinx.serialization.Serializable
 import net.opatry.tasks.app.presentation.TaskListsViewModel
 import net.opatry.tasks.app.presentation.UserState
 import net.opatry.tasks.app.presentation.UserViewModel
-import net.opatry.tasks.app.ui.component.MissingScreen
 import net.opatry.tasks.app.ui.component.NewTaskListDialog
 import net.opatry.tasks.app.ui.component.ProfileIcon
 import net.opatry.tasks.app.ui.component.appCrossFade
@@ -69,8 +66,6 @@ import net.opatry.tasks.app.ui.screen.SettingsScreen
 import net.opatry.tasks.app.ui.screen.TaskListsMasterDetail
 import net.opatry.tasks.resources.Res
 import net.opatry.tasks.resources.app_name
-import net.opatry.tasks.resources.navigation_calendar
-import net.opatry.tasks.resources.navigation_search
 import net.opatry.tasks.resources.navigation_settings
 import net.opatry.tasks.resources.navigation_tasks
 import org.jetbrains.compose.resources.StringResource
@@ -83,8 +78,6 @@ enum class AppTasksScreen(
     val contentDescription: StringResource? = null,
 ) : NavKey {
     Tasks(Res.string.navigation_tasks, LucideIcons.ListTodo),
-    Calendar(Res.string.navigation_calendar, LucideIcons.Calendar),
-    Search(Res.string.navigation_search, LucideIcons.Search),
     Settings(Res.string.navigation_settings, LucideIcons.Settings),
 }
 
@@ -114,9 +107,6 @@ fun TasksApp(
 
     NavigationSuiteScaffold(navigationSuiteItems = {
         AppTasksScreen.entries.forEach { screen ->
-            // hide unsupported screens for now
-            if (screen == AppTasksScreen.Calendar) return@forEach
-            if (screen == AppTasksScreen.Search) return@forEach
             item(
                 selected = screen == tabNavigator.currentTab,
                 onClick = { tabNavigator.select(screen) },
@@ -150,14 +140,6 @@ fun TasksApp(
                             },
                         )
                     }
-                }
-
-                entry(AppTasksScreen.Calendar) {
-                    MissingScreen(stringResource(AppTasksScreen.Calendar.labelRes), LucideIcons.Calendar)
-                }
-
-                entry(AppTasksScreen.Search) {
-                    MissingScreen(stringResource(AppTasksScreen.Search.labelRes), LucideIcons.Search)
                 }
 
                 entry(AppTasksScreen.Settings) {
