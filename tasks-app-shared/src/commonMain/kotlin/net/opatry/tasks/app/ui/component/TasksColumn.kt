@@ -175,7 +175,12 @@ fun TasksColumn(
                                 }
                             ),
                         userScrollEnabled = !reorder.isDragging,
-                        contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp + bottomPadding),
+                        contentPadding = PaddingValues(
+                            start = RowHorizontalMargin,
+                            top = 8.dp,
+                            end = RowHorizontalMargin,
+                            bottom = 8.dp + bottomPadding,
+                        ),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         if (selectedTaskList.isEmptyRemainingTasksVisible) {
@@ -242,8 +247,8 @@ fun TasksColumn(
                                 Box(
                                     Modifier
                                         .fillMaxWidth()
-                                        .clickableRow { showCompleted = !showCompleted }
                                         .background(MaterialTheme.colorScheme.background)
+                                        .clickableRow { showCompleted = !showCompleted }
                                         .padding(horizontal = 12.dp, vertical = 8.dp)
                                         .testTag(COMPLETED_TASKS_TOGGLE)
                                 ) {
@@ -282,7 +287,9 @@ fun TasksColumn(
                     TaskReorderOverlay(
                         reorder = reorder,
                         taskLists = taskLists,
-                        modifier = Modifier.matchParentSize(),
+                        modifier = Modifier
+                            .matchParentSize()
+                            .padding(horizontal = RowHorizontalMargin),
                     )
                 }
             }
@@ -370,6 +377,9 @@ private fun TaskReorderOverlay(
 }
 
 private val DropLineThickness = 2.dp
+
+/** Keeps the rounded shape of the rows away from the edges. */
+private val RowHorizontalMargin = 8.dp
 
 @Preview
 @Composable

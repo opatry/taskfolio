@@ -33,6 +33,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -42,8 +43,10 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import net.opatry.tasks.app.presentation.model.TaskId
 import net.opatry.tasks.app.presentation.model.TaskListUIModel
 import net.opatry.tasks.app.presentation.model.TaskUIModel
+import net.opatry.tasks.app.ui.component.CompletedTaskRowTestTag.COMPLETED_TASK_ROW
 import net.opatry.tasks.app.ui.component.RemainingTaskRowTestTag.ROW
 import net.opatry.tasks.app.ui.component.TaskAction
 import net.opatry.tasks.app.ui.component.TasksColumn
@@ -319,5 +322,22 @@ class TasksColumnReorderTest {
         drop()
 
         assertEquals(emptyList(), actions.filterIsInstance<TaskAction.MoveAfter>())
+    }
+
+    @Test
+    fun rows_should_keep_away_from_the_edges_even_when_dragged() = runComposeUiTest {
+        val a = TaskUIModel.Todo(id = TaskId(1), title = "A")
+        setTasksColumn(taskListOf(a).copy(completedTasks = listOf(createCompletedTask("Done"))))
+        val column = onNodeWithTag(TASKS_COLUMN).getUnclippedBoundsInRoot()
+
+        pickUp("A")
+        waitForIdle()
+
+        listOf(ROW, COMPLETED_TASK_ROW, COMPLETED_TASKS_TOGGLE, DRAGGED_TASK).forEach { tag ->
+            val row = onNodeWithTag(tag).getUnclippedBoundsInRoot()
+            assertEquals(column.left + 8.dp, row.left, "start of $tag")
+            assertEquals(column.right - 8.dp, row.right, "end of $tag")
+        }
+        drop()
     }
 }
