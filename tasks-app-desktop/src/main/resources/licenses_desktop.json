@@ -236,27 +236,10 @@
             ]
         },
         {
-            "uniqueId": "androidx.navigation:navigation-common",
-            "artifactVersion": "2.10.0",
-            "name": "Navigation Common",
-            "description": "Android Navigation-Common",
-            "developers": [
-                {
-                    "name": "The Android Open Source Project"
-                }
-            ],
-            "organization": {
-                "name": "The Android Open Source Project"
-            },
-            "licenses": [
-                "Apache-2.0"
-            ]
-        },
-        {
-            "uniqueId": "androidx.navigation:navigation-runtime",
-            "artifactVersion": "2.10.0",
-            "name": "Navigation Runtime",
-            "description": "Android Navigation-Runtime",
+            "uniqueId": "androidx.navigation3:navigation3-runtime",
+            "artifactVersion": "1.2.0",
+            "name": "Androidx Navigation 3 Runtime",
+            "description": "Provides the building blocks for a Compose first Navigation solution that easily supports extensions.",
             "developers": [
                 {
                     "name": "The Android Open Source Project"
@@ -1121,38 +1104,10 @@
             ]
         },
         {
-            "uniqueId": "org.jetbrains.androidx.navigation:navigation-common",
-            "artifactVersion": "2.10.0",
-            "name": "Navigation Common",
-            "description": "Android Navigation-Common",
-            "developers": [
-                {
-                    "name": "Compose Multiplatform Team"
-                }
-            ],
-            "licenses": [
-                "Apache-2.0"
-            ]
-        },
-        {
-            "uniqueId": "org.jetbrains.androidx.navigation:navigation-compose",
-            "artifactVersion": "2.10.0",
-            "name": "Compose Navigation",
-            "description": "Compose integration with Navigation",
-            "developers": [
-                {
-                    "name": "Compose Multiplatform Team"
-                }
-            ],
-            "licenses": [
-                "Apache-2.0"
-            ]
-        },
-        {
-            "uniqueId": "org.jetbrains.androidx.navigation:navigation-runtime",
-            "artifactVersion": "2.10.0",
-            "name": "Navigation Runtime",
-            "description": "Android Navigation-Runtime",
+            "uniqueId": "org.jetbrains.androidx.navigation3:navigation3-ui",
+            "artifactVersion": "1.2.0",
+            "name": "Androidx Navigation 3 UI",
+            "description": "Provides a Navigation3 display that uses the building blocks from runtime to create a higher level solution.",
             "developers": [
                 {
                     "name": "Compose Multiplatform Team"
@@ -1178,7 +1133,7 @@
         },
         {
             "uniqueId": "org.jetbrains.androidx.savedstate:savedstate",
-            "artifactVersion": "1.4.0",
+            "artifactVersion": "1.3.6",
             "name": "Saved State",
             "description": "Android Lifecycle Saved State",
             "developers": [

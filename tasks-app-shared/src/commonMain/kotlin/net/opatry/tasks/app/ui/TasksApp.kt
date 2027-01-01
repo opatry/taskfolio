@@ -54,13 +54,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavDestination.Companion.hierarchy
-import androidx.navigation.NavGraph.Companion.findStartDestination
-import androidx.navigation.NavHostController
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.ui.NavDisplay
+import kotlinx.serialization.Serializable
 import net.opatry.tasks.app.presentation.TaskListsViewModel
 import net.opatry.tasks.app.presentation.UserState
 import net.opatry.tasks.app.presentation.UserViewModel
@@ -79,11 +76,12 @@ import net.opatry.tasks.resources.navigation_tasks
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
+@Serializable
 enum class AppTasksScreen(
     val labelRes: StringResource,
     val icon: ImageVector,
     val contentDescription: StringResource? = null,
-) {
+) : NavKey {
     Tasks(Res.string.navigation_tasks, LucideIcons.ListTodo),
     Calendar(Res.string.navigation_calendar, LucideIcons.Calendar),
     Search(Res.string.navigation_search, LucideIcons.Search),
@@ -97,8 +95,7 @@ fun TasksApp(
     tasksViewModel: TaskListsViewModel,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
-    val navController = rememberNavController()
-    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val tabNavigator = rememberTabNavigator(startTab = AppTasksScreen.Tasks)
 
     val userState by userViewModel.state.collectAsStateWithLifecycle(null)
     val isSigned by remember(userState) {
@@ -121,8 +118,8 @@ fun TasksApp(
             if (screen == AppTasksScreen.Calendar) return@forEach
             if (screen == AppTasksScreen.Search) return@forEach
             item(
-                selected = navBackStackEntry?.destination?.hierarchy?.any { it.route == screen.name } == true,
-                onClick = { navController.navigateWithBackStackHandling(screen.name) },
+                selected = screen == tabNavigator.currentTab,
+                onClick = { tabNavigator.select(screen) },
                 label = { Text(stringResource(screen.labelRes)) },
                 icon = {
                     Icon(screen.icon, screen.contentDescription?.let { stringResource(it) })
@@ -132,8 +129,8 @@ fun TasksApp(
         }
     }) {
         Box(Modifier.fillMaxSize()) {
-            NavHost(navController, AppTasksScreen.Tasks.name) {
-                composable(AppTasksScreen.Tasks.name) {
+            val entryProvider = entryProvider {
+                entry(AppTasksScreen.Tasks) {
                     Column {
                         Card(
                             Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -170,18 +167,22 @@ fun TasksApp(
                     }
                 }
 
-                composable(AppTasksScreen.Calendar.name) {
+                entry(AppTasksScreen.Calendar) {
                     MissingScreen(stringResource(AppTasksScreen.Calendar.labelRes), LucideIcons.Calendar)
                 }
 
-                composable(AppTasksScreen.Search.name) {
+                entry(AppTasksScreen.Search) {
                     MissingScreen(stringResource(AppTasksScreen.Search.labelRes), LucideIcons.Search)
                 }
 
-                composable(AppTasksScreen.Settings.name) {
+                entry(AppTasksScreen.Settings) {
                     SettingsScreen(settingsApp)
                 }
             }
+            NavDisplay(
+                entries = tabNavigator.rememberEntries(entryProvider),
+                onBack = tabNavigator::goBack,
+            )
 
             SnackbarHost(
                 snackbarHostState,
@@ -190,16 +191,5 @@ fun TasksApp(
                     .navigationBarsPadding(),
             )
         }
-    }
-}
-
-fun NavHostController.navigateWithBackStackHandling(route: String) {
-    // avoids stacking A/B/A/B/A/B when navigating back and forth between A and B using bottom sheet
-    navigate(route) {
-        popUpTo(graph.findStartDestination().id) {
-            saveState = true
-        }
-        launchSingleTop = true
-        restoreState = true
     }
 }

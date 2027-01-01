@@ -120,7 +120,7 @@ kotlin {
 
             implementation(libs.jetbrains.lifecycle.runtime.compose)
             implementation(libs.jetbrains.lifecycle.viewmodel.compose)
-            implementation(libs.jetbrains.navigation.compose)
+            implementation(libs.jetbrains.navigation3.ui)
 
             implementation(dependencies.platform(libs.koin.bom))
             implementation(libs.koin.core)
@@ -158,6 +158,7 @@ kotlin {
             implementation(compose.desktop.currentOs)
 
             implementation(libs.bundles.mockito)
+            implementation(libs.jetbrains.navigationevent.compose)
         }
 
         getByName("androidDeviceTest").dependencies {
