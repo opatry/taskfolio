@@ -60,7 +60,7 @@ internal val tasksWithSubtasks: InMemoryGoogleTasks.() -> Unit = {
  * Runs [test] with an app already in sync with [account], and another device connected to the same account.
  *
  * States are compared as text, for instance `A[t1, >sub, ✓done] B[]` for 2 task lists:
- * tasks are in display order, completed ones last by title, `>` stands for a subtask, `✓` for a completed task.
+ * tasks are in display order, completed ones last by title, `>` stands for a subtask (`>>` for a level deeper), `✓` for a completed task.
  *
  * Known bugs: assertions accept a `currently` state, the wrong one obtained today.
  * They fail as soon as the expected state is reached, `currently` must then be removed.
@@ -123,7 +123,7 @@ internal class SyncTestScope(
                 .sortedWith(compareBy({ it.first().isCompleted }, { it.first().title.takeIf { _ -> it.first().isCompleted } }))
                 .flatMap { tasks ->
                     val task = tasks.first()
-                    listOf(task.title.decorated(isSubtask = indent > 0, isCompleted = task.isCompleted)) +
+                    listOf(task.title.decorated(level = indent, isCompleted = task.isCompleted)) +
                             tasks.drop(1).flatten(indent + 1)
                 }
         }
@@ -155,8 +155,8 @@ internal fun <T> assertState(expected: T, currently: T?, actual: T, name: String
     }
 }
 
-private fun String.decorated(isSubtask: Boolean, isCompleted: Boolean) = buildString {
-    if (isSubtask) append('>')
+private fun String.decorated(level: Int, isCompleted: Boolean) = buildString {
+    repeat(level) { append('>') }
     if (isCompleted) append('✓')
     append(this@decorated)
 }
@@ -178,10 +178,10 @@ internal class OtherDevice(private val connection: InMemoryGoogleTasks.Connectio
         val tasks = tasksApi.listAll(taskList.id, showHidden = true)
             .sortedWith(compareBy(Task::isCompleted, { it.title.takeIf { _ -> it.isCompleted } }, Task::position))
             .groupBy(Task::parent)
-        fun flatten(parentId: String?): List<String> = tasks[parentId].orEmpty().flatMap { task ->
-            listOf(task.title.decorated(isSubtask = parentId != null, isCompleted = task.isCompleted)) + flatten(task.id)
+        fun flatten(parentId: String?, level: Int): List<String> = tasks[parentId].orEmpty().flatMap { task ->
+            listOf(task.title.decorated(level, isCompleted = task.isCompleted)) + flatten(task.id, level + 1)
         }
-        taskList.title + flatten(null)
+        taskList.title + flatten(parentId = null, level = 0)
     }.joinToString(" ")
 
     /** Titles of tasks by task list title. */

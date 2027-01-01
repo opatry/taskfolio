@@ -26,7 +26,6 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -146,16 +145,12 @@ class TasksColumnTest {
             deleteCalled = false
         }
 
-        // TODO check behavior once repair is implemented
         onNodeWithTag(BROKEN_LIST_REPAIR_BUTTON)
             .assertIsDisplayed()
-            .assertIsNotEnabled()
-//            .assertIsEnabled()
-//            .performClick()
-//
-//        assertTrue(repairCalled, "Repair callback should have been called").also {
-//            repairCalled = false
-//        }
+            .assertIsEnabled()
+            .performClick()
+
+        assertTrue(repairCalled, "Repair callback should have been called")
     }
 
     @Test

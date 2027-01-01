@@ -202,7 +202,7 @@ class TaskRepositoryConflictSyncTest {
 
         repository.sync()
 
-        assertEquals("A[t1, >t2, >t3] B[]", otherDevice.state())
+        assertEquals("A[t1, >t2, >>t3] B[]", otherDevice.state())
         // the app only displays 2 levels, but keeps the hierarchy
         val storedTasks = database.getTaskDao().getAllAsFlow().first().associateBy { it.title }
         assertEquals(storedTasks.getValue("t1").id, storedTasks.getValue("t2").parentTaskLocalId)

@@ -645,6 +645,34 @@ class TaskListsViewModelTest {
     }
 
     @Test
+    fun `repairTaskList should update repository`() = runTest {
+        viewModel.repairTaskList(TaskListId(1))
+        advanceUntilIdle()
+
+        then(taskRepository).should().repairTaskList(1)
+    }
+
+    @Test
+    fun `repairTaskList failure when calling repository should log error`() = runTest {
+        val e = mock<RuntimeException>()
+        given(taskRepository.repairTaskList(1))
+            .willThrow(e)
+
+        val events = mutableListOf<TaskEvent>()
+        val eventCollectorJob = launch {
+            viewModel.eventFlow.toList(events)
+        }
+
+        viewModel.repairTaskList(TaskListId(1))
+        advanceUntilIdle()
+
+        then(logger).should().logError("Error while repairing task list (TaskListId(value=1))", e)
+        assertEquals(listOf<TaskEvent>(TaskEvent.Error.TaskList.Repair), events)
+
+        eventCollectorJob.cancel()
+    }
+
+    @Test
     fun `clearTaskListCompletedTasks should update repository`() = runTest {
         viewModel.clearTaskListCompletedTasks(TaskListId(1))
         advanceUntilIdle()

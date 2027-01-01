@@ -45,10 +45,9 @@ private fun TaskListEntity.asTaskListDataModel(tasks: List<TaskEntity>): TaskLis
     val parentIds = tasks.map(TaskEntity::parentTaskLocalId).toSet()
     val (sorting, sortedTasks) = when (sorting) {
         TaskListEntity.Sorting.UserDefined -> TaskListSorting.Manual to sortTasksManualOrdering(tasks).map { (task, indent) ->
-            // FIXME to be detected earlier and fixed to keep the requirement of indent 0 for parent tasks
-            val isParentTask = task.id in parentIds
-            val tweakedIndent = if (isParentTask) 0 else indent
-            task.asTaskDataModel(tweakedIndent, !task.isCompleted && isParentTask)
+            // a subtask can have its own subtasks when coming from Google Tasks, see `TaskRepository.repairTaskList`
+            val isParentTask = indent == 0 && task.id in parentIds
+            task.asTaskDataModel(indent, !task.isCompleted && isParentTask)
         }
 
         TaskListEntity.Sorting.DueDate -> TaskListSorting.DueDate to sortTasksDateOrdering(tasks).map { task ->
@@ -181,6 +180,10 @@ fun computeTaskPositions(tasks: List<TaskEntity>, newPositionStart: Int = 0): Li
 
 private fun Number.toTaskPosition(): String = this.toString().padStart(20, '0')
 
+/** Position of hidden tasks relies on completion date instead of being an index. */
+private val TaskEntity.isHidden: Boolean
+    get() = position > Int.MAX_VALUE.toTaskPosition()
+
 private fun computeCompletedTaskPosition(task: TaskEntity): DoneTaskPosition {
     val completionDate = task.completionDate
     require(task.isCompleted && completionDate != null) {
@@ -254,6 +257,51 @@ class TaskRepository(
         val taskListEntity = requireNotNull(taskListDao.getById(taskListId)) { "Invalid task list id $taskListId" }
         taskListDao.upsert(taskListEntity.copy(title = newTitle, lastUpdateDate = now))
         pendingChangeRecorder.recordTaskListRenaming(taskListEntity, newTitle, now)
+    }
+
+    /**
+     * Turns any task deeper than a subtask into a subtask of its top level task, same as "Update list" of Google Tasks.
+     * The list looks the same otherwise: such a task stays right after the one it was displayed after.
+     *
+     * Hidden tasks are left as is, Google Tasks refuses to nest them.
+     */
+    suspend fun repairTaskList(taskListId: Long) = applyChange { now ->
+        requireNotNull(taskListDao.getById(taskListId)) { "Invalid task list id $taskListId" }
+
+        val taskTrees = mutableListOf<Pair<TaskEntity, MutableList<Pair<TaskEntity, Int>>>>()
+        sortTasksManualOrdering(taskDao.getTasks(taskListId)).forEach { (task, indent) ->
+            if (indent == 0) {
+                taskTrees += task to mutableListOf()
+            } else if (!task.isHidden) {
+                taskTrees.last().second += task to indent
+            }
+        }
+
+        taskTrees
+            .filter { (_, subtasks) -> subtasks.any { (_, indent) -> indent > 1 } }
+            .forEach { (topLevelTask, subtasks) ->
+                val repairedTasks = subtasks.mapIndexed { index, (task, indent) ->
+                    if (indent > 1) {
+                        pendingChangeRecorder.recordTaskMove(
+                            initialTask = task,
+                            parentTask = topLevelTask,
+                            // already a subtask of the top level task at this point, previous moves being sent first
+                            previousTask = subtasks.getOrNull(index - 1)?.first,
+                            destinationTaskList = null,
+                            date = now,
+                        )
+                        task.copy(
+                            parentTaskLocalId = topLevelTask.id,
+                            parentTaskRemoteId = topLevelTask.remoteId,
+                            lastUpdateDate = now,
+                            position = index.toTaskPosition(),
+                        )
+                    } else {
+                        task.copy(position = index.toTaskPosition())
+                    }
+                }
+                taskDao.upsertAll(repairedTasks)
+            }
     }
 
     suspend fun clearTaskListCompletedTasks(taskListId: Long) = applyChange { now ->
@@ -374,9 +422,7 @@ class TaskRepository(
             completionDate = null,
             lastUpdateDate = updateTime,
         )
-        // position of hidden tasks relies on completion date instead of being an index
-        val isHidden = taskEntity.position > Int.MAX_VALUE.toTaskPosition()
-        if (!isHidden) return reopenedTaskEntity
+        if (!taskEntity.isHidden) return reopenedTaskEntity
 
         val parentTaskEntity = taskEntity.parentTaskLocalId
             ?.let { taskDao.getById(it) }

@@ -144,11 +144,9 @@ fun BrokenListIndentationEmptyState(onDeleteList: () -> Unit, onRepairList: () -
             ) {
                 Text(stringResource(Res.string.task_lists_screen_empty_state_broken_list_indent_delete_cta))
             }
-            // TODO enable when broken indentation reparation is available
             TextButton(
                 onClick = onRepairList,
                 modifier = Modifier.testTag(BROKEN_LIST_REPAIR_BUTTON),
-                enabled = false,
             ) {
                 Text(stringResource(Res.string.task_lists_screen_empty_state_broken_list_indent_repair_cta))
             }

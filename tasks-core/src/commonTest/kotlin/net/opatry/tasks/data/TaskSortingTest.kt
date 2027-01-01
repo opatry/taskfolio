@@ -262,4 +262,27 @@ class TaskSortingTest {
         assertEquals(2, sortedTasks[2].id)
         assertEquals("00000000000000000001", sortedTasks[2].position)
     }
+
+    @Test
+    fun `grandchild task is assigned an indent of 2 in manual ordering`() {
+        // Google Tasks allows two levels only: parent (0) > child (1). A grandchild (2) is a broken list.
+        fun task(id: Long, position: String, parentTaskLocalId: Long? = null) = TaskEntity(
+            id = id,
+            title = "t$id",
+            parentListLocalId = 0,
+            lastUpdateDate = LocalDateTime(2024, 10, 29, 12, 0, 0).toInstant(TimeZone.UTC),
+            position = position,
+            parentTaskLocalId = parentTaskLocalId,
+        )
+
+        val tasks = listOf(
+            task(id = 1, position = "00000000000000000000"),
+            task(id = 2, position = "00000000000000000001", parentTaskLocalId = 1),
+            task(id = 3, position = "00000000000000000002", parentTaskLocalId = 2),
+        )
+
+        val indents = sortTasksManualOrdering(tasks).associate { (task, indent) -> task.id to indent }
+
+        assertEquals(mapOf(1L to 0, 2L to 1, 3L to 2), indents)
+    }
 }

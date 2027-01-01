@@ -93,6 +93,7 @@
     <string name="task_event_error_tasklist_create">Une erreur est survenue lors de la création de la liste de tâches</string>
     <string name="task_event_error_tasklist_delete">Une erreur est survenue lors de la suppression de la liste de tâches</string>
     <string name="task_event_error_tasklist_rename">Une erreur est survenue lors du renommage de la liste de tâches</string>
+    <string name="task_event_error_tasklist_repair">Une erreur est survenue lors de la mise à jour de la liste de tâches</string>
     <string name="task_event_error_tasklist_clear_completed">Une erreur est survenue lors de la suppression des tâches terminées</string>
     <string name="task_event_error_tasklist_sort">Une erreur est survenue lors du tri des tâches</string>
     <plurals name="task_due_date_label_days_ago">
