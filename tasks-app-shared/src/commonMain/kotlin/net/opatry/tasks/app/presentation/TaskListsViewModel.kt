@@ -202,14 +202,6 @@ class TaskListsViewModel(
         }
     }.shareIn(viewModelScope, started = SharingStarted.Lazily, replay = 1)
 
-    private val _isFetchingUnknownTasks = MutableStateFlow(false)
-
-    /**
-     * While true, a task list which looks empty might have tasks not known yet.
-     * It's false when nothing is being fetched, such as offline or signed out, local data is then all there is to show.
-     */
-    val isFetchingUnknownTasks = _isFetchingUnknownTasks.asStateFlow()
-
     private val _eventFlow = MutableSharedFlow<TaskEvent>()
     val eventFlow = _eventFlow.asSharedFlow()
 
@@ -224,7 +216,7 @@ class TaskListsViewModel(
 
     private val _isRefreshing = MutableStateFlow(false)
 
-    /** A refresh was explicitly asked by the user. */
+    /** A refresh was explicitly asked by the user, or tasks are fetched for the first time and local ones may be incomplete. */
     val isRefreshing = _isRefreshing.asStateFlow()
 
     init {
@@ -262,7 +254,7 @@ class TaskListsViewModel(
                     syncAll()
                 } else if (isBack) {
                     // might be another account
-                    trackUnknownTasks { taskRepository.syncChanges(openTaskListId?.value) }
+                    showFirstFetch { taskRepository.syncChanges(openTaskListId?.value) }
                 } else {
                     taskRepository.syncChanges(openTaskListId?.value)
                 }
@@ -284,15 +276,18 @@ class TaskListsViewModel(
 
     private suspend fun syncAll() {
         lastFullRefreshDate = clock.now()
-        trackUnknownTasks(taskRepository::sync)
+        showFirstFetch(taskRepository::sync)
     }
 
-    private suspend fun trackUnknownTasks(sync: suspend () -> Unit) {
-        _isFetchingUnknownTasks.value = !taskRepository.hasFetchedAllTasks.first()
+    private suspend fun showFirstFetch(sync: suspend () -> Unit) {
+        // left to the refresh asked by the user if any
+        val isShownHere = !taskRepository.hasFetchedAllTasks.first() && _isRefreshing.compareAndSet(expect = false, update = true)
         try {
             sync()
         } finally {
-            _isFetchingUnknownTasks.value = false
+            if (isShownHere) {
+                _isRefreshing.value = false
+            }
         }
     }
 
