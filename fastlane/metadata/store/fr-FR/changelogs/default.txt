@@ -1,7 +1,9 @@
+Taskfolio est désormais complet, et la synchronisation est fiable, en ligne comme hors ligne.
+
 • Widget d'écran d'accueil et raccourci pour créer une tâche
-• Synchronisation plus fiable : modifications hors ligne conservées et envoyées au retour de la connexion, sans doublons
-• Tirer pour actualiser, et mise à jour automatique des listes
+• Glisser pour réorganiser les tâches, balayer pour modifier l'indentation
+• Annulation de la suppression d'une tâche
+• Choix du thème et de la langue dans les nouveaux paramètres
+• Tirer pour actualiser
 • Tâches terminées triées par date d'achèvement
-• Correction de l'indentation après des tâches terminées
-• Correction de la connexion Google bloquée après une annulation
-• Nouvelle demande de connexion quand l'accès Google expire
+• Nouvelle icône et animations plus fluides
