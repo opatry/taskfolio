@@ -38,20 +38,26 @@ private const val AppStateFadeMillis = 200
  * Cross-fades between the states of a screen or a pane, the app-wide way to switch between them.
  * Use it for states which are mutually exclusive, such as loading, empty or content, keyed on the kind of state
  * rather than its data, so that a change of data doesn't animate.
+ *
+ * It only fades: animating the size too would make the new state grow from the previous one.
+ *
+ * @param contentKey the kind of a state, for states holding data.
  */
 @Composable
 fun <S> AppAnimatedContent(
     targetState: S,
     modifier: Modifier = Modifier,
+    contentKey: (targetState: S) -> Any? = { it },
     content: @Composable AnimatedContentScope.(targetState: S) -> Unit,
 ) {
     AnimatedContent(
         targetState = targetState,
         modifier = modifier,
         transitionSpec = {
-            fadeIn(tween(AppStateFadeMillis)) togetherWith fadeOut(tween(AppStateFadeMillis))
+            fadeIn(tween(AppStateFadeMillis)) togetherWith fadeOut(tween(AppStateFadeMillis)) using null
         },
         label = "app_state",
+        contentKey = contentKey,
         content = content,
     )
 }

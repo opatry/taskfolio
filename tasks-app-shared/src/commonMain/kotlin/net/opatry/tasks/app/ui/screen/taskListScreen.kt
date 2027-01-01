@@ -174,7 +174,10 @@ fun TaskListsMasterDetail(
                                                 onRefresh = viewModel::refresh,
                                             )
 
-                                            if (navigator.scaffoldValue.primary == PaneAdaptedValue.Expanded) {
+                                            // only between both panes, not while one slides over the other
+                                            if (navigator.scaffoldValue.primary == PaneAdaptedValue.Expanded
+                                                && navigator.scaffoldValue.secondary == PaneAdaptedValue.Expanded
+                                            ) {
                                                 VerticalDivider()
                                             }
                                         }
@@ -185,7 +188,14 @@ fun TaskListsMasterDetail(
                     }
                 },
                 detailPane = {
-                    TaskListDetail(viewModel)
+                    AnimatedPane {
+                        TaskListDetailPane(
+                            viewModel = viewModel,
+                            taskLists = taskLists,
+                            selectedTaskList = taskLists?.firstOrNull { it.id == selectedTaskListId },
+                            isPaneVisible = navigator.scaffoldValue.primary != PaneAdaptedValue.Hidden,
+                        )
+                    }
                 },
             )
         }
