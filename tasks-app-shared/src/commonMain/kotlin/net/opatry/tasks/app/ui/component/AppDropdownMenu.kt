@@ -22,16 +22,26 @@
 
 package net.opatry.tasks.app.ui.component
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+
+private const val DropdownMenuScaleMillis = 150
+private const val DropdownMenuInitialScale = 0.9f
 
 /**
- * The dropdown menu of the app, every menu uses it so that they share the same shape, colours and elevation.
- * Sizing, position within the window and motion are Material's.
+ * The dropdown menu of the app, every menu uses it so that they share the same shape, colours, elevation and motion.
+ * Sizing and position within the window are Material's. On top of its fade, the content scales in from 90% to 100%.
  */
 @Composable
 fun AppDropdownMenu(
@@ -48,6 +58,19 @@ fun AppDropdownMenu(
         containerColor = MenuDefaults.containerColor,
         tonalElevation = MenuDefaults.TonalElevation,
         shadowElevation = MenuDefaults.ShadowElevation,
-        content = content,
-    )
+    ) {
+        // the menu is composed only while shown, so each opening scales in from the initial value
+        val scale = remember { Animatable(DropdownMenuInitialScale) }
+        LaunchedEffect(Unit) {
+            scale.animateTo(1f, tween(DropdownMenuScaleMillis))
+        }
+        Column(
+            Modifier.graphicsLayer {
+                scaleX = scale.value
+                scaleY = scale.value
+                transformOrigin = TransformOrigin(pivotFractionX = 0.5f, pivotFractionY = 0f)
+            },
+            content = content,
+        )
+    }
 }
