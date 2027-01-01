@@ -24,8 +24,11 @@ package net.opatry.tasks.presentation
 
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
@@ -69,9 +72,12 @@ import org.mockito.Mock
 import org.mockito.junit.MockitoJUnitRunner
 import org.mockito.kotlin.given
 import org.mockito.kotlin.never
+import org.mockito.kotlin.doSuspendableAnswer
+import org.mockito.kotlin.stub
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -121,6 +127,7 @@ class TaskListsViewModelTest {
 
     private val taskListsFlow = MutableSharedFlow<List<TaskListDataModel>>()
     private val syncIssuesFlow = MutableSharedFlow<SyncIssue>()
+    private val hasFetchedAllTasks = MutableStateFlow(false)
 
     @Mock
     private lateinit var taskRepository: TaskRepository
@@ -134,6 +141,7 @@ class TaskListsViewModelTest {
     fun setUp() {
         given(taskRepository.getTaskLists()).willReturn(taskListsFlow)
         given(taskRepository.syncIssues).willReturn(syncIssuesFlow)
+        given(taskRepository.hasFetchedAllTasks).willReturn(hasFetchedAllTasks)
 
         // ViewModel must be created **AFTER** `taskRepository.getTaskLists()` is mocked
         viewModel = TaskListsViewModel(logger, taskRepository)
@@ -1253,5 +1261,20 @@ class TaskListsViewModelTest {
     fun `failing to create a task is not a successful action`() = assertSuccessfulActions {
         given(taskRepository.createTask(1, null, "task", "", null)).willThrow(RuntimeException())
         viewModel.createTask(TaskListId(1), "task")
+    }
+
+    @Test
+    fun `tasks are unknown while the first fetch is running, and no longer once it failed`() = runTest {
+        val syncResult = CompletableDeferred<Unit>()
+        taskRepository.stub { onBlocking { sync() } doSuspendableAnswer { syncResult.await() } }
+        assertFalse(viewModel.isFetchingUnknownTasks.value, "Nothing is being fetched, such as when signed out")
+
+        viewModel.enableAutoRefresh(true)
+        viewModel.isFetchingUnknownTasks.first { it }
+
+        syncResult.completeExceptionally(IllegalStateException("no network"))
+        viewModel.isFetchingUnknownTasks.first { !it }
+
+        viewModel.enableAutoRefresh(false)
     }
 }
