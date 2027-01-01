@@ -155,6 +155,8 @@
     <string name="about_screen_rate_item">Notez l’application</string>
     <string name="about_screen_privacy_policy_item">Politique de confidentialité</string>
     <string name="about_screen_credits_item">Crédits</string>
+    <string name="settings_empty_detail_title">En pause</string>
+    <string name="settings_empty_detail_desc">Ce côté de l'écran n'a rien à faire aujourd'hui. Le veinard.</string>
     <string name="settings_section_account">Compte</string>
     <string name="settings_section_appearance">Apparence</string>
     <string name="settings_section_about">À propos</string>

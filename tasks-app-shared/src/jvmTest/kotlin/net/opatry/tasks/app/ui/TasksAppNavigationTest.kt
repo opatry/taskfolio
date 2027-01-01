@@ -32,14 +32,21 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runSkikoComposeUiTest
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.waitUntilExactlyOneExists
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.DirectNavigationEventInput
@@ -60,11 +67,13 @@ import net.opatry.tasks.app.presentation.TaskListsViewModel
 import net.opatry.tasks.app.presentation.ThemeMode
 import net.opatry.tasks.app.presentation.UserViewModel
 import net.opatry.tasks.app.presentation.model.TaskListId
+import net.opatry.tasks.app.ui.component.LiftOnScrollTestTag.LIFTED_HEADER
 import net.opatry.tasks.app.ui.screen.SettingsApp
 import net.opatry.tasks.data.TaskListSorting
 import net.opatry.tasks.data.TaskRepository
 import net.opatry.tasks.data.UserDao
 import net.opatry.tasks.data.entity.UserEntity
+import net.opatry.tasks.data.model.TaskDataModel
 import net.opatry.tasks.data.model.TaskListDataModel
 import net.opatry.tasks.resources.Res
 import net.opatry.tasks.resources.about_screen_credits_item
@@ -73,6 +82,7 @@ import net.opatry.tasks.resources.app_name
 import net.opatry.tasks.resources.navigation_back_icon_content_desc
 import net.opatry.tasks.resources.navigation_close_icon_content_desc
 import net.opatry.tasks.resources.navigation_settings_icon_content_desc
+import net.opatry.tasks.resources.settings_empty_detail_title
 import net.opatry.tasks.resources.settings_theme
 import net.opatry.tasks.resources.settings_theme_dark
 import net.opatry.tasks.resources.settings_title
@@ -103,6 +113,7 @@ class TasksAppNavigationTest {
     private val privacyLabel = runBlocking { getString(Res.string.about_screen_privacy_policy_item) }
     private val noTasksLabel = runBlocking { getString(Res.string.task_lists_screen_empty_list_title) }
     private val backLabel = runBlocking { getString(Res.string.navigation_back_icon_content_desc) }
+    private val emptyDetailLabel = runBlocking { getString(Res.string.settings_empty_detail_title) }
     private val creditsLabel = runBlocking { getString(Res.string.about_screen_credits_item) }
 
     private val groceries =
@@ -510,6 +521,96 @@ class TasksAppNavigationTest {
         pressBack()
 
         onNodeWithText(noTasksLabel).assertExists()
+    }
+
+    @Test
+    fun `on a wide window, the settings wait with an empty pane until the credits are open`() = runSkikoComposeUiTest(DesktopSize) {
+        setTasksApp()
+        openSettings()
+
+        onNodeWithText(emptyDetailLabel).assertExists()
+        onNodeWithText(creditsLabel).assertIsNotSelected()
+
+        onNodeWithText(creditsLabel).performClick()
+        waitUntilExactlyOneExists(hasText(CREDITED_LIBRARY))
+        waitForIdle()
+
+        onNodeWithText(emptyDetailLabel).assertDoesNotExist()
+        onNode(hasText(creditsLabel) and isSelectable()).assertIsSelected()
+    }
+
+    @Test
+    fun `on a phone, the credits are not selected once back in the settings`() = runSkikoComposeUiTest(PhoneSize) {
+        setTasksApp()
+        openCredits()
+        pressBack()
+
+        onNodeWithText(creditsLabel).assertIsNotSelected()
+    }
+
+    @Test
+    fun `the account is aligned with the other settings`() = runSkikoComposeUiTest(DesktopSize) {
+        setTasksApp()
+        openSettings()
+
+        assertEquals(left(themeLabel), left(USER_NAME))
+    }
+
+    /** Scrolls the only list shown, whose header must be lifted only once content is under it. */
+    private fun ComposeUiTest.assertHeaderLiftsOnScroll() {
+        onNodeWithTag(LIFTED_HEADER).assertDoesNotExist()
+
+        onNode(hasScrollToNodeAction()).performTouchInput { swipeUp() }
+        waitForIdle()
+        onNodeWithTag(LIFTED_HEADER).assertExists()
+
+        repeat(5) { onNode(hasScrollToNodeAction()).performTouchInput { swipeDown() } }
+        waitForIdle()
+        onNodeWithTag(LIFTED_HEADER).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the header of the task lists lifts on scroll`() = runSkikoComposeUiTest(PhoneSize) {
+        taskLists.value = List(30) { groceries.copy(id = it + 1L, title = "List $it") }
+        setTasksApp()
+
+        assertHeaderLiftsOnScroll()
+    }
+
+    @Test
+    fun `the header of a task list lifts on scroll`() = runSkikoComposeUiTest(PhoneSize) {
+        val tasks = List(30) {
+            TaskDataModel(
+                id = it + 1L,
+                title = "Task $it",
+                lastUpdateDate = Instant.fromEpochSeconds(0),
+                position = it.toString().padStart(2, '0'),
+                indent = 0,
+                isParentTask = false,
+            )
+        }
+        taskLists.value = listOf(groceries.copy(tasks = tasks))
+        setTasksApp()
+        onNodeWithText("Groceries").performClick()
+        waitForIdle()
+
+        assertHeaderLiftsOnScroll()
+    }
+
+    @Test
+    fun `the header of the settings lifts on scroll`() = runSkikoComposeUiTest(PhoneSize) {
+        setTasksApp()
+        openSettings()
+
+        assertHeaderLiftsOnScroll()
+    }
+
+    @Test
+    fun `the header of the credits lifts on scroll`() = runSkikoComposeUiTest(Size(400f, 130f)) {
+        setTasksApp()
+        openCredits()
+
+        assertHeaderLiftsOnScroll()
     }
 
     private companion object {

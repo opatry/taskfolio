@@ -27,6 +27,7 @@ import Plus
 import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
@@ -40,18 +41,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.compose.ui.unit.dp
 import net.opatry.tasks.app.presentation.model.TaskId
 import net.opatry.tasks.app.presentation.model.TaskListUIModel
 import net.opatry.tasks.app.ui.component.TaskListScaffoldTestTag.ADD_TASK_FAB
 import net.opatry.tasks.app.ui.tooling.TaskfolioThemedPreview
 import net.opatry.tasks.data.TaskListSorting
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.tooling.preview.PreviewParameter
 
 @VisibleForTesting
 object TaskListScaffoldTestTag {
     const val ADD_TASK_FAB = "TASK_LIST_SCAFFOLD_ADD_TASK_FAB"
 }
+
+// from Material, which doesn't expose them
+private val FabHeight = 56.dp
+private val FabMargin = 16.dp
 
 @Composable
 fun TaskListScaffold(
@@ -68,9 +74,12 @@ fun TaskListScaffold(
     onScrolledToTask: () -> Unit = {},
     onBack: (() -> Unit)? = null,
 ) {
+    val listState = rememberLazyListState()
     Scaffold(
         topBar = {
-            TaskListTopAppBar(selectedTaskList, onSortList, onEditList, onBack)
+            LiftOnScroll(listState) {
+                TaskListTopAppBar(selectedTaskList, onSortList, onEditList, onBack)
+            }
         },
         snackbarHost = {
             SnackbarHost(snackbarHostState)
@@ -109,6 +118,8 @@ fun TaskListScaffold(
                 onTaskAction = onTaskAction,
                 scrollToTaskId = scrollToTaskId,
                 onScrolledToTask = onScrolledToTask,
+                bottomPadding = FabHeight + FabMargin,
+                listState = listState,
             )
         }
     }

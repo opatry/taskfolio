@@ -33,7 +33,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -43,6 +42,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -59,7 +59,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
@@ -67,6 +66,9 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import net.opatry.tasks.app.presentation.model.DateRange
@@ -87,8 +89,6 @@ import net.opatry.tasks.resources.task_list_pane_all_tasks_complete_title
 import net.opatry.tasks.resources.task_list_pane_completed_section_title_with_count
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.tooling.preview.PreviewParameter
 
 @VisibleForTesting
 object TasksColumnTestTag {
@@ -101,6 +101,7 @@ object TasksColumnTestTag {
     const val DROP_LINE = "DROP_LINE"
 }
 
+/** @param bottomPadding what covers the end of the list: the last task can be scrolled above it. */
 @Composable
 fun TasksColumn(
     taskLists: List<TaskListUIModel>,
@@ -111,9 +112,10 @@ fun TasksColumn(
     showCompletedDefaultValue: Boolean = false,
     scrollToTaskId: TaskId? = null,
     onScrolledToTask: () -> Unit = {},
+    bottomPadding: Dp = 0.dp,
+    listState: LazyListState = rememberLazyListState(),
 ) {
     var showCompleted by remember(selectedTaskList.id) { mutableStateOf(showCompletedDefaultValue) }
-    val listState = rememberLazyListState()
     // drag gestures outlive recompositions, they must read the latest values
     val currentTaskList by rememberUpdatedState(selectedTaskList)
     val currentOnTaskAction by rememberUpdatedState(onTaskAction)
@@ -173,7 +175,7 @@ fun TasksColumn(
                                 }
                             ),
                         userScrollEnabled = !reorder.isDragging,
-                        contentPadding = PaddingValues(vertical = 8.dp),
+                        contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp + bottomPadding),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         if (selectedTaskList.isEmptyRemainingTasksVisible) {
@@ -239,9 +241,8 @@ fun TasksColumn(
                             stickyHeader(key = "completed") {
                                 Box(
                                     Modifier
-                                        .clip(MaterialTheme.shapes.large)
                                         .fillMaxWidth()
-                                        .clickable { showCompleted = !showCompleted }
+                                        .clickableRow { showCompleted = !showCompleted }
                                         .background(MaterialTheme.colorScheme.background)
                                         .padding(horizontal = 12.dp, vertical = 8.dp)
                                         .testTag(COMPLETED_TASKS_TOGGLE)

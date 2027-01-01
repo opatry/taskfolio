@@ -33,11 +33,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -51,6 +52,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.mikepenz.aboutlibraries.Libs
 import com.mikepenz.aboutlibraries.entity.Developer
@@ -58,13 +60,13 @@ import com.mikepenz.aboutlibraries.entity.Library
 import com.mikepenz.aboutlibraries.entity.License
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import net.opatry.tasks.app.ui.component.AppListItem
 import net.opatry.tasks.app.ui.component.BackIconButton
 import net.opatry.tasks.app.ui.tooling.TaskfolioThemedPreview
 import net.opatry.tasks.resources.Res
 import net.opatry.tasks.resources.credits_screen_license_unknown_authors
 import net.opatry.tasks.resources.credits_screen_title
 import org.jetbrains.compose.resources.stringResource
-import androidx.compose.ui.tooling.preview.Preview
 
 private fun Library.authors(max: Int = 3): String? {
     return organization?.name
@@ -100,14 +102,23 @@ fun CreditsScreenTopAppBar(onBack: (() -> Unit)?) {
 }
 
 @Composable
-fun CreditsScreenContent(librariesJsonProvider: suspend () -> String, modifier: Modifier = Modifier) {
+fun CreditsScreenContent(
+    librariesJsonProvider: suspend () -> String,
+    modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
+) {
     val uriHandler = LocalUriHandler.current
     val aboutLibraries by rememberLibraries(librariesJsonProvider)
-    CreditsScreenContent(aboutLibraries, modifier, uriHandler::openUri)
+    CreditsScreenContent(aboutLibraries, modifier, listState, uriHandler::openUri)
 }
 
 @Composable
-fun CreditsScreenContent(aboutLibraries: Libs?, modifier: Modifier = Modifier, onLicenseClick: (String) -> Unit) {
+fun CreditsScreenContent(
+    aboutLibraries: Libs?,
+    modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
+    onLicenseClick: (String) -> Unit,
+) {
     val libraryGroups by remember(aboutLibraries) {
         derivedStateOf {
             aboutLibraries?.libraries
@@ -123,7 +134,7 @@ fun CreditsScreenContent(aboutLibraries: Libs?, modifier: Modifier = Modifier, o
         }
     }
 
-    LazyColumn(modifier) {
+    LazyColumn(modifier, state = listState) {
         libraryGroups?.forEach { (authors, libs) ->
             stickyHeader(key = authors) {
                 LibraryAuthorsRow(
@@ -153,7 +164,7 @@ internal fun LibraryAuthorsRow(authors: String, modifier: Modifier = Modifier) {
 
 @Composable
 internal fun LibraryRow(lib: Library, onLicenseClick: (String) -> Unit, modifier: Modifier = Modifier) {
-    ListItem(
+    AppListItem(
         modifier = modifier,
         headlineContent = { Text(lib.name) },
         supportingContent = {

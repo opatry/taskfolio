@@ -25,8 +25,6 @@ package net.opatry.tasks.app.ui.component
 import CircleFadingPlus
 import LucideIcons
 import androidx.annotation.VisibleForTesting
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,13 +33,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import net.opatry.tasks.app.presentation.model.TaskId
 import net.opatry.tasks.app.presentation.model.TaskListId
@@ -53,7 +50,6 @@ import net.opatry.tasks.app.ui.tooling.TaskfolioThemedPreview
 import net.opatry.tasks.resources.Res
 import net.opatry.tasks.resources.task_lists_screen_add_task_list_cta
 import org.jetbrains.compose.resources.stringResource
-import androidx.compose.ui.tooling.preview.Preview
 
 
 @VisibleForTesting
@@ -75,23 +71,16 @@ fun TaskListsColumn(
     PullToRefreshBox(isRefreshing, onRefresh) {
         LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             stickyHeader(key = "new_task_list") {
-                Box(
-                    Modifier
-                        .background(MaterialTheme.colorScheme.background)
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp)
-                ) {
-                    // TODO could be a "in-place" replace with a text field (no border)
-                    TextButton(
-                        onClick = onNewTaskList,
-                        Modifier.testTag(NEW_TASK_LIST_BUTTON)
-                    ) {
-                        RowWithIcon(stringResource(Res.string.task_lists_screen_add_task_list_cta), LucideIcons.CircleFadingPlus)
+                LiftOnScroll(listState, Modifier.fillMaxWidth()) {
+                    Box(Modifier.padding(horizontal = 8.dp)) {
+                        // TODO could be a "in-place" replace with a text field (no border)
+                        TextButton(
+                            onClick = onNewTaskList,
+                            Modifier.testTag(NEW_TASK_LIST_BUTTON)
+                        ) {
+                            RowWithIcon(stringResource(Res.string.task_lists_screen_add_task_list_cta), LucideIcons.CircleFadingPlus)
+                        }
                     }
-                }
-
-                AnimatedVisibility(listState.firstVisibleItemScrollOffset > 0) {
-                    HorizontalDivider()
                 }
             }
             items(taskLists, { it.id.value }) { taskList ->

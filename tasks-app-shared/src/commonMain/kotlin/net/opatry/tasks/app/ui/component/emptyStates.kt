@@ -26,6 +26,7 @@ import CheckCheck
 import CircleOff
 import LucideIcons
 import Replace
+import TreePalm
 import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -42,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import net.opatry.tasks.app.ui.component.EmptyStatesTestTag.BROKEN_LIST_DELETE_BUTTON
 import net.opatry.tasks.app.ui.component.EmptyStatesTestTag.BROKEN_LIST_EMPTY_STATE
@@ -52,6 +54,8 @@ import net.opatry.tasks.app.ui.component.EmptyStatesTestTag.NO_TASK_LISTS_EMPTY_
 import net.opatry.tasks.app.ui.component.EmptyStatesTestTag.NO_TASK_LIST_SELECTED_EMPTY_STATE
 import net.opatry.tasks.app.ui.tooling.TaskfolioThemedPreview
 import net.opatry.tasks.resources.Res
+import net.opatry.tasks.resources.settings_empty_detail_desc
+import net.opatry.tasks.resources.settings_empty_detail_title
 import net.opatry.tasks.resources.task_lists_screen_empty_list_desc
 import net.opatry.tasks.resources.task_lists_screen_empty_list_title
 import net.opatry.tasks.resources.task_lists_screen_empty_state_broken_list_indent_delete_cta
@@ -64,7 +68,6 @@ import net.opatry.tasks.resources.task_lists_screen_empty_state_no_selection_des
 import net.opatry.tasks.resources.task_lists_screen_empty_state_no_selection_title
 import net.opatry.tasks.resources.task_lists_screen_empty_state_title
 import org.jetbrains.compose.resources.stringResource
-import androidx.compose.ui.tooling.preview.Preview
 
 @VisibleForTesting
 object EmptyStatesTestTag {
@@ -84,6 +87,17 @@ fun NoTaskListSelectedEmptyState() {
         title = stringResource(Res.string.task_lists_screen_empty_state_no_selection_title),
         description = stringResource(Res.string.task_lists_screen_empty_state_no_selection_desc),
         modifier = Modifier.fillMaxSize().testTag(NO_TASK_LIST_SELECTED_EMPTY_STATE)
+    )
+}
+
+/** Nothing to explain there, it only fills the space beside the settings. */
+@Composable
+fun NoSettingSelectedEmptyState() {
+    EmptyState(
+        icon = LucideIcons.TreePalm,
+        title = stringResource(Res.string.settings_empty_detail_title),
+        description = stringResource(Res.string.settings_empty_detail_desc),
+        modifier = Modifier.fillMaxSize(),
     )
 }
 
@@ -159,6 +173,14 @@ fun BrokenListIndentationEmptyState(onDeleteList: () -> Unit, onRepairList: () -
 private fun NoTaskListSelectedEmptyStatePreview() {
     TaskfolioThemedPreview {
         NoTaskListSelectedEmptyState()
+    }
+}
+
+@Preview
+@Composable
+private fun NoSettingSelectedEmptyStatePreview() {
+    TaskfolioThemedPreview {
+        NoSettingSelectedEmptyState()
     }
 }
 
