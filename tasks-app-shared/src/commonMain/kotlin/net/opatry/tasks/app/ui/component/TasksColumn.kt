@@ -101,116 +101,128 @@ fun TasksColumn(
         }
     }
 
-    when {
-        selectedTaskList.isEmpty -> {
-            NoTasksEmptyState()
-        }
+    val state = when {
+        selectedTaskList.isEmpty -> TasksColumnState.NoTasks
+        selectedTaskList.hasBrokenIndentation() -> TasksColumnState.BrokenIndentation
+        else -> TasksColumnState.Content
+    }
 
-        selectedTaskList.hasBrokenIndentation() -> {
-            BrokenListIndentationEmptyState(
+    AppAnimatedContent(targetState = state) { currentState ->
+        when (currentState) {
+            TasksColumnState.NoTasks -> NoTasksEmptyState()
+            TasksColumnState.BrokenIndentation -> BrokenListIndentationEmptyState(
                 onDeleteList = onDeleteList,
                 onRepairList = onRepairList,
             )
-        }
 
-        else -> {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.testTag(TASKS_COLUMN),
-                contentPadding = PaddingValues(vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (selectedTaskList.isEmptyRemainingTasksVisible) {
-                    item(key = "all_tasks_complete") {
-                        EmptyState(
-                            icon = LucideIcons.CheckCheck,
-                            title = stringResource(Res.string.task_list_pane_all_tasks_complete_title),
-                            description = stringResource(Res.string.task_list_pane_all_tasks_complete_desc),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 24.dp)
-                                .testTag(ALL_TASKS_COMPLETED_EMPTY_STATE),
-                        )
+            TasksColumnState.Content -> {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.testTag(TASKS_COLUMN),
+                    contentPadding = PaddingValues(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (selectedTaskList.isEmptyRemainingTasksVisible) {
+                        item(key = "all_tasks_complete") {
+                            EmptyState(
+                                icon = LucideIcons.CheckCheck,
+                                title = stringResource(Res.string.task_list_pane_all_tasks_complete_title),
+                                description = stringResource(Res.string.task_list_pane_all_tasks_complete_desc),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 24.dp)
+                                    .testTag(ALL_TASKS_COMPLETED_EMPTY_STATE)
+                                    .animateItem(),
+                            )
+                        }
                     }
-                }
 
-                selectedTaskList.remainingTasks.forEach { (dateRange, tasks) ->
-                    if (dateRange != null) {
-                        stickyHeader(key = dateRange.key) {
+                    selectedTaskList.remainingTasks.forEach { (dateRange, tasks) ->
+                        if (dateRange != null) {
+                            stickyHeader(key = dateRange.key) {
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .background(MaterialTheme.colorScheme.background)
+                                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                                ) {
+                                    Text(
+                                        text = dateRange.toLabel(sectionLabel = true),
+                                        modifier = Modifier.testTag(DATE_RANGE_STICKY_HEADER + dateRange.key),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = dateRange.toColor(),
+                                    )
+                                }
+                            }
+                        }
+                        items(tasks, key = { it.id.value }) { task ->
+                            RemainingTaskRow(
+                                taskLists,
+                                task,
+                                // TODO could come from the UI mapper/UI state
+                                showDate = when (selectedTaskList.sorting) {
+                                    TaskListSorting.Manual -> true
+                                    TaskListSorting.Title -> true
+                                    TaskListSorting.DueDate if dateRange is DateRange.None -> true
+                                    else -> dateRange is DateRange.Overdue
+                                },
+                                onAction = onTaskAction,
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
+                    }
+
+                    if (selectedTaskList.hasCompletedTasks) {
+                        stickyHeader(key = "completed") {
                             Box(
                                 Modifier
+                                    .clip(MaterialTheme.shapes.large)
                                     .fillMaxWidth()
+                                    .clickable { showCompleted = !showCompleted }
                                     .background(MaterialTheme.colorScheme.background)
                                     .padding(horizontal = 12.dp, vertical = 8.dp)
+                                    .testTag(COMPLETED_TASKS_TOGGLE)
                             ) {
-                                Text(
-                                    text = dateRange.toLabel(sectionLabel = true),
-                                    modifier = Modifier.testTag(DATE_RANGE_STICKY_HEADER + dateRange.key),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = dateRange.toColor(),
-                                )
-                            }
-                        }
-                    }
-                    items(tasks, key = { it.id.value }) { task ->
-                        RemainingTaskRow(
-                            taskLists,
-                            task,
-                            // TODO could come from the UI mapper/UI state
-                            showDate = when (selectedTaskList.sorting) {
-                                TaskListSorting.Manual -> true
-                                TaskListSorting.Title -> true
-                                TaskListSorting.DueDate if dateRange is DateRange.None -> true
-                                else -> dateRange is DateRange.Overdue
-                            },
-                            onAction = onTaskAction,
-                        )
-                    }
-                }
-
-                if (selectedTaskList.hasCompletedTasks) {
-                    stickyHeader(key = "completed") {
-                        Box(
-                            Modifier
-                                .clip(MaterialTheme.shapes.large)
-                                .fillMaxWidth()
-                                .clickable { showCompleted = !showCompleted }
-                                .background(MaterialTheme.colorScheme.background)
-                                .padding(horizontal = 12.dp, vertical = 8.dp)
-                                .testTag(COMPLETED_TASKS_TOGGLE)
-                        ) {
-                            RowWithIcon(
-                                icon = {
-                                    when {
-                                        showCompleted -> Icon(LucideIcons.ChevronDown, null)
-                                        else -> Icon(LucideIcons.ChevronRight, null)
+                                RowWithIcon(
+                                    icon = {
+                                        when {
+                                            showCompleted -> Icon(LucideIcons.ChevronDown, null)
+                                            else -> Icon(LucideIcons.ChevronRight, null)
+                                        }
                                     }
+                                ) {
+                                    Text(
+                                        stringResource(
+                                            Res.string.task_list_pane_completed_section_title_with_count,
+                                            selectedTaskList.completedTasks.size
+                                        ),
+                                        modifier = Modifier.testTag(COMPLETED_TASKS_TOGGLE_LABEL),
+                                        style = MaterialTheme.typography.titleSmall
+                                    )
                                 }
-                            ) {
-                                Text(
-                                    stringResource(
-                                        Res.string.task_list_pane_completed_section_title_with_count,
-                                        selectedTaskList.completedTasks.size
-                                    ),
-                                    modifier = Modifier.testTag(COMPLETED_TASKS_TOGGLE_LABEL),
-                                    style = MaterialTheme.typography.titleSmall
-                                )
                             }
                         }
                     }
-                }
 
-                if (showCompleted) {
-                    items(selectedTaskList.completedTasks, key = { it.id.value }) { task ->
-                        CompletedTaskRow(
-                            task,
-                            onAction = onTaskAction,
-                        )
+                    if (showCompleted) {
+                        items(selectedTaskList.completedTasks, key = { it.id.value }) { task ->
+                            CompletedTaskRow(
+                                task,
+                                onAction = onTaskAction,
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
                     }
                 }
             }
         }
     }
+}
+
+private sealed interface TasksColumnState {
+    data object NoTasks : TasksColumnState
+    data object BrokenIndentation : TasksColumnState
+    data object Content : TasksColumnState
 }
 
 private val DateRange.key: String

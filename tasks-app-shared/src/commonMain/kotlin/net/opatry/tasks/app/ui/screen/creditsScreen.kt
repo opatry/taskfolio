@@ -126,20 +126,23 @@ fun CreditsScreenContent(aboutLibraries: Libs?, modifier: Modifier = Modifier, o
     LazyColumn(modifier) {
         libraryGroups?.forEach { (authors, libs) ->
             stickyHeader(key = authors) {
-                LibraryAuthorsRow(authors ?: stringResource(Res.string.credits_screen_license_unknown_authors))
+                LibraryAuthorsRow(
+                    authors ?: stringResource(Res.string.credits_screen_license_unknown_authors),
+                    Modifier.animateItem(),
+                )
             }
             items(libs, Library::uniqueId) { lib ->
-                LibraryRow(lib, onLicenseClick)
+                LibraryRow(lib, onLicenseClick, Modifier.animateItem())
             }
         }
     }
 }
 
 @Composable
-internal fun LibraryAuthorsRow(authors: String) {
+internal fun LibraryAuthorsRow(authors: String, modifier: Modifier = Modifier) {
     Text(
         authors,
-        modifier = Modifier
+        modifier = modifier
             .background(MaterialTheme.colorScheme.background)
             .fillMaxWidth()
             .padding(8.dp),
@@ -149,8 +152,9 @@ internal fun LibraryAuthorsRow(authors: String) {
 }
 
 @Composable
-internal fun LibraryRow(lib: Library, onLicenseClick: (String) -> Unit) {
+internal fun LibraryRow(lib: Library, onLicenseClick: (String) -> Unit, modifier: Modifier = Modifier) {
     ListItem(
+        modifier = modifier,
         headlineContent = { Text(lib.name) },
         supportingContent = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -258,8 +262,9 @@ private fun LibraryRowPreview() {
                 website = null,
                 scm = null,
                 organization = null,
-            )
-        ) { }
+            ),
+            onLicenseClick = {},
+        )
     }
 }
 

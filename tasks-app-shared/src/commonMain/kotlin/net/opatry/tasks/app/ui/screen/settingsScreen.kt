@@ -49,7 +49,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -74,6 +73,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import net.opatry.tasks.app.presentation.AppLanguage
 import net.opatry.tasks.app.presentation.ThemeMode
+import net.opatry.tasks.app.ui.component.AppDropdownMenu
 import net.opatry.tasks.app.ui.component.MyBackHandler
 import net.opatry.tasks.app.ui.tooling.TaskfolioThemedPreview
 import net.opatry.tasks.resources.Res
@@ -310,7 +310,7 @@ private fun <T> ChoiceItem(
         trailingContent = {
             Box {
                 Icon(LucideIcons.ChevronRight, null)
-                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                AppDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                     options.forEach { option ->
                         val isSelected = option == selected
                         // the icons take the colour of the menu when not selected, not the one of the icon set

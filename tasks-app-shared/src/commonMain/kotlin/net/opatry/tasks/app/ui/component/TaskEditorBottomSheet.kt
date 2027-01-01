@@ -28,6 +28,8 @@ import LucideIcons
 import NotepadText
 import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -42,15 +44,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -252,22 +251,25 @@ fun TaskEditorBottomSheet(
 
                 val enableAdvancedTaskEdit = false // TODO implement advanced task edit
                 if (enableAdvancedTaskEdit && editMode == TaskEditMode.Edit) {
-                    ExposedDropdownMenuBox(
-                        expanded = expandTaskListsDropDown,
-                        onExpandedChange = { expandTaskListsDropDown = it }
-                    ) {
+                    Box {
                         OutlinedTextField(
                             targetList.title,
                             onValueChange = {},
-                            modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true),
+                            modifier = Modifier.fillMaxWidth(),
                             label = { Text(stringResource(Res.string.task_editor_sheet_list_dropdown_label)) },
                             readOnly = true,
                             trailingIcon = {
                                 ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandTaskListsDropDown)
                             },
                         )
+                        // the text field is read only, the whole field opens the menu
+                        Box(
+                            Modifier
+                                .matchParentSize()
+                                .clickable { expandTaskListsDropDown = true }
+                        )
 
-                        ExposedDropdownMenu(
+                        AppDropdownMenu(
                             expanded = expandTaskListsDropDown,
                             onDismissRequest = { expandTaskListsDropDown = false }
                         ) {

@@ -53,6 +53,7 @@ import net.opatry.tasks.app.presentation.TaskListsViewModel
 import net.opatry.tasks.app.ui.TaskEvent
 import net.opatry.tasks.app.ui.asLabel
 import net.opatry.tasks.app.ui.component.Banner
+import net.opatry.tasks.app.ui.component.AppAnimatedContent
 import net.opatry.tasks.app.ui.component.LoadingPane
 import net.opatry.tasks.app.ui.component.MyBackHandler
 import net.opatry.tasks.app.ui.component.NoTaskListsEmptyState
@@ -143,30 +144,41 @@ fun TaskListsMasterDetail(
                 listPane = {
 
                     val lists = taskLists
+                    val listPaneState = when {
+                        lists == null -> ListPaneState.Loading
+                        lists.isEmpty() -> ListPaneState.NoTaskLists
+                        else -> ListPaneState.TaskLists
+                    }
                     AnimatedPane {
-                        when {
-                            lists == null -> LoadingPane()
+                        AppAnimatedContent(targetState = listPaneState) { currentState ->
+                            when (currentState) {
+                                ListPaneState.Loading -> LoadingPane()
 
-                            lists.isEmpty() -> {
-                                val newTaskListName = stringResource(Res.string.task_lists_screen_default_task_list_title)
-                                NoTaskListsEmptyState {
-                                    onNewTaskList(newTaskListName)
+                                ListPaneState.NoTaskLists -> {
+                                    val newTaskListName = stringResource(Res.string.task_lists_screen_default_task_list_title)
+                                    NoTaskListsEmptyState {
+                                        onNewTaskList(newTaskListName)
+                                    }
                                 }
-                            }
 
-                            else -> Row {
-                                TaskListsColumn(
-                                    lists,
-                                    onNewTaskList = { onNewTaskList("") },
-                                    onItemClick = { taskList ->
-                                        viewModel.selectTaskList(taskList.id)
-                                    },
-                                    isRefreshing = isRefreshing,
-                                    onRefresh = viewModel::refresh,
-                                )
+                                ListPaneState.TaskLists -> {
+                                    if (lists != null) {
+                                        Row {
+                                            TaskListsColumn(
+                                                lists,
+                                                onNewTaskList = { onNewTaskList("") },
+                                                onItemClick = { taskList ->
+                                                    viewModel.selectTaskList(taskList.id)
+                                                },
+                                                isRefreshing = isRefreshing,
+                                                onRefresh = viewModel::refresh,
+                                            )
 
-                                if (navigator.scaffoldValue.primary == PaneAdaptedValue.Expanded) {
-                                    VerticalDivider()
+                                            if (navigator.scaffoldValue.primary == PaneAdaptedValue.Expanded) {
+                                                VerticalDivider()
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -178,4 +190,10 @@ fun TaskListsMasterDetail(
             )
         }
     }
+}
+
+private sealed interface ListPaneState {
+    data object Loading : ListPaneState
+    data object NoTaskLists : ListPaneState
+    data object TaskLists : ListPaneState
 }

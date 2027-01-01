@@ -65,6 +65,7 @@ import net.opatry.tasks.app.ui.component.DueDateUpdate.Reset
 import net.opatry.tasks.app.ui.component.DueDateUpdate.Today
 import net.opatry.tasks.app.ui.component.DueDateUpdate.Tomorrow
 import net.opatry.tasks.app.ui.component.EditTextDialog
+import net.opatry.tasks.app.ui.component.AppAnimatedContent
 import net.opatry.tasks.app.ui.component.LoadingPane
 import net.opatry.tasks.app.ui.component.NoTaskListSelectedEmptyState
 import net.opatry.tasks.app.ui.component.RowWithIcon
@@ -101,13 +102,30 @@ fun TaskListDetail(viewModel: TaskListsViewModel) {
     val selectedTaskListId by viewModel.selectedTaskListId.collectAsStateWithLifecycle(null)
     val selectedTaskList = taskLists?.firstOrNull { it.id == selectedTaskListId }
 
-    val lists = taskLists
-    val selected = selectedTaskList
-    when {
-        lists == null -> LoadingPane()
-        selected == null -> NoTaskListSelectedEmptyState()
-        else -> TaskListDetail(viewModel, lists, selected)
+    val state = when {
+        taskLists == null -> DetailPaneState.Loading
+        selectedTaskList == null -> DetailPaneState.NoSelection
+        else -> DetailPaneState.Selected
     }
+    AppAnimatedContent(targetState = state) { currentState ->
+        val lists = taskLists
+        val selected = selectedTaskList
+        when (currentState) {
+            DetailPaneState.Loading -> LoadingPane()
+            DetailPaneState.NoSelection -> NoTaskListSelectedEmptyState()
+            DetailPaneState.Selected -> {
+                if (lists != null && selected != null) {
+                    TaskListDetail(viewModel, lists, selected)
+                }
+            }
+        }
+    }
+}
+
+private sealed interface DetailPaneState {
+    data object Loading : DetailPaneState
+    data object NoSelection : DetailPaneState
+    data object Selected : DetailPaneState
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

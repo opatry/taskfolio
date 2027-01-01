@@ -30,7 +30,6 @@ import Trash2
 import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalContentColor
@@ -108,7 +107,7 @@ fun TaskMenu(
 ) {
     val currentTaskList = taskLists.firstOrNull { it.containsTask(task) }
 
-    DropdownMenu(
+    AppDropdownMenu(
         expanded = expanded,
         onDismissRequest = { onAction(null) },
         modifier = Modifier.testTag(TASK_MENU)

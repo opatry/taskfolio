@@ -25,7 +25,6 @@ package net.opatry.tasks.app.ui.component
 import CircleUserRound
 import LucideIcons
 import androidx.annotation.VisibleForTesting
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -43,7 +42,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -57,7 +55,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import net.opatry.tasks.app.presentation.UserState
@@ -213,66 +210,57 @@ fun ProfileIcon(
                     }
                 }
 
-                AnimatedVisibility(showUserMenu) {
-                    // FIXME sticks to window right edge, how to offset it on the left?
-                    //  negative offset doesn't work, alignment doesn't help either
-                    Popup(onDismissRequest = onCollapse) {
-                        Surface(
-                            shape = MaterialTheme.shapes.medium,
-                            shadowElevation = 4.dp
-                        ) {
-                            Column(
-                                Modifier
-                                    .widthIn(200.dp, 300.dp)
-                                    .padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                when (state) {
-                                    is UserState.SignedIn -> {
-                                        Text(
-                                            text = state.name,
-                                            style = MaterialTheme.typography.titleMedium,
-                                            modifier = Modifier.testTag(USER_NAME),
-                                        )
-                                        Text(
-                                            text = state.email ?: stringResource(Res.string.profile_popup_no_email),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontFamily = FontFamily.Monospace,
-                                            modifier = Modifier.testTag(USER_EMAIL),
-                                        )
+                AppDropdownMenu(expanded = showUserMenu, onDismissRequest = onCollapse) {
+                    Column(
+                        Modifier
+                            .widthIn(200.dp, 300.dp)
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        when (state) {
+                            is UserState.SignedIn -> {
+                                Text(
+                                    text = state.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    modifier = Modifier.testTag(USER_NAME),
+                                )
+                                Text(
+                                    text = state.email ?: stringResource(Res.string.profile_popup_no_email),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontFamily = FontFamily.Monospace,
+                                    modifier = Modifier.testTag(USER_EMAIL),
+                                )
 
-                                        Spacer(Modifier.size(8.dp))
-                                        Button(
-                                            onClick = {
-                                                if (hasUnsentChanges) {
-                                                    onCollapse()
-                                                    showSignOutConfirmation = true
-                                                } else {
-                                                    onSignOut()
-                                                }
-                                            },
-                                            modifier = Modifier
-                                                .align(Alignment.CenterHorizontally)
-                                                .testTag(SIGN_OUT_BUTTON),
-                                        ) {
-                                            Text(stringResource(Res.string.profile_popup_sign_out))
+                                Spacer(Modifier.size(8.dp))
+                                Button(
+                                    onClick = {
+                                        if (hasUnsentChanges) {
+                                            onCollapse()
+                                            showSignOutConfirmation = true
+                                        } else {
+                                            onSignOut()
                                         }
-                                    }
-
-                                    UserState.Unsigned -> {
-                                        Text(
-                                            text = stringResource(Res.string.profile_popup_sign_explanation),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            modifier = Modifier.testTag(SIGN_IN_EXPLANATION),
-                                        )
-
-                                        Spacer(Modifier.size(8.dp))
-                                        authorizeButton()
-                                    }
-
-                                    else -> Unit
+                                    },
+                                    modifier = Modifier
+                                        .align(Alignment.CenterHorizontally)
+                                        .testTag(SIGN_OUT_BUTTON),
+                                ) {
+                                    Text(stringResource(Res.string.profile_popup_sign_out))
                                 }
                             }
+
+                            UserState.Unsigned -> {
+                                Text(
+                                    text = stringResource(Res.string.profile_popup_sign_explanation),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.testTag(SIGN_IN_EXPLANATION),
+                                )
+
+                                Spacer(Modifier.size(8.dp))
+                                authorizeButton()
+                            }
+
+                            else -> Unit
                         }
                     }
                 }
