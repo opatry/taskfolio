@@ -1412,20 +1412,6 @@
             ]
         },
         {
-            "uniqueId": "org.jetbrains.compose.material3:material3-adaptive-navigation-suite",
-            "artifactVersion": "1.13.0",
-            "name": "Material Adaptive Navigation Suite",
-            "description": "Compose Material Design Adaptive Navigation Suite Library",
-            "developers": [
-                {
-                    "name": "Compose Multiplatform Team"
-                }
-            ],
-            "licenses": [
-                "Apache-2.0"
-            ]
-        },
-        {
             "uniqueId": "org.jetbrains.compose.material3:material3-ripple",
             "artifactVersion": "1.13.0",
             "name": "Compose Material3 Ripple",

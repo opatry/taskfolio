@@ -22,8 +22,8 @@
 
 package net.opatry.tasks.app.ui.screen
 
-import ChevronRight
 import Check
+import ChevronRight
 import Copy
 import Copyright
 import Earth
@@ -78,12 +78,14 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import net.opatry.tasks.app.presentation.AppLanguage
 import net.opatry.tasks.app.presentation.ThemeMode
 import net.opatry.tasks.app.ui.component.AppAnimatedContent
 import net.opatry.tasks.app.ui.component.AppDropdownMenu
+import net.opatry.tasks.app.ui.component.CloseIconButton
 import net.opatry.tasks.app.ui.component.ListDetailScaffold
 import net.opatry.tasks.app.ui.component.isDetailVisible
 import net.opatry.tasks.app.ui.component.isSideBySide
@@ -96,22 +98,22 @@ import net.opatry.tasks.resources.about_screen_github_item
 import net.opatry.tasks.resources.about_screen_privacy_policy_item
 import net.opatry.tasks.resources.about_screen_rate_item
 import net.opatry.tasks.resources.about_screen_website_item
-import net.opatry.tasks.resources.navigation_settings
 import net.opatry.tasks.resources.settings_copy_version
 import net.opatry.tasks.resources.settings_language
 import net.opatry.tasks.resources.settings_language_english
 import net.opatry.tasks.resources.settings_language_french
 import net.opatry.tasks.resources.settings_language_system
 import net.opatry.tasks.resources.settings_section_about
+import net.opatry.tasks.resources.settings_section_account
 import net.opatry.tasks.resources.settings_section_appearance
 import net.opatry.tasks.resources.settings_section_privacy_credits
 import net.opatry.tasks.resources.settings_theme
 import net.opatry.tasks.resources.settings_theme_dark
 import net.opatry.tasks.resources.settings_theme_light
 import net.opatry.tasks.resources.settings_theme_system
+import net.opatry.tasks.resources.settings_title
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
-import androidx.compose.ui.tooling.preview.Preview
 
 
 @VisibleForTesting
@@ -151,9 +153,14 @@ enum class SettingsScreenDetail {
     Credits,
 }
 
+/** @param onClose leaves the settings, whatever is open in them. */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
-fun SettingsScreen(settingsApp: SettingsApp) {
+fun SettingsScreen(
+    settingsApp: SettingsApp,
+    onClose: () -> Unit,
+    accountSection: @Composable () -> Unit,
+) {
     val navigator = rememberListDetailPaneScaffoldNavigator<SettingsScreenDetail>()
     val scope = rememberCoroutineScope()
     val detail = navigator.currentDestination?.contentKey
@@ -166,9 +173,9 @@ fun SettingsScreen(settingsApp: SettingsApp) {
             navigator = navigator,
             listPane = {
                 Row {
-                    Scaffold(Modifier.weight(1f), topBar = { SettingsScreenTopAppBar() }) { innerPadding ->
+                    Scaffold(Modifier.weight(1f), topBar = { SettingsScreenTopAppBar(onClose) }) { innerPadding ->
                         Box(Modifier.padding(innerPadding)) {
-                            SettingsScreenContent(settingsApp, compact) { newDetail ->
+                            SettingsScreenContent(settingsApp, compact, accountSection) { newDetail ->
                                 if (newDetail != detail) {
                                     scope.launch { navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, newDetail) }
                                 }
@@ -215,14 +222,26 @@ private val CompactWidth = 600.dp
 private fun SettingsScreenContent(
     settingsApp: SettingsApp,
     compact: Boolean,
+    accountSection: @Composable () -> Unit,
     onOpenDetail: (SettingsScreenDetail) -> Unit,
 ) {
     val uriHandler = LocalUriHandler.current
 
     LazyColumn {
+        item(key = "header_account") {
+            Box(Modifier.fillMaxWidth().animateItem()) {
+                SettingsSectionHeader(stringResource(Res.string.settings_section_account), first = true)
+            }
+        }
+        item(key = "account") {
+            Box(Modifier.fillMaxWidth().animateItem()) {
+                accountSection()
+            }
+        }
+
         item(key = "header_appearance") {
             Box(Modifier.fillMaxWidth().animateItem()) {
-                SettingsSectionHeader(stringResource(Res.string.settings_section_appearance), first = true)
+                SettingsSectionHeader(stringResource(Res.string.settings_section_appearance))
             }
         }
         item(key = "theme") {
@@ -428,9 +447,10 @@ private fun SettingsSectionHeader(title: String, first: Boolean = false) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun SettingsScreenTopAppBar() {
+internal fun SettingsScreenTopAppBar(onClose: () -> Unit) {
     TopAppBar(
-        title = { Text(stringResource(Res.string.navigation_settings)) },
+        navigationIcon = { CloseIconButton(onClose) },
+        title = { Text(stringResource(Res.string.settings_title)) },
         // the app already pads its content below the status bar, the bar must not add it again
         windowInsets = WindowInsets(0),
     )
@@ -479,6 +499,8 @@ private fun SettingsScreenPreview() {
                 storeUrl = "https://store",
                 aboutLibrariesJsonProvider = suspend { "" }
             ),
+            onClose = {},
+            accountSection = {},
         )
     }
 }

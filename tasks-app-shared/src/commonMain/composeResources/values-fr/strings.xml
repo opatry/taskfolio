@@ -30,20 +30,23 @@
     <string name="edit_text_dialog_title">Titre</string>
     <string name="edit_text_dialog_empty_title_error">Le texte ne peut pas être vide</string>
 
-    <string name="navigation_tasks">Tâches</string>
-    <string name="navigation_settings">Paramètres</string>
+    <string name="settings_title">Paramètres</string>
     <string name="navigation_back_icon_content_desc">Retour</string>
+    <string name="navigation_close_icon_content_desc">Fermer</string>
+    <string name="navigation_settings_icon_content_desc">Compte et paramètres</string>
 
     <string name="onboarding_screen_authorize_explanation">Vous devez autoriser l'accès à vos tâches Google.</string>
     <string name="onboarding_screen_skip">Passer</string>
     <string name="onboarding_screen_authorize_cta">Autoriser</string>
 
-    <string name="profile_popup_no_email">Aucune information sur l'email</string>
-    <string name="profile_popup_sign_explanation">Connectez-vous et autorisez l'accès à vos tâches Google pour activer la synchronisation.</string>
-    <string name="profile_popup_sign_out">Déconnexion</string>
-    <string name="sign_out_confirm_dialog_title">Modifications non synchronisées</string>
-    <string name="sign_out_confirm_dialog_message">Certaines modifications n'ont pas encore été envoyées à Google Tasks. Elles seront perdues si vous vous déconnectez maintenant.</string>
-    <string name="sign_out_confirm_dialog_confirm">Se déconnecter quand même</string>
+    <string name="account_no_email">Aucune information sur l'email</string>
+    <string name="account_sign_explanation">Connectez-vous et autorisez l'accès à vos tâches Google pour activer la synchronisation.</string>
+    <string name="account_sign_out">Déconnexion</string>
+    <string name="sign_out_confirm_dialog_title">Se déconnecter ?</string>
+    <string name="sign_out_confirm_dialog_message">Vos tâches restent sur cet appareil, mais elles ne seront plus synchronisées avec Google Tasks.</string>
+    <string name="sign_out_unsent_changes_dialog_title">Modifications non synchronisées</string>
+    <string name="sign_out_unsent_changes_dialog_message">Certaines modifications n'ont pas encore été envoyées à Google Tasks. Elles seront perdues si vous vous déconnectez maintenant.</string>
+    <string name="sign_out_unsent_changes_dialog_confirm">Se déconnecter quand même</string>
 
     <string name="task_lists_screen_default_task_list_title">Mes tâches</string>
     <string name="task_lists_screen_empty_state_no_selection_title">Aucune liste de tâches sélectionnée</string>
@@ -152,6 +155,7 @@
     <string name="about_screen_rate_item">Notez l’application</string>
     <string name="about_screen_privacy_policy_item">Politique de confidentialité</string>
     <string name="about_screen_credits_item">Crédits</string>
+    <string name="settings_section_account">Compte</string>
     <string name="settings_section_appearance">Apparence</string>
     <string name="settings_section_about">À propos</string>
     <string name="settings_section_privacy_credits">Confidentialité et crédits</string>

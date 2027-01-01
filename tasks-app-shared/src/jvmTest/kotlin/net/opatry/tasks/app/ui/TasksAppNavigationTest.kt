@@ -32,12 +32,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.assertIsNotSelected
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -56,24 +53,29 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import net.opatry.tasks.CredentialsStorage
+import net.opatry.tasks.TokenCache
 import net.opatry.tasks.app.auth.SignInExpiration
 import net.opatry.tasks.app.presentation.TaskListsViewModel
 import net.opatry.tasks.app.presentation.ThemeMode
 import net.opatry.tasks.app.presentation.UserViewModel
-import net.opatry.tasks.app.ui.screen.SettingsApp
 import net.opatry.tasks.app.presentation.model.TaskListId
+import net.opatry.tasks.app.ui.screen.SettingsApp
 import net.opatry.tasks.data.TaskListSorting
 import net.opatry.tasks.data.TaskRepository
+import net.opatry.tasks.data.UserDao
+import net.opatry.tasks.data.entity.UserEntity
 import net.opatry.tasks.data.model.TaskListDataModel
 import net.opatry.tasks.resources.Res
 import net.opatry.tasks.resources.about_screen_credits_item
 import net.opatry.tasks.resources.about_screen_privacy_policy_item
 import net.opatry.tasks.resources.app_name
 import net.opatry.tasks.resources.navigation_back_icon_content_desc
-import net.opatry.tasks.resources.navigation_settings
-import net.opatry.tasks.resources.navigation_tasks
+import net.opatry.tasks.resources.navigation_close_icon_content_desc
+import net.opatry.tasks.resources.navigation_settings_icon_content_desc
 import net.opatry.tasks.resources.settings_theme
 import net.opatry.tasks.resources.settings_theme_dark
+import net.opatry.tasks.resources.settings_title
 import net.opatry.tasks.resources.task_lists_screen_empty_list_title
 import net.opatry.test.MainDispatcherRule
 import org.jetbrains.compose.resources.getString
@@ -93,8 +95,9 @@ class TasksAppNavigationTest {
     val mainDispatcherRule = MainDispatcherRule(UnconfinedTestDispatcher())
 
     private val appName = runBlocking { getString(Res.string.app_name) }
-    private val tasksLabel = runBlocking { getString(Res.string.navigation_tasks) }
-    private val settingsLabel = runBlocking { getString(Res.string.navigation_settings) }
+    private val openSettingsLabel = runBlocking { getString(Res.string.navigation_settings_icon_content_desc) }
+    private val closeLabel = runBlocking { getString(Res.string.navigation_close_icon_content_desc) }
+    private val settingsLabel = runBlocking { getString(Res.string.settings_title) }
     private val themeLabel = runBlocking { getString(Res.string.settings_theme) }
     private val darkLabel = runBlocking { getString(Res.string.settings_theme_dark) }
     private val privacyLabel = runBlocking { getString(Res.string.about_screen_privacy_policy_item) }
@@ -111,7 +114,14 @@ class TasksAppNavigationTest {
         on { hasUnsentChanges } doReturn flowOf(false)
         on { hasFetchedAllTasks } doReturn flowOf(true)
     }
-    private val userViewModel = UserViewModel(mock(), mock(), mock(), mock(), mock(), taskRepository, SignInExpiration())
+    private val userDao = mock<UserDao> {
+        onBlocking { getCurrentUser() } doReturn UserEntity(remoteId = "bob", name = USER_NAME, isSignedIn = true)
+    }
+    private val credentialsStorage = mock<CredentialsStorage> {
+        onBlocking { load() } doReturn TokenCache("accessToken", "refreshToken", 0)
+    }
+    private val userViewModel =
+        UserViewModel(mock(), userDao, credentialsStorage, mock(), mock(), taskRepository, SignInExpiration())
     private val tasksViewModel = TaskListsViewModel(mock(), taskRepository)
 
     private var settingsApp by mutableStateOf(SettingsApp("Settings app name", "1.0") { CREDITS_JSON })
@@ -125,6 +135,7 @@ class TasksAppNavigationTest {
     private var isShown by mutableStateOf(true)
 
     private fun ComposeUiTest.setTasksApp() {
+        userViewModel.refreshUserState()
         setContent {
             if (isShown) {
                 CompositionLocalProvider(
@@ -149,19 +160,18 @@ class TasksAppNavigationTest {
         waitForIdle()
     }
 
-    private fun ComposeUiTest.tab(label: String) = onNode(hasText(label) and isSelectable())
+    private fun ComposeUiTest.openSettings() {
+        onNodeWithContentDescription(openSettingsLabel).performClick()
+        waitForIdle()
+    }
 
     private fun ComposeUiTest.assertOnTasks() {
-        tab(tasksLabel).assertIsSelected()
-        tab(settingsLabel).assertIsNotSelected()
         onNodeWithText(appName).assertExists()
-        onNodeWithText(themeLabel).assertDoesNotExist()
+        onNodeWithText(settingsLabel).assertDoesNotExist()
     }
 
     private fun ComposeUiTest.assertOnSettings() {
-        tab(settingsLabel).assertIsSelected()
-        tab(tasksLabel).assertIsNotSelected()
-        onNodeWithText(themeLabel).assertExists()
+        onNodeWithText(settingsLabel).assertExists()
         onNodeWithText(appName).assertDoesNotExist()
     }
 
@@ -183,13 +193,15 @@ class TasksAppNavigationTest {
         onNode(hasScrollToNodeAction()).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
 
     private fun ComposeUiTest.openCredits() {
-        tab(settingsLabel).performClick()
+        openSettings()
         scrollToCredits()
         onNodeWithText(creditsLabel).performClick()
         // loaded in the background
         waitUntilExactlyOneExists(hasText(CREDITED_LIBRARY))
         waitForIdle()
     }
+
+    private fun ComposeUiTest.top(text: String) = onNodeWithText(text).getUnclippedBoundsInRoot().top
 
     // unmerged: a moving pane hides its content from accessibility services
     private fun ComposeUiTest.left(text: String) = onNodeWithText(text, useUnmergedTree = true).getUnclippedBoundsInRoot().left
@@ -212,24 +224,35 @@ class TasksAppNavigationTest {
     }
 
     @Test
-    fun `selecting a tab shows its screen`() = runSkikoComposeUiTest(PhoneSize) {
+    fun `the avatar opens the settings, which hold the account`() = runSkikoComposeUiTest(PhoneSize) {
         setTasksApp()
+        onNodeWithText(USER_NAME).assertDoesNotExist()
 
-        tab(settingsLabel).performClick()
+        openSettings()
+
         assertOnSettings()
-
-        tab(tasksLabel).performClick()
-        assertOnTasks()
+        onNodeWithText(USER_NAME).assertExists()
     }
 
     @Test
-    fun `back from settings returns to tasks whatever the number of tab changes`() = runSkikoComposeUiTest(PhoneSize) {
-        setTasksApp()
-        repeat(2) {
-            tab(settingsLabel).performClick()
-            tab(tasksLabel).performClick()
+    fun `the cross closes the settings`() {
+        listOf(PhoneSize, DesktopSize).forEach { size ->
+            runSkikoComposeUiTest(size) {
+                setTasksApp()
+                openSettings()
+
+                onNodeWithContentDescription(closeLabel).performClick()
+                waitForIdle()
+
+                assertOnTasks()
+            }
         }
-        tab(settingsLabel).performClick()
+    }
+
+    @Test
+    fun `back from settings returns to tasks`() = runSkikoComposeUiTest(PhoneSize) {
+        setTasksApp()
+        openSettings()
 
         pressBack()
         assertOnTasks()
@@ -240,60 +263,22 @@ class TasksAppNavigationTest {
     }
 
     @Test
-    fun `settings scroll position is kept when switching tabs`() = runSkikoComposeUiTest(PhoneSize) {
-        setTasksApp()
-        tab(settingsLabel).performClick()
-        scrollToCredits()
-        val scroll = settingsScroll()
-        assertTrue(scroll > 0f)
-
-        tab(tasksLabel).performClick()
-        tab(settingsLabel).performClick()
-
-        assertEquals(scroll, settingsScroll())
-    }
-
-    @Test
     fun `settings start from the top again after going back`() = runSkikoComposeUiTest(PhoneSize) {
         setTasksApp()
-        tab(settingsLabel).performClick()
+        openSettings()
         scrollToCredits()
-        val scroll = settingsScroll()
+        assertTrue(settingsScroll() > 0f)
 
         pressBack()
-        tab(settingsLabel).performClick()
+        openSettings()
 
         assertEquals(0f, settingsScroll())
     }
 
     @Test
-    fun `selecting the current tab again changes nothing`() = runSkikoComposeUiTest(PhoneSize) {
-        setTasksApp()
-        tab(settingsLabel).performClick()
-        scrollToCredits()
-        val scroll = settingsScroll()
-
-        tab(settingsLabel).performClick()
-
-        assertEquals(scroll, settingsScroll())
-        pressBack()
-        assertOnTasks()
-    }
-
-    @Test
-    fun `selecting settings again keeps the credits open`() = runSkikoComposeUiTest(PhoneSize) {
-        setTasksApp()
-        openCredits()
-
-        tab(settingsLabel).performClick()
-
-        onNodeWithText(CREDITED_LIBRARY).assertExists()
-    }
-
-    @Test
     fun `settings shown follow their changes`() = runSkikoComposeUiTest(PhoneSize) {
         setTasksApp()
-        tab(settingsLabel).performClick()
+        openSettings()
         onNodeWithText(darkLabel).assertDoesNotExist()
 
         runOnIdle { settingsApp = settingsApp.copy(themeMode = ThemeMode.Dark) }
@@ -302,10 +287,9 @@ class TasksAppNavigationTest {
     }
 
     @Test
-    fun `current tab is restored with the saved state`() = runSkikoComposeUiTest(PhoneSize) {
+    fun `open settings are restored with the saved state`() = runSkikoComposeUiTest(PhoneSize) {
         setTasksApp()
-        tab(settingsLabel).performClick()
-        waitForIdle()
+        openSettings()
 
         recreate()
 
@@ -315,20 +299,47 @@ class TasksAppNavigationTest {
     }
 
     @Test
-    fun `root screens cross fade`() = runSkikoComposeUiTest(PhoneSize) {
+    fun `settings slide up over the tasks and back down`() {
+        listOf(PhoneSize, DesktopSize).forEach { size ->
+            runSkikoComposeUiTest(size) {
+                setTasksApp()
+                val tasksTop = top(appName)
+
+                var entering = 0.dp
+                duringTransition(action = { onNodeWithContentDescription(openSettingsLabel).performClick() }) {
+                    entering = top(settingsLabel)
+                    assertEquals(tasksTop, top(appName))
+                }
+                val settled = top(settingsLabel)
+                assertTrue(entering > settled)
+
+                duringTransition(action = ::startAndCompleteBack) {
+                    assertTrue(top(settingsLabel) > settled)
+                    assertEquals(tasksTop, top(appName))
+                }
+                assertOnTasks()
+            }
+        }
+    }
+
+    @Test
+    fun `settings follow the back gesture and return when it is cancelled`() = runSkikoComposeUiTest(PhoneSize) {
         setTasksApp()
+        openSettings()
+        val settled = top(settingsLabel)
 
-        duringTransition(action = { tab(settingsLabel).performClick() }) {
-            onNodeWithText(appName).assertExists()
-            onNodeWithText(themeLabel).assertExists()
+        runOnIdle {
+            backInput.backStarted(NavigationEvent())
+            backInput.backProgressed(NavigationEvent(progress = .5f))
         }
+        waitForIdle()
+        assertTrue(top(settingsLabel) > settled)
+        onNodeWithText(appName).assertExists()
+
+        runOnIdle { backInput.backCancelled() }
+        waitForIdle()
+        assertEquals(settled, top(settingsLabel))
         assertOnSettings()
-
-        duringTransition(action = { tab(tasksLabel).performClick() }) {
-            onNodeWithText(appName).assertExists()
-            onNodeWithText(themeLabel).assertExists()
-        }
-        assertOnTasks()
     }
 
     @Test
@@ -339,7 +350,7 @@ class TasksAppNavigationTest {
 
         pressBack()
         onNodeWithText(CREDITED_LIBRARY).assertDoesNotExist()
-        tab(settingsLabel).assertIsSelected()
+        assertOnSettings()
 
         pressBack()
         assertOnTasks()
@@ -387,8 +398,9 @@ class TasksAppNavigationTest {
     @Test
     fun `on a wide window, credits open beside the settings`() = runSkikoComposeUiTest(DesktopSize) {
         setTasksApp()
-        tab(settingsLabel).performClick()
+        openSettings()
         val settingsLeft = left(themeLabel)
+        pressBack()
 
         openCredits()
 
@@ -460,7 +472,7 @@ class TasksAppNavigationTest {
             waitForIdle()
 
             onNodeWithText(CREDITED_LIBRARY).assertDoesNotExist()
-            tab(settingsLabel).assertIsSelected()
+            assertOnSettings()
         }
         runSkikoComposeUiTest(DesktopSize) {
             setTasksApp()
@@ -488,28 +500,26 @@ class TasksAppNavigationTest {
     }
 
     @Test
-    fun `on a phone, switching tabs keeps the task list open`() = runSkikoComposeUiTest(PhoneSize) {
+    fun `on a wide window, opening and closing settings keeps the task list open`() = runSkikoComposeUiTest(DesktopSize) {
         taskLists.value = listOf(groceries)
         setTasksApp()
         onNodeWithText("Groceries").performClick()
         waitForIdle()
 
-        tab(settingsLabel).performClick()
-        waitForIdle()
-        tab(tasksLabel).performClick()
-        waitForIdle()
+        openSettings()
+        pressBack()
 
         onNodeWithText(noTasksLabel).assertExists()
-        onNodeWithContentDescription(backLabel).assertExists()
     }
 
     private companion object {
         /** Small enough for the settings to scroll. */
-        val PhoneSize = Size(400f, 300f)
+        val PhoneSize = Size(400f, 400f)
         val DesktopSize = Size(1200f, 800f)
 
         const val TRANSITION_MILLIS = 100L
 
+        const val USER_NAME = "Bob Razowski"
         const val CREDITED_LIBRARY = "Some library"
         const val CREDITS_JSON = """{"libraries":[{"uniqueId":"some:library","name":"$CREDITED_LIBRARY","artifactVersion":"1.0","developers":[],"licenses":[]}],"licenses":{}}"""
     }

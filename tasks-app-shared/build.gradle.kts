@@ -112,7 +112,6 @@ kotlin {
             implementation(libs.jetbrains.compose.ui)
             implementation(libs.jetbrains.compose.material3)
             api(libs.jetbrains.compose.components.resources)
-            implementation(libs.jetbrains.compose.material3.adaptive.navigation.suite)
             implementation(libs.compose.m3.adaptive)
             implementation(libs.compose.m3.adaptive.layout)
             implementation(libs.compose.m3.adaptive.navigation)

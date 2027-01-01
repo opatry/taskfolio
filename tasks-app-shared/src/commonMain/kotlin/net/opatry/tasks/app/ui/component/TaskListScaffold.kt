@@ -75,7 +75,6 @@ fun TaskListScaffold(
         snackbarHost = {
             SnackbarHost(snackbarHostState)
         },
-        // FIXME should be driven by the NavigationRail
         floatingActionButton = {
             val canAddTask = !selectedTaskList.hasBrokenIndentation()
             // FIXME hides bottom of screen

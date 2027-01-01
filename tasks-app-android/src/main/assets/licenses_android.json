@@ -349,23 +349,6 @@
             ]
         },
         {
-            "uniqueId": "androidx.compose.material3:material3-adaptive-navigation-suite",
-            "artifactVersion": "1.5.0",
-            "name": "Material Adaptive Navigation Suite",
-            "description": "Compose Material Design Adaptive Navigation Suite Library",
-            "developers": [
-                {
-                    "name": "The Android Open Source Project"
-                }
-            ],
-            "organization": {
-                "name": "The Android Open Source Project"
-            },
-            "licenses": [
-                "Apache-2.0"
-            ]
-        },
-        {
             "uniqueId": "androidx.compose.material3:material3-ripple",
             "artifactVersion": "1.5.0",
             "name": "Compose Material3 Ripple",
@@ -2980,20 +2963,6 @@
             "artifactVersion": "1.13.0",
             "name": "Compose Material3 Components",
             "description": "Compose Material You Design Components library",
-            "developers": [
-                {
-                    "name": "Compose Multiplatform Team"
-                }
-            ],
-            "licenses": [
-                "Apache-2.0"
-            ]
-        },
-        {
-            "uniqueId": "org.jetbrains.compose.material3:material3-adaptive-navigation-suite",
-            "artifactVersion": "1.13.0",
-            "name": "Material Adaptive Navigation Suite",
-            "description": "Compose Material Design Adaptive Navigation Suite Library",
             "developers": [
                 {
                     "name": "Compose Multiplatform Team"
