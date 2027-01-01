@@ -43,6 +43,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.waitUntilExactlyOneExists
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.NavigationEvent
@@ -98,7 +99,7 @@ class TasksAppNavigationTest {
     private val userViewModel = UserViewModel(mock(), mock(), mock(), mock(), mock(), taskRepository, SignInExpiration())
     private val tasksViewModel = TaskListsViewModel(mock(), taskRepository)
 
-    private var settingsApp by mutableStateOf(SettingsApp("Settings app name", "1.0") { "" })
+    private var settingsApp by mutableStateOf(SettingsApp("Settings app name", "1.0") { CREDITS_JSON })
 
     private val backInput = DirectNavigationEventInput()
     private val backDispatcherOwner = object : NavigationEventDispatcherOwner {
@@ -244,6 +245,20 @@ class TasksAppNavigationTest {
     }
 
     @Test
+    fun `selecting settings again keeps the credits open`() = runComposeUiTest {
+        setTasksApp()
+        tab(settingsLabel).performClick()
+        scrollToCredits()
+        onNodeWithText(creditsLabel).performClick()
+        // loaded in the background
+        waitUntilExactlyOneExists(hasText(CREDITED_LIBRARY))
+
+        tab(settingsLabel).performClick()
+
+        onNodeWithText(CREDITED_LIBRARY).assertExists()
+    }
+
+    @Test
     fun `settings shown follow their changes`() = runComposeUiTest {
         setTasksApp()
         tab(settingsLabel).performClick()
@@ -265,5 +280,10 @@ class TasksAppNavigationTest {
         assertOnSettings()
         pressBack()
         assertOnTasks()
+    }
+
+    private companion object {
+        const val CREDITED_LIBRARY = "Some library"
+        const val CREDITS_JSON = """{"libraries":[{"uniqueId":"some:library","name":"$CREDITED_LIBRARY","artifactVersion":"1.0","developers":[],"licenses":[]}],"licenses":{}}"""
     }
 }

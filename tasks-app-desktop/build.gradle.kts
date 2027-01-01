@@ -46,7 +46,7 @@ compose.resources {
 }
 
 kotlin {
-    jvmToolchain(17)
+    jvmToolchain(21)
 
     dependencies {
         implementation(libs.kotlinx.coroutines.swing) {
