@@ -102,10 +102,11 @@ private fun LocalDate.toLabel(): String {
 @Composable
 fun CompletedTaskRow(
     task: TaskUIModel.Done,
+    modifier: Modifier = Modifier,
     onAction: (TaskAction) -> Unit,
 ) {
     Row(
-        Modifier
+        modifier
             .testTag(COMPLETED_TASK_ROW)
             .clickable(onClick = { onAction(TaskAction.Edit(task)) })
     ) {

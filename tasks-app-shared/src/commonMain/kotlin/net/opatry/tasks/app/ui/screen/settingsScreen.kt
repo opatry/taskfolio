@@ -45,11 +45,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -74,6 +74,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import net.opatry.tasks.app.presentation.AppLanguage
 import net.opatry.tasks.app.presentation.ThemeMode
+import net.opatry.tasks.app.ui.component.AppDropdownMenu
 import net.opatry.tasks.app.ui.component.MyBackHandler
 import net.opatry.tasks.app.ui.tooling.TaskfolioThemedPreview
 import net.opatry.tasks.resources.Res
@@ -191,75 +192,97 @@ private fun SettingsScreenContent(
 
         LazyColumn {
             item(key = "header_appearance") {
-                SettingsSectionHeader(stringResource(Res.string.settings_section_appearance), first = true)
+                Box(Modifier.fillMaxWidth().animateItem()) {
+                    SettingsSectionHeader(stringResource(Res.string.settings_section_appearance), first = true)
+                }
             }
             item(key = "theme") {
-                ChoiceItem(
-                    headline = Res.string.settings_theme,
-                    leadingIcon = themeModeIcon(settingsApp.themeMode, compact),
-                    options = ThemeMode.entries,
-                    selected = settingsApp.themeMode,
-                    label = { it.labelRes() },
-                    icon = { themeModeIcon(it, compact) },
-                    rowTag = SettingsScreenTestTag.THEME,
-                    optionTag = { SettingsScreenTestTag.themeMode(it) },
-                    onSelected = settingsApp.onThemeModeSelected,
-                )
+                Box(Modifier.fillMaxWidth().animateItem()) {
+                    ChoiceItem(
+                        headline = Res.string.settings_theme,
+                        leadingIcon = themeModeIcon(settingsApp.themeMode, compact),
+                        options = ThemeMode.entries,
+                        selected = settingsApp.themeMode,
+                        label = { it.labelRes() },
+                        icon = { themeModeIcon(it, compact) },
+                        rowTag = SettingsScreenTestTag.THEME,
+                        optionTag = { SettingsScreenTestTag.themeMode(it) },
+                        onSelected = settingsApp.onThemeModeSelected,
+                    )
+                }
             }
             item(key = "language") {
-                ChoiceItem(
-                    headline = Res.string.settings_language,
-                    leadingIcon = LucideIcons.Languages,
-                    options = AppLanguage.entries,
-                    selected = settingsApp.language,
-                    label = { it.labelRes() },
-                    icon = null,
-                    rowTag = SettingsScreenTestTag.LANGUAGE,
-                    optionTag = { SettingsScreenTestTag.language(it) },
-                    onSelected = settingsApp.onLanguageSelected,
-                )
+                Box(Modifier.fillMaxWidth().animateItem()) {
+                    ChoiceItem(
+                        headline = Res.string.settings_language,
+                        leadingIcon = LucideIcons.Languages,
+                        options = AppLanguage.entries,
+                        selected = settingsApp.language,
+                        label = { it.labelRes() },
+                        icon = null,
+                        rowTag = SettingsScreenTestTag.LANGUAGE,
+                        optionTag = { SettingsScreenTestTag.language(it) },
+                        onSelected = settingsApp.onLanguageSelected,
+                    )
+                }
             }
             addWidgetItem(settingsApp)
 
             item(key = "header_about") {
-                SettingsSectionHeader(stringResource(Res.string.settings_section_about))
+                Box(Modifier.fillMaxWidth().animateItem()) {
+                    SettingsSectionHeader(stringResource(Res.string.settings_section_about))
+                }
             }
             item(key = "app_info") {
-                AppInfoItem(settingsApp.name, settingsApp.version)
+                Box(Modifier.fillMaxWidth().animateItem()) {
+                    AppInfoItem(settingsApp.name, settingsApp.version)
+                }
             }
             settingsApp.storeUrl?.let { storeUrl ->
                 item(key = "rate") {
-                    AboutExternalLink(stringResource(Res.string.about_screen_rate_item), LucideIcons.Star) {
-                        uriHandler.openUri(storeUrl)
+                    Box(Modifier.fillMaxWidth().animateItem()) {
+                        AboutExternalLink(stringResource(Res.string.about_screen_rate_item), LucideIcons.Star) {
+                            uriHandler.openUri(storeUrl)
+                        }
                     }
                 }
             }
             item(key = "website") {
-                AboutExternalLink(stringResource(Res.string.about_screen_website_item), LucideIcons.Earth) {
-                    uriHandler.openUri(TASKFOLIO_WEBSITE_URL)
+                Box(Modifier.fillMaxWidth().animateItem()) {
+                    AboutExternalLink(stringResource(Res.string.about_screen_website_item), LucideIcons.Earth) {
+                        uriHandler.openUri(TASKFOLIO_WEBSITE_URL)
+                    }
                 }
             }
             item(key = "github") {
-                AboutExternalLink(stringResource(Res.string.about_screen_github_item), LucideIcons.Github) {
-                    uriHandler.openUri(TASKFOLIO_GITHUB_URL)
+                Box(Modifier.fillMaxWidth().animateItem()) {
+                    AboutExternalLink(stringResource(Res.string.about_screen_github_item), LucideIcons.Github) {
+                        uriHandler.openUri(TASKFOLIO_GITHUB_URL)
+                    }
                 }
             }
 
             item(key = "header_privacy_credits") {
-                SettingsSectionHeader(stringResource(Res.string.settings_section_privacy_credits))
+                Box(Modifier.fillMaxWidth().animateItem()) {
+                    SettingsSectionHeader(stringResource(Res.string.settings_section_privacy_credits))
+                }
             }
             item(key = "privacy") {
-                AboutExternalLink(stringResource(Res.string.about_screen_privacy_policy_item), LucideIcons.ShieldCheck) {
-                    uriHandler.openUri(TASKFOLIO_PRIVACY_POLICY_URL)
+                Box(Modifier.fillMaxWidth().animateItem()) {
+                    AboutExternalLink(stringResource(Res.string.about_screen_privacy_policy_item), LucideIcons.ShieldCheck) {
+                        uriHandler.openUri(TASKFOLIO_PRIVACY_POLICY_URL)
+                    }
                 }
             }
             item(key = "credits") {
-                ListItem(
-                    modifier = Modifier.clickable(onClick = { onNavigate(SettingsScreenDestination.Credits) }),
-                    leadingContent = { Icon(LucideIcons.Copyright, null) },
-                    headlineContent = { Text(stringResource(Res.string.about_screen_credits_item)) },
-                    trailingContent = { Icon(LucideIcons.ChevronRight, null) },
-                )
+                Box(Modifier.fillMaxWidth().animateItem()) {
+                    ListItem(
+                        modifier = Modifier.clickable(onClick = { onNavigate(SettingsScreenDestination.Credits) }),
+                        leadingContent = { Icon(LucideIcons.Copyright, null) },
+                        headlineContent = { Text(stringResource(Res.string.about_screen_credits_item)) },
+                        trailingContent = { Icon(LucideIcons.ChevronRight, null) },
+                    )
+                }
             }
         }
     }
@@ -310,7 +333,7 @@ private fun <T> ChoiceItem(
         trailingContent = {
             Box {
                 Icon(LucideIcons.ChevronRight, null)
-                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                AppDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                     options.forEach { option ->
                         val isSelected = option == selected
                         // the icons take the colour of the menu when not selected, not the one of the icon set

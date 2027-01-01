@@ -168,12 +168,13 @@ fun RemainingTaskRow(
     taskLists: List<TaskListUIModel>,
     task: TaskUIModel.Todo,
     showDate: Boolean = true,
+    modifier: Modifier = Modifier,
     onAction: (TaskAction) -> Unit,
 ) {
     var showContextualMenu by remember { mutableStateOf(false) }
 
     Row(
-        Modifier
+        modifier
             .testTag(ROW)
             .clickable(onClick = { onAction(TaskAction.Edit(task)) })
     ) {

@@ -65,6 +65,7 @@ import net.opatry.tasks.app.ui.component.DueDateUpdate.Reset
 import net.opatry.tasks.app.ui.component.DueDateUpdate.Today
 import net.opatry.tasks.app.ui.component.DueDateUpdate.Tomorrow
 import net.opatry.tasks.app.ui.component.EditTextDialog
+import net.opatry.tasks.app.ui.component.AppAnimatedContent
 import net.opatry.tasks.app.ui.component.LoadingPane
 import net.opatry.tasks.app.ui.component.NoTaskListSelectedEmptyState
 import net.opatry.tasks.app.ui.component.RowWithIcon
@@ -94,20 +95,42 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Clock
 import kotlin.time.Instant
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * @param isPaneVisible `false` once the pane is leaving the screen: it then keeps showing what it was showing,
+ *   despite the selection being already cleared.
+ */
 @Composable
-fun TaskListDetail(viewModel: TaskListsViewModel) {
-    val taskLists by viewModel.taskLists.collectAsStateWithLifecycle(null)
-    val selectedTaskListId by viewModel.selectedTaskListId.collectAsStateWithLifecycle(null)
-    val selectedTaskList = taskLists?.firstOrNull { it.id == selectedTaskListId }
-
-    val lists = taskLists
-    val selected = selectedTaskList
-    when {
-        lists == null -> LoadingPane()
-        selected == null -> NoTaskListSelectedEmptyState()
-        else -> TaskListDetail(viewModel, lists, selected)
+fun TaskListDetailPane(
+    viewModel: TaskListsViewModel,
+    taskLists: List<TaskListUIModel>?,
+    selectedTaskList: TaskListUIModel?,
+    isPaneVisible: Boolean,
+) {
+    val state = when {
+        taskLists == null -> DetailPaneState.Loading
+        selectedTaskList == null -> DetailPaneState.NoSelection
+        else -> DetailPaneState.Selected(taskLists, selectedTaskList)
     }
+    var shownState by remember { mutableStateOf(state) }
+    if (isPaneVisible) {
+        shownState = state
+    }
+    AppAnimatedContent(targetState = shownState, contentKey = { it::class }) { currentState ->
+        when (currentState) {
+            DetailPaneState.Loading -> LoadingPane()
+            DetailPaneState.NoSelection -> NoTaskListSelectedEmptyState()
+            is DetailPaneState.Selected -> TaskListDetail(viewModel, currentState.taskLists, currentState.selectedTaskList)
+        }
+    }
+}
+
+private sealed interface DetailPaneState {
+    data object Loading : DetailPaneState
+    data object NoSelection : DetailPaneState
+    data class Selected(
+        val taskLists: List<TaskListUIModel>,
+        val selectedTaskList: TaskListUIModel,
+    ) : DetailPaneState
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

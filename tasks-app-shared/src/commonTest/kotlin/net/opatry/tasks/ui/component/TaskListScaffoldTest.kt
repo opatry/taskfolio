@@ -22,6 +22,9 @@
 
 package net.opatry.tasks.ui.component
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -116,5 +119,27 @@ class TaskListScaffoldTest {
             .performClick()
 
         assertTrue(addTaskClicked, "Add task action was not triggered")
+    }
+
+    @Test
+    fun when_switching_between_broken_and_valid_lists_then_add_task_FAB_should_follow() = runComposeUiTest {
+        val brokenList = TaskListUIModel(
+            id = TaskListId(value = 1),
+            title = "broken list",
+            remainingTasks = mapOf(null to listOf(TaskUIModel.Todo(id = TaskId(1), title = "broken indent", indent = 42))),
+        )
+        var selectedList by mutableStateOf(createTaskList())
+        setContent {
+            TaskListScaffold(emptyList(), selectedList)
+        }
+        onNodeWithTag(ADD_TASK_FAB).assertIsDisplayed()
+
+        selectedList = brokenList
+        waitForIdle()
+        onNodeWithTag(ADD_TASK_FAB).assertDoesNotExist()
+
+        selectedList = createTaskList()
+        waitForIdle()
+        onNodeWithTag(ADD_TASK_FAB).assertIsDisplayed()
     }
 }
