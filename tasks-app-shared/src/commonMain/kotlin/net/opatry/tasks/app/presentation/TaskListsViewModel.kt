@@ -42,6 +42,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.LocalDate
@@ -116,6 +117,25 @@ fun TaskListDataModel.asTaskListUIModel(isSelected: Boolean = false): TaskListUI
     )
 }
 
+/** Hides [taskId] along with its subtasks, which are deleted alongside their parent. */
+private fun TaskListDataModel.withoutTask(taskId: TaskId?): TaskListDataModel {
+    if (taskId == null) return this
+    val visibleTasks = mutableListOf<TaskDataModel>()
+    // indent of the hidden task while its subtasks, always following it, are skipped
+    var hiddenIndent: Int? = null
+    for (task in tasks) {
+        val indentOfHidden = hiddenIndent
+        if (indentOfHidden != null && task.indent > indentOfHidden) continue
+        hiddenIndent = null
+        if (task.id == taskId.value) {
+            hiddenIndent = task.indent
+        } else {
+            visibleTasks += task
+        }
+    }
+    return copy(tasks = visibleTasks)
+}
+
 @VisibleForTesting
 internal fun TaskDataModel.asTaskUIModel(): TaskUIModel {
     val dueDate = dueDate?.toLocalDateTime(TimeZone.UTC)?.date
@@ -156,17 +176,27 @@ class TaskListsViewModel(
     private val taskRepository: TaskRepository,
     private val autoRefreshPeriod: Duration = 30.seconds,
     private val clock: Clock = Clock.System,
+    private val undoTaskDeletionDelay: Duration = 5.seconds,
 ) : ViewModel() {
     private val _selectedTaskListId = MutableStateFlow<TaskListId?>(null)
     val selectedTaskListId = _selectedTaskListId.asStateFlow()
 
+    /**
+     * Deleted from the UI, but only sent to the repository once confirmed: until then it can be restored.
+     * Only one deletion is pending at a time, a new one confirms the previous one.
+     */
+    private val _pendingTaskDeletion = MutableStateFlow<TaskId?>(null)
+    val pendingTaskDeletion = _pendingTaskDeletion.asStateFlow()
+    private var pendingTaskDeletionJob: Job? = null
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val taskLists: Flow<List<TaskListUIModel>> = combine(
         selectedTaskListId,
-        taskRepository.getTaskLists()
-    ) { selectedId, taskLists ->
+        taskRepository.getTaskLists(),
+        pendingTaskDeletion,
+    ) { selectedId, taskLists, pendingDeletion ->
         taskLists.map { taskList ->
-            taskList.asTaskListUIModel(
+            taskList.withoutTask(pendingDeletion).asTaskListUIModel(
                 isSelected = taskList.id == selectedId?.value
             )
         }
@@ -387,7 +417,23 @@ class TaskListsViewModel(
         }
     }
 
+    /**
+     * Hides the task until [confirmTaskDeletion] or [restoreTask]. Confirmed automatically after [undoTaskDeletionDelay]
+     * in case the UI never does (e.g. left before the undo snackbar is dismissed).
+     */
     fun deleteTask(taskId: TaskId) {
+        _pendingTaskDeletion.value?.let(::confirmTaskDeletion)
+        _pendingTaskDeletion.update { taskId }
+        pendingTaskDeletionJob = viewModelScope.launch {
+            delay(undoTaskDeletionDelay)
+            confirmTaskDeletion(taskId)
+        }
+    }
+
+    /** Sends the deletion to the repository, does nothing if [taskId] is no longer pending. */
+    fun confirmTaskDeletion(taskId: TaskId) {
+        if (!_pendingTaskDeletion.compareAndSet(expect = taskId, update = null)) return
+        pendingTaskDeletionJob?.cancel()
         viewModelScope.launch {
             try {
                 taskRepository.deleteTask(taskId.value)
@@ -398,19 +444,10 @@ class TaskListsViewModel(
         }
     }
 
-    fun confirmTaskDeletion(taskId: TaskId) {
-        // TODO(?) purge pending deletion?
-    }
-
+    /** Brings back a task pending deletion, nothing is sent to the repository. */
     fun restoreTask(taskId: TaskId) {
-        viewModelScope.launch {
-            try {
-                taskRepository.restoreTask(taskId.value)
-            } catch (e: Exception) {
-                logger.logError("Error while restoring task ($taskId)", e)
-                _eventFlow.emit(TaskEvent.Error.Task.Restore)
-            }
-        }
+        if (!_pendingTaskDeletion.compareAndSet(expect = taskId, update = null)) return
+        pendingTaskDeletionJob?.cancel()
     }
 
     fun toggleTaskCompletionState(taskId: TaskId) {

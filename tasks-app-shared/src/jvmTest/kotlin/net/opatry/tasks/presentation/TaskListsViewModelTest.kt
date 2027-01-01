@@ -23,11 +23,14 @@
 package net.opatry.tasks.presentation
 
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
@@ -65,6 +68,7 @@ import org.mockito.BDDMockito.then
 import org.mockito.Mock
 import org.mockito.junit.MockitoJUnitRunner
 import org.mockito.kotlin.given
+import org.mockito.kotlin.never
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -88,6 +92,26 @@ private fun buildMoments(dateStr: String = LastWeek.format(ISO8601Formatter)): P
     val instant = LocalDateTime.parse("${date}T00:00:00").toInstant(TimeZone.UTC)
     return date to instant
 }
+
+private fun task(id: Long, indent: Int = 0, isParentTask: Boolean = false) = TaskDataModel(
+    id = id,
+    title = "task$id",
+    lastUpdateDate = LastWeek.atTime(0, 0, 0).toInstant(TimeZone.UTC),
+    position = "00000000000000000000",
+    indent = indent,
+    isParentTask = isParentTask,
+)
+
+private fun taskList(vararg tasks: TaskDataModel) = TaskListDataModel(
+    id = 1,
+    title = "list",
+    lastUpdate = LastWeek.atTime(0, 0, 0).toInstant(TimeZone.UTC),
+    tasks = tasks.toList(),
+    sorting = TaskListSorting.Manual,
+    isDefault = true,
+)
+
+private fun TaskListUIModel.visibleTaskIds(): List<Long> = remainingTasks.values.flatten().map { it.id.value }
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(MockitoJUnitRunner::class)
@@ -466,15 +490,71 @@ class TaskListsViewModelTest {
     }
 
     @Test
-    fun `deleteTask should update repository`() = runTest {
+    fun `deleteTask should hide the task without updating repository until confirmed`() = runTest {
+        val collectedTaskLists = mutableListOf<List<TaskListUIModel>>()
+        val collectorJob = launch { viewModel.taskLists.toList(collectedTaskLists) }
+        advanceUntilIdle()
+        taskListsFlow.emit(listOf(taskList(task(100), task(101))))
+        advanceUntilIdle()
+
         viewModel.deleteTask(TaskId(100))
+        runCurrent()
+
+        assertEquals(listOf(101L), collectedTaskLists.last().single().visibleTaskIds())
+        then(taskRepository).should(never()).deleteTask(100)
+        collectorJob.cancel()
+    }
+
+    @Test
+    fun `deleteTask should hide its subtasks along with it`() = runTest {
+        val collectedTaskLists = mutableListOf<List<TaskListUIModel>>()
+        val collectorJob = launch { viewModel.taskLists.toList(collectedTaskLists) }
+        advanceUntilIdle()
+        taskListsFlow.emit(
+            listOf(taskList(task(100, isParentTask = true), task(101, indent = 1), task(102, indent = 1), task(103)))
+        )
+        advanceUntilIdle()
+
+        viewModel.deleteTask(TaskId(100))
+        runCurrent()
+
+        assertEquals(listOf(103L), collectedTaskLists.last().single().visibleTaskIds())
+        collectorJob.cancel()
+    }
+
+    @Test
+    fun `confirmTaskDeletion should update repository`() = runTest {
+        viewModel.deleteTask(TaskId(100))
+        viewModel.confirmTaskDeletion(TaskId(100))
         advanceUntilIdle()
 
         then(taskRepository).should().deleteTask(100)
     }
 
     @Test
-    fun `deleteTask failure when calling repository should log error`() = runTest {
+    fun `deleteTask should confirm the previous deletion when another task is deleted`() = runTest {
+        viewModel.deleteTask(TaskId(100))
+        viewModel.deleteTask(TaskId(101))
+        runCurrent()
+
+        then(taskRepository).should().deleteTask(100)
+        then(taskRepository).should(never()).deleteTask(101)
+    }
+
+    @Test
+    fun `deleteTask should be confirmed after undo delay when never confirmed`() = runTest {
+        viewModel.deleteTask(TaskId(100))
+        advanceTimeBy(4.seconds)
+        runCurrent()
+        then(taskRepository).should(never()).deleteTask(100)
+
+        advanceTimeBy(1.seconds)
+        runCurrent()
+        then(taskRepository).should().deleteTask(100)
+    }
+
+    @Test
+    fun `confirmTaskDeletion failure when calling repository should log error`() = runTest {
         val e = mock<RuntimeException>()
         given(taskRepository.deleteTask(100))
             .willThrow(e)
@@ -485,6 +565,7 @@ class TaskListsViewModelTest {
         }
 
         viewModel.deleteTask(TaskId(100))
+        viewModel.confirmTaskDeletion(TaskId(100))
         advanceUntilIdle()
 
         then(logger).should().logError("Error while deleting task (TaskId(value=100))", e)
@@ -1000,32 +1081,29 @@ class TaskListsViewModelTest {
     }
 
     @Test
-    fun `restoreTask should update repository`() = runTest {
+    fun `restoreTask of a task pending deletion should never update repository`() = runTest {
+        viewModel.deleteTask(TaskId(100))
         viewModel.restoreTask(TaskId(100))
         advanceUntilIdle()
 
-        then(taskRepository).should().restoreTask(100)
+        then(taskRepository).should(never()).deleteTask(100)
     }
 
     @Test
-    fun `restoreTask failure when calling repository should log error`() = runTest {
-        val e = mock<RuntimeException>()
-        given(taskRepository.restoreTask(100))
-            .willThrow(e)
-
-        val events = mutableListOf<TaskEvent>()
-        val eventCollectorJob = launch {
-            viewModel.eventFlow.toList(events)
-        }
-
-        viewModel.restoreTask(TaskId(100))
+    fun `restoreTask should bring back the task in the task lists`() = runTest {
+        val collectedTaskLists = mutableListOf<List<TaskListUIModel>>()
+        val collectorJob = launch { viewModel.taskLists.toList(collectedTaskLists) }
+        advanceUntilIdle()
+        taskListsFlow.emit(listOf(taskList(task(100), task(101))))
         advanceUntilIdle()
 
-        then(logger).should().logError("Error while restoring task (TaskId(value=100))", e)
-        assertEquals(1, events.size)
-        assertEquals(TaskEvent.Error.Task.Restore, events.first())
+        viewModel.deleteTask(TaskId(100))
+        runCurrent()
+        viewModel.restoreTask(TaskId(100))
+        runCurrent()
 
-        eventCollectorJob.cancel()
+        assertEquals(listOf(100L, 101L), collectedTaskLists.last().single().visibleTaskIds())
+        collectorJob.cancel()
     }
 
     @Test
