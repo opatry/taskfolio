@@ -38,7 +38,6 @@ import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
-import net.opatry.tasks.app.ui.component.TaskListScaffold
 import net.opatry.tasks.app.ui.component.TaskListsColumn
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -74,34 +73,9 @@ class PullToRefreshTest {
     }
 
     @Test
-    fun when_pulling_tasks_then_should_refresh() = runComposeUiTest {
-        val taskList = createTaskList(remainingTaskCount = 3)
-        setScreen {
-            TaskListScaffold(listOf(taskList), taskList, isRefreshing = isRefreshing, onRefresh = ::onRefresh)
-        }
-
-        pull()
-
-        assertEquals(1, refreshCount)
-    }
-
-    @Test
-    fun when_pulling_an_empty_task_list_then_should_refresh() = runComposeUiTest {
-        val taskList = createTaskList()
-        setScreen {
-            TaskListScaffold(listOf(taskList), taskList, isRefreshing = isRefreshing, onRefresh = ::onRefresh)
-        }
-
-        pull()
-
-        assertEquals(1, refreshCount)
-    }
-
-    @Test
     fun when_scrolling_back_to_the_top_then_should_not_refresh() = runComposeUiTest {
-        val taskList = createTaskList(remainingTaskCount = 50)
         setScreen {
-            TaskListScaffold(listOf(taskList), taskList, isRefreshing = isRefreshing, onRefresh = ::onRefresh)
+            TaskListsColumn(List(50) { createTaskList() }, {}, {}, isRefreshing, ::onRefresh)
         }
         repeat(3) { onNodeWithTag("screen").performTouchInput { swipeUp() } }
         waitForIdle()

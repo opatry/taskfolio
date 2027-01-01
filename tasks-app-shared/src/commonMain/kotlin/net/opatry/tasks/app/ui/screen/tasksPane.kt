@@ -140,7 +140,6 @@ fun TaskListDetail(
     taskLists: List<TaskListUIModel>,
     selectedTaskList: TaskListUIModel,
 ) {
-    val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
     val scrollToTaskId by viewModel.scrollToTaskId.collectAsStateWithLifecycle()
 
     // TODO extract a smart state for all this mess
@@ -192,8 +191,6 @@ fun TaskListDetail(
                 TaskListEditMenuAction.Delete -> showDeleteTaskListDialog = true
             }
         },
-        isRefreshing = isRefreshing,
-        onRefresh = viewModel::refresh,
         scrollToTaskId = scrollToTaskId,
         onScrolledToTask = viewModel::onScrolledToTask,
         onNewTask = { showNewTaskSheet = true },
