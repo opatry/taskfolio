@@ -22,6 +22,9 @@
 
 package net.opatry.tasks.ui.component
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -102,6 +105,27 @@ class TasksColumnTest {
 
         onNodeWithTag(TASKS_COLUMN)
             .assertDoesNotExist()
+    }
+
+    @Test
+    fun TasksColumn_EmptyListIsNotShownAsEmptyWhileFetchingTasks() = runComposeUiTest {
+        val taskList = createTaskList(remainingTaskCount = 0, completedTaskCount = 0)
+        var isFetching by mutableStateOf(true)
+        // the loading indicator never ends
+        mainClock.autoAdvance = false
+        setContent {
+            TasksColumn(
+                taskLists = listOf(taskList),
+                selectedTaskList = taskList,
+                isFetchingUnknownTasks = isFetching,
+            )
+        }
+        mainClock.advanceTimeBy(1_000)
+        onNodeWithTag(NO_TASKS_EMPTY_STATE).assertDoesNotExist()
+
+        isFetching = false
+        mainClock.advanceTimeBy(1_000)
+        onNodeWithTag(NO_TASKS_EMPTY_STATE).assertIsDisplayed()
     }
 
     @Test

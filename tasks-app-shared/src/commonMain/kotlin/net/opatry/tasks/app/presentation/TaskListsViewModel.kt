@@ -202,6 +202,14 @@ class TaskListsViewModel(
         }
     }.shareIn(viewModelScope, started = SharingStarted.Lazily, replay = 1)
 
+    private val _isFetchingUnknownTasks = MutableStateFlow(false)
+
+    /**
+     * While true, a task list which looks empty might have tasks not known yet.
+     * It's false when nothing is being fetched, such as offline or signed out, local data is then all there is to show.
+     */
+    val isFetchingUnknownTasks = _isFetchingUnknownTasks.asStateFlow()
+
     private val _eventFlow = MutableSharedFlow<TaskEvent>()
     val eventFlow = _eventFlow.asSharedFlow()
 
@@ -252,6 +260,9 @@ class TaskListsViewModel(
                 val lastFullRefreshDate = lastFullRefreshDate
                 if (lastFullRefreshDate == null || (isBack && clock.now() - lastFullRefreshDate >= FullRefreshMinPeriod)) {
                     syncAll()
+                } else if (isBack) {
+                    // might be another account
+                    trackUnknownTasks { taskRepository.syncChanges(openTaskListId?.value) }
                 } else {
                     taskRepository.syncChanges(openTaskListId?.value)
                 }
@@ -273,7 +284,16 @@ class TaskListsViewModel(
 
     private suspend fun syncAll() {
         lastFullRefreshDate = clock.now()
-        taskRepository.sync()
+        trackUnknownTasks(taskRepository::sync)
+    }
+
+    private suspend fun trackUnknownTasks(sync: suspend () -> Unit) {
+        _isFetchingUnknownTasks.value = !taskRepository.hasFetchedAllTasks.first()
+        try {
+            sync()
+        } finally {
+            _isFetchingUnknownTasks.value = false
+        }
     }
 
     /** Refreshes everything, does nothing when signed out. */
