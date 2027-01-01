@@ -67,8 +67,6 @@ I do not aim to implement advanced features beyond what is supported by the Goog
 ## 🚧 Known Limitations
 
 - Authentication flow isn't 100% reliable yet ([#34](https://github.com/opatry/taskfolio/issues/34)).
-- No drag'n'drop to re-order tasks nor move them between lists, only menu actions to move to top, indent or move to another list ([#133](https://github.com/opatry/taskfolio/issues/133)).
-- Task deletion undo is not implemented ([#149](https://github.com/opatry/taskfolio/issues/149)).
 - Due date can be set from the task list, but not from the task editor ([#155](https://github.com/opatry/taskfolio/issues/155)).
 - Task deadlines aren't supported ([#285](https://github.com/opatry/taskfolio/issues/285)).
 
