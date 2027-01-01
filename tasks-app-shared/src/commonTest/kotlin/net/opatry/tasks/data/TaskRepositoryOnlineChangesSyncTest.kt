@@ -89,6 +89,27 @@ class TaskRepositoryOnlineChangesSyncTest {
         assertStateAfterSync("A[t3, t1, t2] B[]")
     }
 
+    @Test
+    fun task_moved_after_another_one_is_put_after_it() = runSyncTest(tasksWithSubtasks) {
+        repository.moveTaskAfter(taskId("p"), taskId("x"))
+
+        assertStateAfterSync("A[x, p, >c1, >c2] B[b1, b2]")
+    }
+
+    @Test
+    fun subtask_moved_after_another_one_stays_under_its_parent() = runSyncTest(tasksWithSubtasks) {
+        repository.moveTaskAfter(taskId("c1"), taskId("c2"))
+
+        assertStateAfterSync("A[p, >c2, >c1, x] B[b1, b2]")
+    }
+
+    @Test
+    fun subtask_moved_first_stays_under_its_parent() = runSyncTest(tasksWithSubtasks) {
+        repository.moveTaskAfter(taskId("c2"), null)
+
+        assertStateAfterSync("A[p, >c2, >c1, x] B[b1, b2]")
+    }
+
     // o07
     @Test
     fun task_moved_to_another_list_is_put_first() = runSyncTest(tasksWithSubtasks) {

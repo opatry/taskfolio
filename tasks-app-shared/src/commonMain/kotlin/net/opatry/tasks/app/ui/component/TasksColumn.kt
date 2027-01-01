@@ -325,9 +325,9 @@ private fun TaskReorderOverlay(
 ) {
     val dropTarget = reorder.dropTarget
     // the line fades out where it was
-    var lastLineY by remember { mutableStateOf(0f) }
+    var lastDropTarget by remember { mutableStateOf<TaskDropTarget?>(null) }
     SideEffect {
-        dropTarget?.let { lastLineY = it.lineY }
+        dropTarget?.let { lastDropTarget = it }
     }
 
     Box(modifier.clipToBounds()) {
@@ -351,11 +351,12 @@ private fun TaskReorderOverlay(
             enter = fadeIn(),
             exit = fadeOut(),
         ) {
-            val lineY by animateFloatAsState(dropTarget?.lineY ?: lastLineY)
+            val target = dropTarget ?: lastDropTarget ?: return@AnimatedVisibility
+            val lineY by animateFloatAsState(target.lineY)
             Box(
                 Modifier
                     .offset { IntOffset(0, (lineY - (DropLineThickness / 2).toPx()).roundToInt()) }
-                    .padding(horizontal = 12.dp)
+                    .padding(start = 12.dp + TaskIndentWidth * target.indent, end = 12.dp)
                     .fillMaxWidth()
                     .height(DropLineThickness)
                     .background(MaterialTheme.colorScheme.primary, CircleShape)

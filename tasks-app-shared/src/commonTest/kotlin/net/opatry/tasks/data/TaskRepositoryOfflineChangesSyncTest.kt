@@ -142,6 +142,27 @@ class TaskRepositoryOfflineChangesSyncTest {
         assertStateAfterSync("A[t3, t1, t2] B[]")
     }
 
+    @Test
+    fun task_moved_after_another_one_is_put_after_it() = runSyncTest(tasksWithSubtasks) {
+        offline { moveTaskAfter(taskId("p"), taskId("x")) }
+
+        assertStateAfterSync("A[x, p, >c1, >c2] B[b1, b2]")
+    }
+
+    @Test
+    fun subtask_moved_after_another_one_stays_under_its_parent() = runSyncTest(tasksWithSubtasks) {
+        offline { moveTaskAfter(taskId("c1"), taskId("c2")) }
+
+        assertStateAfterSync("A[p, >c2, >c1, x] B[b1, b2]")
+    }
+
+    @Test
+    fun subtask_moved_first_stays_under_its_parent() = runSyncTest(tasksWithSubtasks) {
+        offline { moveTaskAfter(taskId("c2"), null) }
+
+        assertStateAfterSync("A[p, >c2, >c1, x] B[b1, b2]")
+    }
+
     // f12
     @Test
     fun tasks_of_a_deleted_task_list_are_not_kept_locally() = runSyncTest(tasksWithSubtasks) {

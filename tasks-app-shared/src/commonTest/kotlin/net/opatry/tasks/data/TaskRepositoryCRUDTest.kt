@@ -406,6 +406,18 @@ class TaskRepositoryCRUDTest {
     }
 
     @Test
+    fun move_subtask_after_a_task_of_another_parent_should_throw_IllegalArgumentException() = runTaskRepositoryTest { repository ->
+        val (taskList, parent) = repository.createAndGetTask("tasks", "parent")
+        val other = repository.createAndGetTask(taskList.id, "other")
+        val subtaskId = repository.createTask(taskList.id, parent.id, "subtask")
+        val otherSubtaskId = repository.createTask(taskList.id, other.id, "other subtask")
+
+        assertFailsWith<IllegalArgumentException> { repository.moveTaskAfter(subtaskId, other.id) }
+        assertFailsWith<IllegalArgumentException> { repository.moveTaskAfter(subtaskId, otherSubtaskId) }
+        assertFailsWith<IllegalArgumentException> { repository.moveTaskAfter(other.id, subtaskId) }
+    }
+
+    @Test
     fun move_task_to_list() = runTaskRepositoryTest { repository ->
         val (taskList1, task1) = repository.createAndGetTask("list1", "t1")
         val task2 = repository.createAndGetTask(taskList1.id, "t2")

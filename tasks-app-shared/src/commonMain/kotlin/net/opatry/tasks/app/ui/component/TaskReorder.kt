@@ -46,23 +46,25 @@ private val AutoScrollEdge = 72.dp
 internal val AutoScrollMaxSpeed = 900.dp
 
 /**
- * @property previousTask The top level task to put the dragged one after, `null` to put it first.
+ * @property previousTask The sibling to put the dragged task after, `null` to put it first.
  * @property lineY Where to show the drop position, from the top of the list.
+ * @property indent Indentation of the dragged task, which stays under the same parent.
  */
 internal data class TaskDropTarget(
     val previousTask: TaskUIModel.Todo?,
     val lineY: Float,
+    val indent: Int,
 )
 
-/** A top level task along with its subtasks, limited to what's visible. */
+/** A task along with its subtasks, limited to what's visible. */
 private data class VisibleTaskBlock(
-    val topLevelIndex: Int,
+    val index: Int,
     val top: Int,
     val bottom: Int,
 )
 
 /**
- * Drag state of a top level task among the ones of its list, subtasks follow their parent.
+ * Drag state of a task among the ones sharing the same parent, subtasks follow their parent.
  *
  * The gesture belongs to the list and not to the dragged row, which might leave the composition when the list scrolls.
  */
@@ -94,7 +96,7 @@ internal class TaskReorderState(
     val draggedTaskIds: Set<TaskId> by derivedStateOf {
         val draggedIndex = tasks.indexOfFirst { it.id == draggedTask?.id }
         if (draggedIndex < 0) return@derivedStateOf emptySet()
-        val subtasks = tasks.drop(draggedIndex + 1).takeWhile { it.indent > 0 }
+        val subtasks = tasks.drop(draggedIndex + 1).takeWhile { it.indent > tasks[draggedIndex].indent }
         (subtasks + tasks[draggedIndex]).map(TaskUIModel::id).toSet()
     }
 
@@ -124,7 +126,7 @@ internal class TaskReorderState(
         val layoutInfo = listState.layoutInfo
         val contentY = y + layoutInfo.viewportStartOffset
         val item = layoutInfo.visibleItemsInfo.firstOrNull { contentY >= it.offset && contentY < it.offset + it.size }
-        val task = tasks.firstOrNull { it.indent == 0 && it.id.value == item?.key }
+        val task = tasks.firstOrNull { it.id.value == item?.key }
         if (item == null || task == null) return false
         startY = y
         pointerY = y
@@ -178,40 +180,50 @@ internal class TaskReorderState(
     }
 
     private fun computeDropTarget(): TaskDropTarget? {
-        val topLevelTasks = tasks.filter { it.indent == 0 }
-        val draggedIndex = topLevelTasks.indexOfFirst { it.id == draggedTask?.id }
+        val task = draggedTask ?: return null
+        val blocks = siblingBlocks(task)
+        val draggedIndex = blocks.indexOfFirst { it.first().id == task.id }
         if (draggedIndex < 0) return null
 
         val layoutInfo = listState.layoutInfo
-        val blocks = visibleTaskBlocks()
-        val lastBlock = blocks.lastOrNull() ?: return null
+        val visibleBlocks = visibleBlocks(blocks)
+        val lastBlock = visibleBlocks.lastOrNull() ?: return null
         val contentY = pointerY + layoutInfo.viewportStartOffset
-        val nextBlock = blocks.firstOrNull { contentY < (it.top + it.bottom) / 2f }
-        val insertionIndex = nextBlock?.topLevelIndex ?: (lastBlock.topLevelIndex + 1)
+        val nextBlock = visibleBlocks.firstOrNull { contentY < (it.top + it.bottom) / 2f }
+        val insertionIndex = nextBlock?.index ?: (lastBlock.index + 1)
         // right before or after itself
         if (insertionIndex == draggedIndex || insertionIndex == draggedIndex + 1) return null
 
         val halfSpacing = layoutInfo.mainAxisItemSpacing / 2f
         val lineContentY = nextBlock?.let { it.top - halfSpacing } ?: (lastBlock.bottom + halfSpacing)
         return TaskDropTarget(
-            previousTask = topLevelTasks.getOrNull(insertionIndex - 1),
+            previousTask = blocks.getOrNull(insertionIndex - 1)?.first(),
             lineY = (lineContentY - layoutInfo.viewportStartOffset).coerceIn(0f, layoutInfo.viewportSize.height.toFloat()),
+            indent = task.indent,
         )
     }
 
-    private fun visibleTaskBlocks(): List<VisibleTaskBlock> {
-        var topLevelIndex = -1
-        val topLevelIndexByKey = tasks.associate { task ->
-            if (task.indent == 0) topLevelIndex++
-            task.id.value to topLevelIndex
+    /** The tasks sharing the same parent as [task], itself included, each one followed by its subtasks. */
+    private fun siblingBlocks(task: TaskUIModel.Todo): List<List<TaskUIModel.Todo>> {
+        val tasks = tasks
+        val taskIndex = tasks.indexOfFirst { it.id == task.id }
+        // it might have been indented or unindented by a sync meanwhile
+        if (taskIndex < 0 || tasks[taskIndex].indent != task.indent) return emptyList()
+        val parentIndex = tasks.subList(0, taskIndex).indexOfLast { it.indent < task.indent }
+        val blocks = mutableListOf<MutableList<TaskUIModel.Todo>>()
+        tasks.drop(parentIndex + 1).takeWhile { it.indent >= task.indent }.forEach {
+            if (it.indent == task.indent) blocks += mutableListOf(it) else blocks.lastOrNull()?.add(it)
         }
-        return listState.layoutInfo.visibleItemsInfo
-            .filter { it.key in topLevelIndexByKey }
-            .groupBy { topLevelIndexByKey.getValue(it.key as Long) }
-            .map { (index, items) ->
-                VisibleTaskBlock(index, items.minOf { it.offset }, items.maxOf { it.offset + it.size })
-            }
-            .sortedBy(VisibleTaskBlock::topLevelIndex)
+        return blocks
+    }
+
+    private fun visibleBlocks(blocks: List<List<TaskUIModel.Todo>>): List<VisibleTaskBlock> {
+        val visibleItems = listState.layoutInfo.visibleItemsInfo.associateBy { it.key }
+        return blocks.mapIndexedNotNull { index, block ->
+            val items = block.mapNotNull { visibleItems[it.id.value] }
+            if (items.isEmpty()) return@mapIndexedNotNull null
+            VisibleTaskBlock(index, items.minOf { it.offset }, items.maxOf { it.offset + it.size })
+        }
     }
 }
 

@@ -165,6 +165,8 @@ internal fun DateRange.toLabel(sectionLabel: Boolean = false): String = when (th
     }
 }
 
+internal val TaskIndentWidth = 36.dp
+
 @Composable
 fun RemainingTaskRow(
     taskLists: List<TaskListUIModel>,
@@ -174,7 +176,7 @@ fun RemainingTaskRow(
     onAction: (TaskAction) -> Unit,
 ) {
     var showContextualMenu by remember { mutableStateOf(false) }
-    val indentPadding by animateDpAsState(36.dp * task.indent)
+    val indentPadding by animateDpAsState(TaskIndentWidth * task.indent)
 
     Row(
         modifier

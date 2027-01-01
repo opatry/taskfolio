@@ -556,35 +556,32 @@ class TaskRepository(
     }
 
     /**
-     * Moves a top level task right after [previousTaskId] among the top level tasks of its list,
-     * or first when [previousTaskId] is `null`. Its subtasks move along with it.
+     * Moves a task right after [previousTaskId] among the tasks sharing the same parent, or first when [previousTaskId] is `null`.
+     * The task keeps its parent, and its subtasks move along with it.
      */
     suspend fun moveTaskAfter(taskId: Long, previousTaskId: Long?) = applyChange { now ->
         val taskEntity = requireNotNull(taskDao.getById(taskId)) { "Invalid task id $taskId" }
-        require(taskEntity.parentTaskLocalId == null) { "Only top level tasks can be reordered" }
         require(!taskEntity.isCompleted) { "Can't move completed tasks" }
-        val previousTaskEntity = previousTaskId?.let {
-            require(it != taskId) { "Can't move a task after itself" }
-            val entity = requireNotNull(taskDao.getById(it)) { "Invalid previous task id $it" }
-            require(
-                entity.parentListLocalId == taskEntity.parentListLocalId && entity.parentTaskLocalId == null && !entity.isCompleted
-            ) { "Previous task must be a remaining top level task of the same list" }
-            entity
+        require(previousTaskId != taskId) { "Can't move a task after itself" }
+        val parentTaskEntity = taskEntity.parentTaskLocalId?.let { parentTaskId ->
+            requireNotNull(taskDao.getById(parentTaskId)) { "Invalid parent task id $parentTaskId" }
         }
 
-        val topLevelTasks = taskDao.getTasksFromPositionOnward(taskEntity.parentListLocalId, null, 0.toTaskPosition())
-            .toMutableList()
-        val initialIndex = topLevelTasks.indexOfFirst { it.id == taskId }
-        topLevelTasks.removeAll { it.id == taskId }
-        val targetIndex = previousTaskEntity?.let { previous -> topLevelTasks.indexOfFirst { it.id == previous.id } + 1 } ?: 0
+        val siblings = taskDao.getTasksFromPositionOnward(taskEntity.parentListLocalId, taskEntity.parentTaskLocalId, 0.toTaskPosition())
+        val initialIndex = siblings.indexOfFirst { it.id == taskId }
+        val reorderedSiblings = siblings.filterNot { it.id == taskId }.toMutableList()
+        val previousTaskEntity = previousTaskId?.let { id ->
+            requireNotNull(reorderedSiblings.find { it.id == id }) { "Task $id isn't a remaining sibling of task $taskId" }
+        }
+        val targetIndex = previousTaskEntity?.let { reorderedSiblings.indexOf(it) + 1 } ?: 0
         if (targetIndex == initialIndex) return@applyChange
 
-        topLevelTasks.add(targetIndex, taskEntity.copy(lastUpdateDate = now))
-        taskDao.upsertAll(computeTaskPositions(topLevelTasks))
+        reorderedSiblings.add(targetIndex, taskEntity.copy(lastUpdateDate = now))
+        taskDao.upsertAll(computeTaskPositions(reorderedSiblings))
 
         pendingChangeRecorder.recordTaskMove(
             initialTask = taskEntity,
-            parentTask = null,
+            parentTask = parentTaskEntity,
             previousTask = previousTaskEntity,
             destinationTaskList = null,
             date = now,

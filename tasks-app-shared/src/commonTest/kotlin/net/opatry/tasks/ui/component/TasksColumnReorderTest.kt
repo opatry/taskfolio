@@ -98,6 +98,45 @@ class TasksColumnReorderTest {
     }
 
     @Test
+    fun when_subtask_is_dropped_below_another_one_then_it_should_move_after_it() = runComposeUiTest {
+        val (a, b) = listOf("A", "B").map { createTask(it) }
+        val (a1, a2, a3) = listOf("A1", "A2", "A3").map { createTask(it).copy(indent = 1) }
+        setTasksColumn(taskListOf(a, a1, a2, a3, b))
+
+        pickUp("A1")
+        dragTo((centerOf("A2").y + centerOf("A3").y) / 2)
+        drop()
+
+        assertEquals(listOf<TaskAction>(TaskAction.MoveAfter(a1, a2)), actions)
+    }
+
+    @Test
+    fun when_subtask_is_dropped_above_its_siblings_then_it_should_move_first_under_its_parent() = runComposeUiTest {
+        val (a, b) = listOf("A", "B").map { createTask(it) }
+        val (b1, b2) = listOf("B1", "B2").map { createTask(it).copy(indent = 1) }
+        setTasksColumn(taskListOf(a, b, b1, b2))
+
+        pickUp("B2")
+        dragTo((centerOf("B").y + centerOf("B1").y) / 2)
+        drop()
+
+        assertEquals(listOf<TaskAction>(TaskAction.MoveAfter(b2, null)), actions)
+    }
+
+    @Test
+    fun when_subtask_is_dropped_outside_of_its_parent_then_it_should_stay_under_it() = runComposeUiTest {
+        val (a, b) = listOf("A", "B").map { createTask(it) }
+        val (a1, a2, b1) = listOf("A1", "A2", "B1").map { createTask(it).copy(indent = 1) }
+        setTasksColumn(taskListOf(a, a1, a2, b, b1))
+
+        pickUp("A1")
+        dragTo(centerOf("B1").y + 20f)
+        drop()
+
+        assertEquals(listOf<TaskAction>(TaskAction.MoveAfter(a1, a2)), actions)
+    }
+
+    @Test
     fun when_task_is_dropped_above_all_others_then_it_should_move_first() = runComposeUiTest {
         val (a, b, c) = listOf("A", "B", "C").map { createTask(it) }
         setTasksColumn(taskListOf(a, b, c))
