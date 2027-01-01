@@ -61,14 +61,16 @@ import net.opatry.tasks.resources.network_unavailable_message
 import net.opatry.tasks.resources.task_lists_screen_default_task_list_title
 import org.jetbrains.compose.resources.stringResource
 
+/** @param header above both panes when they are side by side, otherwise only above the task lists. */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 fun TaskListsMasterDetail(
     viewModel: TaskListsViewModel,
-    onNewTaskList: (String) -> Unit
+    header: @Composable () -> Unit,
+    onNewTaskList: (String) -> Unit,
 ) {
     val taskLists by viewModel.taskLists.collectAsStateWithLifecycle(null)
-    val selectedTaskListId by viewModel.selectedTaskListId.collectAsStateWithLifecycle(null)
+    val selectedTaskListId by viewModel.selectedTaskListId.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
 
     // need to store a saveable (Serializable/Parcelable) object
@@ -83,6 +85,13 @@ fun TaskListsMasterDetail(
     LaunchedEffect(selectedTaskListId) {
         if (selectedTaskListId != null) {
             navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, selectedTaskListId?.value)
+        }
+    }
+
+    // the open task list is gone (deleted, or not restored with the app): nothing to show without the lists beside
+    LaunchedEffect(selectedTaskListId, navigator.isSideBySide) {
+        if (selectedTaskListId == null && navigator.canNavigateBack()) {
+            navigator.navigateBack()
         }
     }
 
@@ -115,6 +124,9 @@ fun TaskListsMasterDetail(
         }
     ) { contentPadding ->
         Column(Modifier.padding(contentPadding)) {
+            if (navigator.isSideBySide) {
+                header()
+            }
             AnimatedVisibility(!networkBannerDismissed && isNetworkAvailable == false) {
                 Banner(
                     message = stringResource(Res.string.network_unavailable_message),
@@ -140,35 +152,40 @@ fun TaskListsMasterDetail(
                         lists.isEmpty() -> ListPaneState.NoTaskLists
                         else -> ListPaneState.TaskLists
                     }
-                    AppAnimatedContent(targetState = listPaneState) { currentState ->
-                        when (currentState) {
-                            ListPaneState.Loading -> LoadingPane()
+                    Column {
+                        if (!navigator.isSideBySide) {
+                            header()
+                        }
+                        AppAnimatedContent(targetState = listPaneState) { currentState ->
+                            when (currentState) {
+                                ListPaneState.Loading -> LoadingPane()
 
-                            ListPaneState.NoTaskLists -> {
-                                val newTaskListName = stringResource(Res.string.task_lists_screen_default_task_list_title)
-                                NoTaskListsEmptyState {
-                                    onNewTaskList(newTaskListName)
+                                ListPaneState.NoTaskLists -> {
+                                    val newTaskListName = stringResource(Res.string.task_lists_screen_default_task_list_title)
+                                    NoTaskListsEmptyState {
+                                        onNewTaskList(newTaskListName)
+                                    }
                                 }
-                            }
 
-                            ListPaneState.TaskLists -> {
-                                if (lists != null) {
-                                    Row {
-                                        Box(Modifier.weight(1f)) {
-                                            TaskListsColumn(
-                                                lists,
-                                                onNewTaskList = { onNewTaskList("") },
-                                                onItemClick = { taskList ->
-                                                    viewModel.selectTaskList(taskList.id)
-                                                },
-                                                isRefreshing = isRefreshing,
-                                                onRefresh = viewModel::refresh,
-                                            )
-                                        }
+                                ListPaneState.TaskLists -> {
+                                    if (lists != null) {
+                                        Row {
+                                            Box(Modifier.weight(1f)) {
+                                                TaskListsColumn(
+                                                    lists,
+                                                    onNewTaskList = { onNewTaskList("") },
+                                                    onItemClick = { taskList ->
+                                                        viewModel.selectTaskList(taskList.id)
+                                                    },
+                                                    isRefreshing = isRefreshing,
+                                                    onRefresh = viewModel::refresh,
+                                                )
+                                            }
 
-                                        // only between both panes, not while one slides over the other
-                                        if (navigator.isSideBySide) {
-                                            VerticalDivider()
+                                            // only between both panes, not while one slides over the other
+                                            if (navigator.isSideBySide) {
+                                                VerticalDivider()
+                                            }
                                         }
                                     }
                                 }
@@ -176,12 +193,13 @@ fun TaskListsMasterDetail(
                         }
                     }
                 },
-                detailPane = {
+                detailPane = { navigateBack ->
                     TaskListDetailPane(
                         viewModel = viewModel,
                         taskLists = taskLists,
                         selectedTaskList = taskLists?.firstOrNull { it.id == selectedTaskListId },
-                        isPaneVisible = navigator.isDetailVisible,
+                        isPaneVisible = navigator.isDetailVisible && (selectedTaskListId != null || navigator.isSideBySide),
+                        onBack = navigateBack,
                     )
                 },
             )

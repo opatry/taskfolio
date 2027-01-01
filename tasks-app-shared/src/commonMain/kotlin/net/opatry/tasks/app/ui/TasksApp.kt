@@ -28,7 +28,6 @@ import ListTodo
 import LucideIcons
 import Search
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -132,39 +131,24 @@ fun TasksApp(
         Box(Modifier.fillMaxSize()) {
             val entryProvider = entryProvider {
                 entry(AppTasksScreen.Tasks) {
-                    Column {
-                        Card(
-                            Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                            shape = MaterialTheme.shapes.extraLarge,
-                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    stringResource(Res.string.app_name),
-                                    Modifier
-                                        .weight(1f)
-                                        .padding(horizontal = 16.dp),
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-                                ProfileIcon(userViewModel)
-                            }
-                        }
-
-                        TaskListsMasterDetail(tasksViewModel) { title ->
+                    TaskListsMasterDetail(
+                        viewModel = tasksViewModel,
+                        header = { TasksAppHeader(userViewModel) },
+                        onNewTaskList = { title ->
                             newTaskListDefaultTitle = title
                             showNewTaskListDialog = true
-                        }
+                        },
+                    )
 
-                        if (showNewTaskListDialog) {
-                            NewTaskListDialog(
-                                defaultTitle = newTaskListDefaultTitle,
-                                onDismissRequest = { showNewTaskListDialog = false },
-                                onCreate = { title ->
-                                    showNewTaskListDialog = false
-                                    tasksViewModel.createTaskList(title)
-                                },
-                            )
-                        }
+                    if (showNewTaskListDialog) {
+                        NewTaskListDialog(
+                            defaultTitle = newTaskListDefaultTitle,
+                            onDismissRequest = { showNewTaskListDialog = false },
+                            onCreate = { title ->
+                                showNewTaskListDialog = false
+                                tasksViewModel.createTaskList(title)
+                            },
+                        )
                     }
                 }
 
@@ -194,6 +178,26 @@ fun TasksApp(
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding(),
             )
+        }
+    }
+}
+
+@Composable
+private fun TasksAppHeader(userViewModel: UserViewModel) {
+    Card(
+        Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        shape = MaterialTheme.shapes.extraLarge,
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(Res.string.app_name),
+                Modifier
+                    .weight(1f)
+                    .padding(horizontal = 16.dp),
+                style = MaterialTheme.typography.titleMedium
+            )
+            ProfileIcon(userViewModel)
         }
     }
 }

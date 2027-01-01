@@ -66,10 +66,11 @@ fun TaskListScaffold(
     onTaskAction: (TaskAction) -> Unit = {},
     scrollToTaskId: TaskId? = null,
     onScrolledToTask: () -> Unit = {},
+    onBack: (() -> Unit)? = null,
 ) {
     Scaffold(
         topBar = {
-            TaskListTopAppBar(selectedTaskList, onSortList, onEditList)
+            TaskListTopAppBar(selectedTaskList, onSortList, onEditList, onBack)
         },
         snackbarHost = {
             SnackbarHost(snackbarHostState)

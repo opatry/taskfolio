@@ -38,6 +38,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -60,6 +61,7 @@ import net.opatry.tasks.app.presentation.TaskListsViewModel
 import net.opatry.tasks.app.presentation.ThemeMode
 import net.opatry.tasks.app.presentation.UserViewModel
 import net.opatry.tasks.app.ui.screen.SettingsApp
+import net.opatry.tasks.app.presentation.model.TaskListId
 import net.opatry.tasks.data.TaskListSorting
 import net.opatry.tasks.data.TaskRepository
 import net.opatry.tasks.data.model.TaskListDataModel
@@ -67,6 +69,7 @@ import net.opatry.tasks.resources.Res
 import net.opatry.tasks.resources.about_screen_credits_item
 import net.opatry.tasks.resources.about_screen_privacy_policy_item
 import net.opatry.tasks.resources.app_name
+import net.opatry.tasks.resources.navigation_back_icon_content_desc
 import net.opatry.tasks.resources.navigation_settings
 import net.opatry.tasks.resources.navigation_tasks
 import net.opatry.tasks.resources.settings_theme
@@ -96,8 +99,11 @@ class TasksAppNavigationTest {
     private val darkLabel = runBlocking { getString(Res.string.settings_theme_dark) }
     private val privacyLabel = runBlocking { getString(Res.string.about_screen_privacy_policy_item) }
     private val noTasksLabel = runBlocking { getString(Res.string.task_lists_screen_empty_list_title) }
+    private val backLabel = runBlocking { getString(Res.string.navigation_back_icon_content_desc) }
     private val creditsLabel = runBlocking { getString(Res.string.about_screen_credits_item) }
 
+    private val groceries =
+        TaskListDataModel(1, "Groceries", Instant.fromEpochSeconds(0), emptyList(), TaskListSorting.Manual, isDefault = true)
     private val taskLists = MutableStateFlow(emptyList<TaskListDataModel>())
     private val taskRepository = mock<TaskRepository> {
         on { getTaskLists() } doReturn taskLists
@@ -395,9 +401,7 @@ class TasksAppNavigationTest {
 
     @Test
     fun `on a phone, a task list is pushed and back slides it out`() = runSkikoComposeUiTest(PhoneSize) {
-        taskLists.value = listOf(
-            TaskListDataModel(1, "Groceries", Instant.fromEpochSeconds(0), emptyList(), TaskListSorting.Manual, isDefault = true),
-        )
+        taskLists.value = listOf(groceries)
         setTasksApp()
         onNodeWithText(noTasksLabel).assertDoesNotExist()
 
@@ -414,6 +418,89 @@ class TasksAppNavigationTest {
         onNodeWithText(noTasksLabel).assertDoesNotExist()
         assertNull(tasksViewModel.selectedTaskListId.value)
         assertOnTasks()
+    }
+
+    @Test
+    fun `on a phone, an open task list has a back arrow instead of the app header`() = runSkikoComposeUiTest(PhoneSize) {
+        taskLists.value = listOf(groceries)
+        setTasksApp()
+        onNodeWithText(appName).assertExists()
+        onNodeWithContentDescription(backLabel).assertDoesNotExist()
+
+        onNodeWithText("Groceries").performClick()
+        waitForIdle()
+        onNodeWithText(appName).assertDoesNotExist()
+
+        onNodeWithContentDescription(backLabel).performClick()
+        waitForIdle()
+        onNodeWithText(appName).assertExists()
+        assertNull(tasksViewModel.selectedTaskListId.value)
+    }
+
+    @Test
+    fun `on a wide window, the app header stays above both panes, without back arrow`() = runSkikoComposeUiTest(DesktopSize) {
+        taskLists.value = listOf(groceries)
+        setTasksApp()
+
+        onNodeWithText("Groceries").performClick()
+        waitForIdle()
+
+        onNodeWithText(noTasksLabel).assertExists()
+        onNodeWithText(appName).assertExists()
+        onNodeWithContentDescription(backLabel).assertDoesNotExist()
+    }
+
+    @Test
+    fun `credits have a back arrow on a phone only`() {
+        runSkikoComposeUiTest(PhoneSize) {
+            setTasksApp()
+            openCredits()
+
+            onNodeWithContentDescription(backLabel).performClick()
+            waitForIdle()
+
+            onNodeWithText(CREDITED_LIBRARY).assertDoesNotExist()
+            tab(settingsLabel).assertIsSelected()
+        }
+        runSkikoComposeUiTest(DesktopSize) {
+            setTasksApp()
+            openCredits()
+
+            onNodeWithContentDescription(backLabel).assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun `on a phone, deleting the open task list returns to the task lists`() = runSkikoComposeUiTest(PhoneSize) {
+        taskLists.value = listOf(groceries)
+        setTasksApp()
+        onNodeWithText("Groceries").performClick()
+        waitForIdle()
+
+        runOnIdle {
+            tasksViewModel.deleteTaskList(TaskListId(groceries.id))
+            taskLists.value = emptyList()
+        }
+        waitForIdle()
+
+        onNodeWithText(appName).assertExists()
+        onNodeWithContentDescription(backLabel).assertDoesNotExist()
+    }
+
+    @Test
+    fun `on a phone, switching tabs keeps the task list open`() = runSkikoComposeUiTest(PhoneSize) {
+        taskLists.value = listOf(groceries)
+        setTasksApp()
+        onNodeWithText("Groceries").performClick()
+        waitForIdle()
+
+        tab(settingsLabel).performClick()
+        waitForIdle()
+        tab(tasksLabel).performClick()
+        waitForIdle()
+
+        onNodeWithText(noTasksLabel).assertExists()
+        onNodeWithContentDescription(backLabel).assertExists()
     }
 
     private companion object {

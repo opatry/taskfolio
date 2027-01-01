@@ -180,7 +180,7 @@ fun SettingsScreen(settingsApp: SettingsApp) {
                     }
                 }
             },
-            detailPane = {
+            detailPane = { navigateBack ->
                 // stays while the pane slides out
                 var shownDetail by remember { mutableStateOf(detail) }
                 if (navigator.isDetailVisible) {
@@ -191,9 +191,8 @@ fun SettingsScreen(settingsApp: SettingsApp) {
                         null -> Box(Modifier.fillMaxSize())
 
                         SettingsScreenDetail.Credits -> {
-                            val onBack: () -> Unit = { scope.launch { navigator.navigateBack() } }
                             Scaffold(
-                                topBar = { CreditsScreenTopAppBar(onBack.takeUnless { navigator.isSideBySide }) },
+                                topBar = { CreditsScreenTopAppBar(navigateBack) },
                             ) { innerPadding ->
                                 CreditsScreenContent(settingsApp.aboutLibrariesJsonProvider, Modifier.padding(innerPadding))
                             }

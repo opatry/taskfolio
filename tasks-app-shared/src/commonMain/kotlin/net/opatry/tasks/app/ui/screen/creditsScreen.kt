@@ -22,7 +22,6 @@
 
 package net.opatry.tasks.app.ui.screen
 
-import ChevronLeft
 import LucideIcons
 import SquareArrowOutUpRight
 import androidx.compose.foundation.background
@@ -38,7 +37,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -60,6 +58,7 @@ import com.mikepenz.aboutlibraries.entity.Library
 import com.mikepenz.aboutlibraries.entity.License
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import net.opatry.tasks.app.ui.component.BackIconButton
 import net.opatry.tasks.app.ui.tooling.TaskfolioThemedPreview
 import net.opatry.tasks.resources.Res
 import net.opatry.tasks.resources.credits_screen_license_unknown_authors
@@ -94,9 +93,7 @@ fun CreditsScreenTopAppBar(onBack: (() -> Unit)?) {
         },
         navigationIcon = {
             if (onBack != null) {
-                IconButton(onClick = onBack) {
-                    Icon(LucideIcons.ChevronLeft, null)
-                }
+                BackIconButton(onBack)
             }
         }
     )

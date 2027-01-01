@@ -54,6 +54,7 @@ val ThreePaneScaffoldNavigator<*>.isDetailVisible: Boolean
  * A list and its detail. Side by side on a wide window, otherwise the detail is pushed over the list
  * and back, which follows the gesture, slides it out.
  *
+ * @param detailPane given what goes back to the list, `null` side by side: there is nothing to go back to.
  * @param onBack called when going back from the detail to the list, before it slides out.
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
@@ -61,11 +62,20 @@ val ThreePaneScaffoldNavigator<*>.isDetailVisible: Boolean
 fun <T> ListDetailScaffold(
     navigator: ThreePaneScaffoldNavigator<T>,
     listPane: @Composable () -> Unit,
-    detailPane: @Composable () -> Unit,
+    detailPane: @Composable (navigateBack: (() -> Unit)?) -> Unit,
     modifier: Modifier = Modifier,
     onBack: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
+    val navigateBack: () -> Unit = {
+        // the detail can still be clicked while it slides out
+        if (navigator.canNavigateBack()) {
+            scope.launch {
+                onBack()
+                navigator.navigateBack()
+            }
+        }
+    }
     val backState = rememberNavigationEventState(NavigationEventInfo.None)
     val backTransition = backState.transitionState
     if (backTransition is NavigationEventTransitionState.InProgress) {
@@ -80,19 +90,14 @@ fun <T> ListDetailScaffold(
         onBackCancelled = {
             scope.launch { navigator.seekBack(fraction = 0f) }
         },
-        onBackCompleted = {
-            scope.launch {
-                onBack()
-                navigator.navigateBack()
-            }
-        },
+        onBackCompleted = navigateBack,
     )
 
     ListDetailPaneScaffold(
         directive = navigator.scaffoldDirective,
         scaffoldState = navigator.scaffoldState,
         listPane = { AnimatedPane { listPane() } },
-        detailPane = { AnimatedPane { detailPane() } },
+        detailPane = { AnimatedPane { detailPane(navigateBack.takeUnless { navigator.isSideBySide }) } },
         modifier = modifier,
     )
 }

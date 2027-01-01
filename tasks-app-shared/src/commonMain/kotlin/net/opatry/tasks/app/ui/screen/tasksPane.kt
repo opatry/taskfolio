@@ -98,6 +98,7 @@ import kotlin.time.Instant
 /**
  * @param isPaneVisible `false` once the pane is leaving the screen: it then keeps showing what it was showing,
  *   despite the selection being already cleared.
+ * @param onBack `null` when there is nothing to go back to, beside the task lists.
  */
 @Composable
 fun TaskListDetailPane(
@@ -105,6 +106,7 @@ fun TaskListDetailPane(
     taskLists: List<TaskListUIModel>?,
     selectedTaskList: TaskListUIModel?,
     isPaneVisible: Boolean,
+    onBack: (() -> Unit)?,
 ) {
     val state = when {
         taskLists == null -> DetailPaneState.Loading
@@ -119,7 +121,7 @@ fun TaskListDetailPane(
         when (currentState) {
             DetailPaneState.Loading -> LoadingPane()
             DetailPaneState.NoSelection -> NoTaskListSelectedEmptyState()
-            is DetailPaneState.Selected -> TaskListDetail(viewModel, currentState.taskLists, currentState.selectedTaskList)
+            is DetailPaneState.Selected -> TaskListDetail(viewModel, currentState.taskLists, currentState.selectedTaskList, onBack)
         }
     }
 }
@@ -139,6 +141,7 @@ fun TaskListDetail(
     viewModel: TaskListsViewModel,
     taskLists: List<TaskListUIModel>,
     selectedTaskList: TaskListUIModel,
+    onBack: (() -> Unit)?,
 ) {
     val scrollToTaskId by viewModel.scrollToTaskId.collectAsStateWithLifecycle()
 
@@ -193,6 +196,7 @@ fun TaskListDetail(
         },
         scrollToTaskId = scrollToTaskId,
         onScrolledToTask = viewModel::onScrolledToTask,
+        onBack = onBack,
         onNewTask = { showNewTaskSheet = true },
         onTaskAction = { action ->
             when (action) {

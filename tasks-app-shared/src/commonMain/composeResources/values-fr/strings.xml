@@ -34,6 +34,7 @@
     <string name="navigation_calendar">Calendrier</string>
     <string name="navigation_search">Recherche</string>
     <string name="navigation_settings">Paramètres</string>
+    <string name="navigation_back_icon_content_desc">Retour</string>
 
     <string name="onboarding_screen_authorize_explanation">Vous devez autoriser l'accès à vos tâches Google.</string>
     <string name="onboarding_screen_skip">Passer</string>

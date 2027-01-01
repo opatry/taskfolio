@@ -67,6 +67,7 @@ fun TaskListTopAppBar(
     taskList: TaskListUIModel,
     onSort: (TaskListSorting) -> Unit,
     onEdit: (TaskListEditMenuAction) -> Unit,
+    onBack: (() -> Unit)? = null,
 ) {
     var expandSortMenu by remember { mutableStateOf(false) }
     var expandEditMenu by remember { mutableStateOf(false) }
@@ -81,6 +82,11 @@ fun TaskListTopAppBar(
                 maxLines = 1,
                 overflow = TextOverflow.MiddleEllipsis,
             )
+        },
+        navigationIcon = {
+            if (onBack != null) {
+                BackIconButton(onBack)
+            }
         },
         actions = {
             if (!taskList.hasBrokenIndentation()) {
