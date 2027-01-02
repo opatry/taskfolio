@@ -33,6 +33,7 @@ import net.opatry.tasks.DoneTaskPosition
 import net.opatry.tasks.NowProvider
 import net.opatry.tasks.data.entity.TaskEntity
 import net.opatry.tasks.data.entity.TaskListEntity
+import net.opatry.tasks.data.model.DatedTask
 import net.opatry.tasks.data.model.TaskDataModel
 import net.opatry.tasks.data.model.TaskListDataModel
 import kotlin.time.Instant
@@ -220,8 +221,14 @@ class TaskRepository(
             }
         }
 
+    /** Remaining tasks with a due date, whatever their account. */
+    fun getRemainingDatedTasks(): Flow<List<DatedTask>> = taskDao.getRemainingDatedTasksAsFlow().distinctUntilChanged()
+
     /** @see TaskSynchronizer.sync */
     suspend fun sync() = taskSynchronizer.sync()
+
+    /** @see TaskSynchronizer.syncAllAccounts */
+    suspend fun syncAllAccounts() = taskSynchronizer.syncAllAccounts()
 
     /** @see TaskSynchronizer.syncChanges */
     suspend fun syncChanges(openTaskListId: Long?) = taskSynchronizer.syncChanges(openTaskListId)

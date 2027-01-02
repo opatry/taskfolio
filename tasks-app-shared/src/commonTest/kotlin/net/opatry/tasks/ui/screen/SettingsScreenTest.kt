@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -43,6 +44,7 @@ import net.opatry.tasks.app.ui.screen.SettingsScreenTestTag
 import net.opatry.tasks.app.ui.screen.themeModeIcon
 import net.opatry.tasks.resources.Res
 import net.opatry.tasks.resources.about_screen_rate_item
+import net.opatry.tasks.resources.settings_section_notifications
 import net.opatry.tasks.resources.settings_theme_dark
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -52,6 +54,7 @@ import kotlin.test.assertEquals
 class SettingsScreenTest {
     private val rateLabel = runBlocking { getString(Res.string.about_screen_rate_item) }
     private val darkLabel = runBlocking { getString(Res.string.settings_theme_dark) }
+    private val notificationsLabel = runBlocking { getString(Res.string.settings_section_notifications) }
     private val openedUris = mutableListOf<String>()
 
     private fun ComposeUiTest.setSettingsScreen(
@@ -60,6 +63,8 @@ class SettingsScreenTest {
         isWidgetAdded: Boolean = false,
         onThemeModeSelected: (ThemeMode) -> Unit = {},
         onLanguageSelected: (AppLanguage) -> Unit = {},
+        areRemindersEnabled: Boolean = false,
+        onRemindersToggled: ((Boolean) -> Unit)? = null,
     ) = setContent {
         val uriHandler = object : UriHandler {
             override fun openUri(uri: String) {
@@ -76,6 +81,8 @@ class SettingsScreenTest {
                     isWidgetAdded = isWidgetAdded,
                     onThemeModeSelected = onThemeModeSelected,
                     onLanguageSelected = onLanguageSelected,
+                    areRemindersEnabled = areRemindersEnabled,
+                    onRemindersToggled = onRemindersToggled,
                     aboutLibrariesJsonProvider = { "" },
                 ),
                 onClose = {},
@@ -115,6 +122,24 @@ class SettingsScreenTest {
         setSettingsScreen(onAddWidget = null)
 
         onNodeWithTag(SettingsScreenTestTag.ADD_WIDGET).assertDoesNotExist()
+    }
+
+    @Test
+    fun given_reminders_on_when_clicking_them_then_should_turn_them_off() = runComposeUiTest {
+        val toggles = mutableListOf<Boolean>()
+        setSettingsScreen(areRemindersEnabled = true, onRemindersToggled = { toggles += it })
+
+        onNodeWithTag(SettingsScreenTestTag.REMINDERS).assertIsOn().performClick()
+
+        assertEquals(listOf(false), toggles)
+    }
+
+    @Test
+    fun given_a_platform_without_reminders_then_should_not_show_them() = runComposeUiTest {
+        setSettingsScreen(onRemindersToggled = null)
+
+        onNodeWithTag(SettingsScreenTestTag.REMINDERS).assertDoesNotExist()
+        onNodeWithText(notificationsLabel).assertDoesNotExist()
     }
 
     @Test

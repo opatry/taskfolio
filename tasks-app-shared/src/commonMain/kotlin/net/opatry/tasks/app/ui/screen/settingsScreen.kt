@@ -22,6 +22,7 @@
 
 package net.opatry.tasks.app.ui.screen
 
+import Bell
 import Check
 import ChevronDown
 import ChevronRight
@@ -63,6 +64,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.VerticalDivider
@@ -81,6 +83,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -112,9 +119,12 @@ import net.opatry.tasks.resources.settings_language
 import net.opatry.tasks.resources.settings_language_english
 import net.opatry.tasks.resources.settings_language_french
 import net.opatry.tasks.resources.settings_language_system
+import net.opatry.tasks.resources.settings_reminders
+import net.opatry.tasks.resources.settings_reminders_desc
 import net.opatry.tasks.resources.settings_section_about
 import net.opatry.tasks.resources.settings_section_account
 import net.opatry.tasks.resources.settings_section_appearance
+import net.opatry.tasks.resources.settings_section_notifications
 import net.opatry.tasks.resources.settings_section_privacy_credits
 import net.opatry.tasks.resources.settings_theme
 import net.opatry.tasks.resources.settings_theme_dark
@@ -130,6 +140,7 @@ object SettingsScreenTestTag {
     const val THEME = "SETTINGS_SCREEN_THEME"
     const val LANGUAGE = "SETTINGS_SCREEN_LANGUAGE"
     const val ADD_WIDGET = "SETTINGS_SCREEN_ADD_WIDGET"
+    const val REMINDERS = "SETTINGS_SCREEN_REMINDERS"
     const val APP_INFO = "SETTINGS_SCREEN_APP_INFO"
 
     fun themeMode(mode: ThemeMode) = "SETTINGS_SCREEN_THEME_${mode.name}"
@@ -144,6 +155,8 @@ object SettingsScreenTestTag {
  * @property onThemeModeSelected called when the user picks another theme.
  * @property language the language the user picked, [AppLanguage.System] by default.
  * @property onLanguageSelected called when the user picks another language.
+ * @property areRemindersEnabled whether the user is reminded of the tasks due today.
+ * @property onRemindersToggled called when the user turns reminders on or off, null where there are none.
  */
 data class SettingsApp(
     val name: String,
@@ -155,6 +168,8 @@ data class SettingsApp(
     val onThemeModeSelected: (ThemeMode) -> Unit = {},
     val language: AppLanguage = AppLanguage.System,
     val onLanguageSelected: (AppLanguage) -> Unit = {},
+    val areRemindersEnabled: Boolean = false,
+    val onRemindersToggled: ((Boolean) -> Unit)? = null,
     val aboutLibrariesJsonProvider: suspend () -> String,
 )
 
@@ -321,6 +336,19 @@ private fun SettingsScreenContent(
         }
         addWidgetItem(settingsApp)
 
+        settingsApp.onRemindersToggled?.let { onRemindersToggled ->
+            item(key = "header_notifications") {
+                Box(Modifier.fillMaxWidth().animateItem()) {
+                    SettingsSectionHeader(stringResource(Res.string.settings_section_notifications))
+                }
+            }
+            item(key = "reminders") {
+                Box(Modifier.fillMaxWidth().animateItem()) {
+                    RemindersItem(settingsApp.areRemindersEnabled, onRemindersToggled)
+                }
+            }
+        }
+
         item(key = "header_about") {
             Box(Modifier.fillMaxWidth().animateItem()) {
                 SettingsSectionHeader(stringResource(Res.string.settings_section_about))
@@ -379,6 +407,24 @@ private fun SettingsScreenContent(
             }
         }
     }
+}
+
+@Composable
+private fun RemindersItem(isEnabled: Boolean, onToggled: (Boolean) -> Unit) {
+    AppListItem(
+        modifier = Modifier
+            .testTag(SettingsScreenTestTag.REMINDERS)
+            .semantics {
+                role = Role.Switch
+                toggleableState = ToggleableState(isEnabled)
+            },
+        onClick = { onToggled(!isEnabled) },
+        leadingContent = { Icon(LucideIcons.Bell, null) },
+        headlineContent = { Text(stringResource(Res.string.settings_reminders)) },
+        supportingContent = { Text(stringResource(Res.string.settings_reminders_desc)) },
+        // the whole row is clickable
+        trailingContent = { Switch(checked = isEnabled, onCheckedChange = null) },
+    )
 }
 
 /** The add widget row leaves with an animation once the widget is on a home screen. */

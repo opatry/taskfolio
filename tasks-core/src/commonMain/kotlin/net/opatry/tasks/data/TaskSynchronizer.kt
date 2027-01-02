@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -52,7 +53,7 @@ enum class SyncIssue {
 /**
  * Reconciles local data with Google Tasks, each account being independent of others.
  *
- * Only the active account is fetched, others are once they become the active one.
+ * Only the active account is fetched, others are once they become the active one, or by [syncAllAccounts].
  * Local changes are sent whatever their account, as long as it's connected.
  */
 class TaskSynchronizer(
@@ -116,6 +117,23 @@ class TaskSynchronizer(
 
     /** Sends local changes, then fetches everything. */
     suspend fun sync() = sync(FetchRequest(shouldFetchAll = true))
+
+    /** Same as [sync] for every signed in account. One which fails doesn't prevent the others from being synced. */
+    suspend fun syncAllAccounts() {
+        // otherwise, changes could be sent to the wrong account
+        if (!identifyAccount()) return
+
+        userDao.getAccountsAsFlow().first().forEach { account ->
+            try {
+                getSynchronizer(account.id).sync(FetchRequest(shouldFetchAll = true))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // most likely no network
+                logger.logError("Can't sync an account", e)
+            }
+        }
+    }
 
     /**
      * Sends local changes, then only fetches task lists which changed, to spare requests.

@@ -166,6 +166,7 @@
     <string name="about_screen_credits_item">Credits</string>
     <string name="settings_section_account">Account</string>
     <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_section_notifications">Notifications</string>
     <string name="settings_section_about">About</string>
     <string name="settings_section_privacy_credits">Privacy &amp; credits</string>
     <string name="settings_theme">Theme</string>
@@ -178,6 +179,13 @@
     <string name="settings_theme_system">System</string>
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
+    <string name="settings_reminders">Remind me of tasks due today</string>
+    <string name="settings_reminders_desc">Every day around 8 AM</string>
+
+    <string name="reminders_offer_title">Never miss a task</string>
+    <string name="reminders_offer_desc">Get a notification around 8 AM for each task due today. You can change this at any time in the settings.</string>
+    <string name="reminders_offer_accept">Turn on reminders</string>
+    <string name="reminders_offer_decline">Not now</string>
 
     <string name="credits_screen_title">Credits</string>
     <string name="credits_screen_license_unknown_authors">Unknown authors</string>

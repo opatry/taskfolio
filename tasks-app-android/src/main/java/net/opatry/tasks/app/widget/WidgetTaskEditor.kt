@@ -40,7 +40,7 @@ import kotlin.time.Duration.Companion.seconds
 private val BroadcastPatience = 8.seconds
 
 /**
- * Changes made from the widget or the launcher shortcut. They are also sent to Google Tasks, which can outlive what asked for them: they run in
+ * Changes made from the widget, the launcher shortcut or a reminder. They are also sent to Google Tasks, which can outlive what asked for them: they run in
  * [scope], as an interrupted request could have been applied remotely without its response being known.
  */
 class WidgetTaskEditor(
@@ -49,18 +49,27 @@ class WidgetTaskEditor(
     private val scope: CoroutineScope,
 ) {
     /** Returns once done, or when it takes too long because of the network: the task is already completed locally. */
-    suspend fun completeTask(taskId: TaskId) {
-        val completion = scope.launch {
+    suspend fun completeTask(taskId: TaskId) = editTask(taskId) {
+        taskRepository.completeTask(taskId.value)
+    }
+
+    /** Same as [completeTask], the due date is changed instead. */
+    suspend fun postponeTask(taskId: TaskId, dueDate: LocalDate) = editTask(taskId) {
+        taskRepository.updateTaskDueDate(taskId.value, dueDate.atStartOfDayIn(TimeZone.UTC))
+    }
+
+    private suspend fun editTask(taskId: TaskId, edit: suspend () -> Unit) {
+        val edition = scope.launch {
             try {
-                taskRepository.completeTask(taskId.value)
+                edit()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // the task could have been deleted since the widget was drawn
-                logger.logError("Error while completing task from widget ($taskId)", e)
+                // the task could have been deleted since it was shown
+                logger.logError("Error while editing task from outside the app ($taskId)", e)
             }
         }
-        withTimeoutOrNull(BroadcastPatience) { completion.join() }
+        withTimeoutOrNull(BroadcastPatience) { edition.join() }
     }
 
     fun createTask(

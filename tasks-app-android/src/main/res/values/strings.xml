@@ -25,4 +25,14 @@
 
     <string name="app_update_downloaded">Update downloaded.</string>
     <string name="app_update_restart">Restart</string>
+
+    <string name="reminder_channel_name">Task reminders</string>
+    <plurals name="reminder_summary">
+        <item quantity="one">%1$d task for today</item>
+        <item quantity="other">%1$d tasks for today</item>
+    </plurals>
+    <string name="reminder_complete_action">Mark as completed</string>
+    <string name="reminder_postpone_action">Postpone to tomorrow</string>
+    <string name="reminders_blocked">Notifications are blocked.</string>
+    <string name="reminders_blocked_open_settings">Settings</string>
 </resources>

@@ -99,12 +99,14 @@ private fun modalEnter() =
 private fun modalExit(easing: Easing = FastOutSlowInEasing) =
     EnterTransition.None togetherWith slideOutVertically(tween(MODAL_SLIDE_MILLIS, easing = easing)) { it }
 
+/** @param tasksOverlay shown over the tasks only, not over the settings. */
 @Composable
 fun TasksApp(
     settingsApp: SettingsApp,
     userViewModel: UserViewModel,
     tasksViewModel: TaskListsViewModel,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    tasksOverlay: @Composable () -> Unit = {},
 ) {
     val backStack = rememberSerializable(serializer = NavBackStackSerializer(AppTasksScreen.serializer())) {
         NavBackStack(AppTasksScreen.Tasks)
@@ -150,6 +152,8 @@ fun TasksApp(
                             showNewTaskListDialog = true
                         },
                     )
+
+                    tasksOverlay()
 
                     if (showNewTaskListDialog) {
                         NewTaskListDialog(

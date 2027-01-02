@@ -26,6 +26,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -168,11 +169,9 @@ class UserViewModel(
     }
 
     /** Shows the task lists of another account. */
-    fun switchAccount(accountId: Long) {
-        viewModelScope.launch {
-            userDao.switchTo(accountId)
-            onCredentialsChanged()
-        }
+    fun switchAccount(accountId: Long): Job = viewModelScope.launch {
+        userDao.switchTo(accountId)
+        onCredentialsChanged()
     }
 
     /** Removes an account from the device, along with its data. Changes not sent yet are lost. */

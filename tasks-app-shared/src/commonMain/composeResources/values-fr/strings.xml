@@ -163,6 +163,7 @@
     <string name="about_screen_credits_item">Crédits</string>
     <string name="settings_section_account">Compte</string>
     <string name="settings_section_appearance">Apparence</string>
+    <string name="settings_section_notifications">Notifications</string>
     <string name="settings_section_about">À propos</string>
     <string name="settings_section_privacy_credits">Confidentialité et crédits</string>
     <string name="settings_theme">Thème</string>
@@ -175,6 +176,13 @@
     <string name="settings_theme_system">Système</string>
     <string name="settings_theme_light">Clair</string>
     <string name="settings_theme_dark">Sombre</string>
+    <string name="settings_reminders">Me rappeler les tâches du jour</string>
+    <string name="settings_reminders_desc">Chaque jour vers 8 h</string>
+
+    <string name="reminders_offer_title">N'oubliez plus vos tâches</string>
+    <string name="reminders_offer_desc">Recevez une notification vers 8 h pour chaque tâche prévue aujourd'hui. Vous pouvez changer d'avis à tout moment dans les paramètres.</string>
+    <string name="reminders_offer_accept">Activer les rappels</string>
+    <string name="reminders_offer_decline">Pas maintenant</string>
 
     <string name="credits_screen_title">Crédits</string>
     <string name="credits_screen_license_unknown_authors">Auteurs inconnus</string>

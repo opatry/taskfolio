@@ -28,6 +28,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 import net.opatry.tasks.data.entity.TaskEntity
+import net.opatry.tasks.data.model.DatedTask
 
 @Dao
 interface TaskDao {
@@ -55,6 +56,28 @@ interface TaskDao {
 
     @Query("SELECT * FROM task ORDER BY position ASC")
     fun getAllAsFlow(): Flow<List<TaskEntity>>
+
+    /** Of every signed in account, and of the active one even if it's signed out or local. */
+    @Query(
+        """
+            SELECT task.local_id AS id,
+                   task.title AS title,
+                   task.notes AS notes,
+                   task.due_date AS due_date,
+                   task_list.local_id AS task_list_id,
+                   task_list.title AS task_list_title,
+                   user.id AS account_id,
+                   user.email AS account_email
+            FROM task
+            INNER JOIN task_list ON task_list.local_id = task.parent_list_local_id
+            INNER JOIN user ON user.id = task_list.account_id
+            WHERE task.is_completed = false
+              AND task.due_date IS NOT NULL
+              AND (user.is_signed_in = true OR user.is_active = true)
+            ORDER BY user.id ASC, task_list.local_id ASC, task.position ASC
+        """
+    )
+    fun getRemainingDatedTasksAsFlow(): Flow<List<DatedTask>>
 
     @Query("SELECT * FROM task WHERE parent_list_local_id = :taskListLocalId ORDER BY position ASC")
     suspend fun getTasks(taskListLocalId: Long): List<TaskEntity>
