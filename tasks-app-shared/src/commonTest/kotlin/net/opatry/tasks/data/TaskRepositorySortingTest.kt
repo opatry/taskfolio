@@ -22,6 +22,7 @@
 
 package net.opatry.tasks.data
 
+import kotlinx.datetime.LocalDate
 import net.opatry.tasks.data.entity.TaskEntity
 import net.opatry.tasks.data.util.runTaskRepositoryTest
 import kotlin.test.Test
@@ -339,5 +340,30 @@ class TaskRepositorySortingTest {
         assertEquals(2, sorted.size)
         assertEquals(completedTaskLast.id, sorted[0].id)
         assertEquals(completedTaskFirst.id, sorted[1].id)
+    }
+
+    @Test
+    fun sort_tasks_by_deadline_with_nulls_then_completed_tasks_put_last() {
+        fun task(id: Long, deadline: LocalDate?, isCompleted: Boolean = false) = TaskEntity(
+            id = id,
+            parentListLocalId = 1,
+            title = "Task $id",
+            deadline = deadline,
+            lastUpdateDate = now,
+            completionDate = now.takeIf { isCompleted },
+            isCompleted = isCompleted,
+            position = "00000000000000000000",
+        )
+
+        val tasks = sortTasksDeadlineOrdering(
+            listOf(
+                task(1, null),
+                task(2, LocalDate(2027, 1, 1), isCompleted = true),
+                task(3, LocalDate(2027, 2, 13)),
+                task(4, LocalDate(2027, 1, 31)),
+            )
+        )
+
+        assertEquals(listOf<Long>(4, 3, 1, 2), tasks.map(TaskEntity::id))
     }
 }

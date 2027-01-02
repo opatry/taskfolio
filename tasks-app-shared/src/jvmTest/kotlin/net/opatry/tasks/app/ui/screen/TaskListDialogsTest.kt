@@ -34,6 +34,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -46,22 +48,27 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.plus
 import net.opatry.tasks.app.presentation.InMemoryTaskCleanupSnoozeStorage
 import net.opatry.tasks.app.presentation.TaskListsViewModel
 import net.opatry.tasks.app.presentation.model.TaskListUIModel
-import net.opatry.tasks.app.ui.component.DueDatePickerDialogTestTag.CONFIRM_BUTTON
-import net.opatry.tasks.app.ui.component.DueDatePickerDialogTestTag.RESET_BUTTON
+import net.opatry.tasks.app.ui.component.TaskDatePickerDialogTestTag.CONFIRM_BUTTON
+import net.opatry.tasks.app.ui.component.TaskDatePickerDialogTestTag.RESET_BUTTON
 import net.opatry.tasks.app.ui.component.EditTextDialogTestTag.TEXT_FIELD
 import net.opatry.tasks.app.ui.component.LocalFocusOnOpen
+import net.opatry.tasks.app.ui.component.RemainingTaskRowTestTag.DEADLINE_CHIP
 import net.opatry.tasks.app.ui.component.RemainingTaskRowTestTag.DUE_DATE_CHIP
 import net.opatry.tasks.app.ui.component.RemainingTaskRowTestTag.MENU_ICON
 import net.opatry.tasks.app.ui.component.RemainingTaskRowTestTag.ROW
+import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.DEADLINE_CHIP as SHEET_DEADLINE_CHIP
 import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.DUE_DATE_CHIP as SHEET_DUE_DATE_CHIP
 import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.NOTES_FIELD
+import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.RESET_DEADLINE_BUTTON
 import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.RESET_DUE_DATE_BUTTON
+import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.SET_DEADLINE_CHIP
 import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.SET_DUE_DATE_TODAY_CHIP
 import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.TITLE_FIELD
 import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.VALIDATE_BUTTON
@@ -109,7 +116,7 @@ class TaskListDialogsTest {
         on { activeAccountId } doReturn flowOf(1L)
         on { accountIdentifications } doReturn emptyFlow()
         on { hasFetchedAllTasks } doReturn flowOf(true)
-        onBlocking { createTask(any(), anyOrNull(), any(), any(), anyOrNull()) } doReturn 1L
+        onBlocking { createTask(any(), anyOrNull(), any(), any(), anyOrNull(), anyOrNull()) } doReturn 1L
     }
     private val viewModel = TaskListsViewModel(mock(), taskRepository, InMemoryTaskCleanupSnoozeStorage())
 
@@ -204,7 +211,7 @@ class TaskListDialogsTest {
         onNodeWithTag(VALIDATE_BUTTON).performClick()
         waitForIdle()
         verifyBlocking(taskRepository) {
-            updateTask(task.id.value, "Renew ID card", "At the town hall", tomorrow.atStartOfDayIn(TimeZone.UTC))
+            updateTask(task.id.value, "Renew ID card", "At the town hall", tomorrow.atStartOfDayIn(TimeZone.UTC), null)
         }
     }
 
@@ -229,7 +236,7 @@ class TaskListDialogsTest {
 
         onNodeWithTag(SET_DUE_DATE_TODAY_CHIP).performClick()
         onNodeWithTag(SHEET_DUE_DATE_CHIP).assertTextEquals(todayLabel)
-        verifyBlocking(taskRepository, never()) { createTask(any(), anyOrNull(), any(), any(), anyOrNull()) }
+        verifyBlocking(taskRepository, never()) { createTask(any(), anyOrNull(), any(), any(), anyOrNull(), anyOrNull()) }
 
         onNodeWithTag(VALIDATE_BUTTON).performClick()
         waitForIdle()
@@ -262,7 +269,7 @@ class TaskListDialogsTest {
         onNodeWithTag(VALIDATE_BUTTON).performClick()
         waitForIdle()
 
-        verifyBlocking(taskRepository) { updateTask(task.id.value, "Renew passport", "", null) }
+        verifyBlocking(taskRepository) { updateTask(task.id.value, "Renew passport", "", null, null) }
     }
 
     @Test
@@ -309,5 +316,51 @@ class TaskListDialogsTest {
         onNodeWithTag(ROW).performClick()
 
         onNodeWithTag(TITLE_FIELD).assertIsNotFocused()
+    }
+
+    @Test
+    fun `given the picker of a deadline when the screen is recreated then it still applies to the deadline`() = runComposeUiTest {
+        shownTaskList = taskList.copy(remainingTasks = mapOf(null to listOf(task.copy(deadline = tomorrow))))
+        setTaskList()
+        onNodeWithTag(DEADLINE_CHIP).performClick()
+
+        recreate()
+
+        onNodeWithTag(RESET_BUTTON).performClick()
+        waitForIdle()
+        verifyBlocking(taskRepository) { updateTaskDeadline(task.id.value, null) }
+        verifyBlocking(taskRepository, never()) { updateTaskDueDate(any(), anyOrNull()) }
+    }
+
+    @Test
+    fun `given a deadline chosen in the sheet of a new task when validating then the task has it`() = runComposeUiTest {
+        setTaskList()
+        onNodeWithTag(ADD_TASK_FAB).performClick()
+        onNodeWithTag(TITLE_FIELD).performTextInput("Call the plumber")
+
+        onNodeWithTag(SET_DEADLINE_CHIP).performClick()
+        // each day also has the year, in the language of the machine
+        onAllNodes(hasText(today.year.toString(), substring = true) and isSelectable())[14].performClick()
+        onNodeWithTag(CONFIRM_BUTTON).performClick()
+        onNodeWithTag(SHEET_DEADLINE_CHIP).assertIsDisplayed()
+        onNodeWithTag(VALIDATE_BUTTON).performClick()
+        waitForIdle()
+
+        verifyBlocking(taskRepository) {
+            createTask(taskList.id.value, null, "Call the plumber", "", null, LocalDate(today.year, today.month, 15))
+        }
+    }
+
+    @Test
+    fun `when removing the deadline in the sheet then the task has none once validated`() = runComposeUiTest {
+        shownTaskList = taskList.copy(remainingTasks = mapOf(null to listOf(task.copy(dueDate = null, deadline = tomorrow))))
+        setTaskList()
+        onNodeWithTag(ROW).performClick()
+
+        onNodeWithTag(RESET_DEADLINE_BUTTON).performClick()
+        onNodeWithTag(VALIDATE_BUTTON).performClick()
+        waitForIdle()
+
+        verifyBlocking(taskRepository) { updateTask(task.id.value, "Renew passport", "", null, null) }
     }
 }

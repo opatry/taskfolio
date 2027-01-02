@@ -229,7 +229,12 @@ fun TasksColumn(
                                             .padding(horizontal = 12.dp, vertical = 8.dp)
                                     ) {
                                         Text(
-                                            text = dateRange.toLabel(sectionLabel = true),
+                                            text = when (selectedTaskList.sorting) {
+                                                TaskListSorting.Deadline -> dateRange.toDeadlineLabel(sectionLabel = true)
+                                                TaskListSorting.Manual,
+                                                TaskListSorting.DueDate,
+                                                TaskListSorting.Title -> dateRange.toLabel(sectionLabel = true)
+                                            },
                                             modifier = Modifier.testTag(DATE_RANGE_STICKY_HEADER + dateRange.key),
                                             style = MaterialTheme.typography.titleSmall,
                                             color = dateRange.toColor(),
@@ -252,9 +257,16 @@ fun TasksColumn(
                                         task,
                                         // TODO could come from the UI mapper/UI state
                                         showDate = when (selectedTaskList.sorting) {
-                                            TaskListSorting.Manual -> true
+                                            TaskListSorting.Manual,
+                                            TaskListSorting.Deadline,
                                             TaskListSorting.Title -> true
-                                            else -> dateRange is DateRange.Overdue
+                                            TaskListSorting.DueDate -> dateRange is DateRange.Overdue
+                                        },
+                                        showDeadline = when (selectedTaskList.sorting) {
+                                            TaskListSorting.Manual,
+                                            TaskListSorting.DueDate,
+                                            TaskListSorting.Title -> true
+                                            TaskListSorting.Deadline -> dateRange is DateRange.Overdue
                                         },
                                         onAction = onTaskAction,
                                     )

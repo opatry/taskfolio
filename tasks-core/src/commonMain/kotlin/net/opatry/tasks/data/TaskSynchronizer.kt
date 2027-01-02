@@ -46,6 +46,9 @@ enum class SyncIssue {
     /** Google Tasks refused the change, sending it again would give the same result. */
     ChangeRejected,
 
+    /** Google Tasks refused the deadline of a task, most likely a recurring one. The rest of the change is applied. */
+    DeadlineRejected,
+
     /** Google Tasks fails to apply the change, it will be sent again later. */
     ChangeDelayed,
 }

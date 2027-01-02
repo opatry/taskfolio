@@ -48,31 +48,34 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
-import net.opatry.tasks.app.ui.component.DueDatePickerDialogTestTag.CONFIRM_BUTTON
-import net.opatry.tasks.app.ui.component.DueDatePickerDialogTestTag.RESET_BUTTON
+import net.opatry.tasks.app.ui.component.TaskDatePickerDialogTestTag.CONFIRM_BUTTON
+import net.opatry.tasks.app.ui.component.TaskDatePickerDialogTestTag.RESET_BUTTON
 import net.opatry.tasks.resources.Res
 import net.opatry.tasks.resources.dialog_cancel
-import net.opatry.tasks.resources.task_due_date_reset
 import net.opatry.tasks.resources.task_due_date_update_cta
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Instant
 
 @VisibleForTesting
-object DueDatePickerDialogTestTag {
-    const val CONFIRM_BUTTON = "DUE_DATE_PICKER_CONFIRM_BUTTON"
-    const val RESET_BUTTON = "DUE_DATE_PICKER_RESET_BUTTON"
+object TaskDatePickerDialogTestTag {
+    const val CONFIRM_BUTTON = "TASK_DATE_PICKER_CONFIRM_BUTTON"
+    const val RESET_BUTTON = "TASK_DATE_PICKER_RESET_BUTTON"
 }
 
-/** @param onDueDateChange given `null` to remove the date. */
+/**
+ * @param resetLabel tells which date is removed.
+ * @param onDateChange given `null` to remove the date.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DueDatePickerDialog(
-    initialDueDate: LocalDate?,
+fun TaskDatePickerDialog(
+    initialDate: LocalDate?,
+    resetLabel: String,
     onDismissRequest: () -> Unit,
-    onDueDateChange: (LocalDate?) -> Unit,
+    onDateChange: (LocalDate?) -> Unit,
 ) {
     // the picker only knows days in UTC
-    val state = rememberDatePickerState(initialDueDate?.atStartOfDayIn(TimeZone.UTC)?.toEpochMilliseconds())
+    val state = rememberDatePickerState(initialDate?.atStartOfDayIn(TimeZone.UTC)?.toEpochMilliseconds())
     val selectedDate = state.selectedDateMillis?.let { Instant.fromEpochMilliseconds(it).toLocalDateTime(TimeZone.UTC).date }
 
     DatePickerDialog(
@@ -84,10 +87,10 @@ fun DueDatePickerDialog(
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (initialDueDate != null) {
+                if (initialDate != null) {
                     TooltipIconButton(
-                        label = stringResource(Res.string.task_due_date_reset),
-                        onClick = { onDueDateChange(null) },
+                        label = resetLabel,
+                        onClick = { onDateChange(null) },
                         modifier = Modifier.testTag(RESET_BUTTON),
                     ) {
                         Icon(LucideIcons.CalendarX2, null, tint = MaterialTheme.colorScheme.error)
@@ -98,7 +101,7 @@ fun DueDatePickerDialog(
                     Text(stringResource(Res.string.dialog_cancel))
                 }
                 Button(
-                    onClick = { onDueDateChange(selectedDate) },
+                    onClick = { onDateChange(selectedDate) },
                     modifier = Modifier.testTag(CONFIRM_BUTTON),
                     enabled = selectedDate != null,
                 ) {

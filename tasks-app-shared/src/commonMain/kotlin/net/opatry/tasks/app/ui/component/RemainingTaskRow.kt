@@ -26,10 +26,13 @@ import CalendarDays
 import Circle
 import EllipsisVertical
 import LucideIcons
+import Target
 import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -46,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -60,6 +64,7 @@ import net.opatry.tasks.app.presentation.model.TaskId
 import net.opatry.tasks.app.presentation.model.TaskListUIModel
 import net.opatry.tasks.app.presentation.model.TaskUIModel
 import net.opatry.tasks.app.presentation.model.currentDay
+import net.opatry.tasks.app.ui.component.RemainingTaskRowTestTag.DEADLINE_CHIP
 import net.opatry.tasks.app.ui.component.RemainingTaskRowTestTag.DUE_DATE_CHIP
 import net.opatry.tasks.app.ui.component.RemainingTaskRowTestTag.MENU_ICON
 import net.opatry.tasks.app.ui.component.RemainingTaskRowTestTag.NOTES
@@ -67,6 +72,8 @@ import net.opatry.tasks.app.ui.component.RemainingTaskRowTestTag.ROW
 import net.opatry.tasks.app.ui.component.RemainingTaskRowTestTag.TOGGLE_ICON
 import net.opatry.tasks.app.ui.tooling.TaskfolioThemedPreview
 import net.opatry.tasks.resources.Res
+import net.opatry.tasks.resources.task_deadline_label
+import net.opatry.tasks.resources.task_deadline_label_no_deadline
 import net.opatry.tasks.resources.task_due_date_label_days_ago
 import net.opatry.tasks.resources.task_due_date_label_no_date
 import net.opatry.tasks.resources.task_due_date_label_past
@@ -86,6 +93,7 @@ object RemainingTaskRowTestTag {
     const val MENU_ICON = "REMAINING_TASK_MENU_ICON"
     const val NOTES = "REMAINING_TASK_NOTES"
     const val DUE_DATE_CHIP = "REMAINING_TASK_DUE_DATE_CHIP"
+    const val DEADLINE_CHIP = "REMAINING_TASK_DEADLINE_CHIP"
 }
 
 @VisibleForTesting
@@ -125,6 +133,20 @@ internal fun DateRange.toLabel(sectionLabel: Boolean = false): String = when (th
     }
 }
 
+/** Same as [toLabel], told apart from the due date of the task. */
+@VisibleForTesting
+@Composable
+internal fun DateRange.toDeadlineLabel(sectionLabel: Boolean = false): String {
+    val label = toLabel(sectionLabel)
+    return when {
+        this is DateRange.None -> if (sectionLabel) stringResource(Res.string.task_deadline_label_no_deadline) else ""
+        sectionLabel -> label
+        // "today" in the middle of a sentence, contrary to the name of a day or of a month
+        this is DateRange.Later && numberOfDays != 1 -> stringResource(Res.string.task_deadline_label, label)
+        else -> stringResource(Res.string.task_deadline_label, label.replaceFirstChar(Char::lowercase))
+    }
+}
+
 internal val TaskIndentWidth = 36.dp
 
 @Composable
@@ -132,11 +154,14 @@ fun RemainingTaskRow(
     taskLists: List<TaskListUIModel>,
     task: TaskUIModel.Todo,
     showDate: Boolean = true,
+    showDeadline: Boolean = true,
     modifier: Modifier = Modifier,
     onAction: (TaskAction) -> Unit,
 ) {
     var showContextualMenu by remember { mutableStateOf(false) }
-    val hasDateChip = showDate && task.dueDate != null
+    val hasDueDateChip = showDate && task.dueDate != null
+    val hasDeadlineChip = showDeadline && task.deadline != null
+    val hasChips = hasDueDateChip || hasDeadlineChip
     val indentPadding by animateDpAsState(TaskIndentWidth * task.indent)
 
     Row(
@@ -155,8 +180,8 @@ fun RemainingTaskRow(
         Column(
             Modifier
                 .weight(1f)
-                // the title is level with the icons, and the tap area of the chip already leaves space below it
-                .padding(top = 12.dp, bottom = if (hasDateChip) 0.dp else 12.dp)
+                // the title is level with the icons, and the tap area of the chips already leaves space below it
+                .padding(top = 12.dp, bottom = if (hasChips) 0.dp else 12.dp)
         ) {
             Text(
                 task.title,
@@ -174,18 +199,27 @@ fun RemainingTaskRow(
                     maxLines = 2
                 )
             }
-            if (hasDateChip) {
-                AssistChip(
-                    onClick = { onAction(TaskAction.UpdateDueDate(task, DueDateUpdate.Pick)) },
-                    label = { Text(task.dateRange.toLabel()) },
-                    modifier = Modifier.testTag(DUE_DATE_CHIP),
-                    leadingIcon = { Icon(LucideIcons.CalendarDays, null, Modifier.size(16.dp)) },
-                    shape = MaterialTheme.shapes.large,
-                    colors = AssistChipDefaults.assistChipColors(
-                        labelColor = task.dateRange.toColor(),
-                        leadingIconContentColor = task.dateRange.toColor(),
-                    ),
-                )
+            if (hasChips) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (hasDeadlineChip) {
+                        DateChip(
+                            label = task.deadlineRange.toDeadlineLabel(),
+                            icon = LucideIcons.Target,
+                            color = task.deadlineRange.toColor(),
+                            onClick = { onAction(TaskAction.PickDeadline(task)) },
+                            modifier = Modifier.testTag(DEADLINE_CHIP),
+                        )
+                    }
+                    if (hasDueDateChip) {
+                        DateChip(
+                            label = task.dateRange.toLabel(),
+                            icon = LucideIcons.CalendarDays,
+                            color = task.dateRange.toColor(),
+                            onClick = { onAction(TaskAction.UpdateDueDate(task, DueDateUpdate.Pick)) },
+                            modifier = Modifier.testTag(DUE_DATE_CHIP),
+                        )
+                    }
+                }
             }
         }
         Box {
@@ -198,6 +232,27 @@ fun RemainingTaskRow(
             }
         }
     }
+}
+
+@Composable
+private fun DateChip(
+    label: String,
+    icon: ImageVector,
+    color: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    AssistChip(
+        onClick = onClick,
+        label = { Text(label, overflow = TextOverflow.Ellipsis, maxLines = 1) },
+        modifier = modifier,
+        leadingIcon = { Icon(icon, null, Modifier.size(16.dp)) },
+        shape = MaterialTheme.shapes.large,
+        colors = AssistChipDefaults.assistChipColors(
+            labelColor = color,
+            leadingIconContentColor = color,
+        ),
+    )
 }
 
 private class RemainingTaskRowPreviewDataProvider :
@@ -247,6 +302,17 @@ private class RemainingTaskRowPreviewDataProvider :
             id = TaskId(0),
             title = "With due date in distant future",
             dueDate = currentDay().plus(1, DateTimeUnit.MONTH),
+        ),
+        TaskUIModel.Todo(
+            id = TaskId(0),
+            title = "With deadline",
+            deadline = currentDay().plus(1, DateTimeUnit.MONTH),
+        ),
+        TaskUIModel.Todo(
+            id = TaskId(0),
+            title = "With due date and deadline",
+            dueDate = currentDay(),
+            deadline = currentDay().plus(1, DateTimeUnit.DAY),
         ),
     )
 }

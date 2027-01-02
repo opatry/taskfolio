@@ -36,6 +36,7 @@
     <string name="widget_no_task_description">Commencez à planifier pour suivre vos tâches en attente.</string>
     <string name="widget_all_tasks_complete_title">Toutes les tâches sont terminées</string>
     <string name="widget_all_tasks_complete_description">Beau travail !</string>
+    <string name="widget_deadline">Limite : %1$s</string>
     <string name="widget_due_date_yesterday">Hier</string>
     <string name="widget_due_date_today">Aujourd’hui</string>
     <string name="widget_due_date_tomorrow">Demain</string>

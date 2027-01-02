@@ -32,12 +32,14 @@ import kotlinx.serialization.Serializable
 import net.opatry.tasks.app.presentation.TaskListsViewModel
 import net.opatry.tasks.app.presentation.model.TaskListUIModel
 import net.opatry.tasks.app.presentation.model.TaskUIModel
-import net.opatry.tasks.app.ui.component.DueDatePickerDialog
 import net.opatry.tasks.app.ui.component.EditTextDialog
+import net.opatry.tasks.app.ui.component.TaskDatePickerDialog
 import net.opatry.tasks.app.ui.component.TaskEditMode
 import net.opatry.tasks.app.ui.component.TaskEditorBottomSheet
 import net.opatry.tasks.resources.Res
 import net.opatry.tasks.resources.dialog_cancel
+import net.opatry.tasks.resources.task_deadline_reset
+import net.opatry.tasks.resources.task_due_date_reset
 import net.opatry.tasks.resources.task_list_pane_clear_completed_confirm_dialog_confirm
 import net.opatry.tasks.resources.task_list_pane_clear_completed_confirm_dialog_message
 import net.opatry.tasks.resources.task_list_pane_clear_completed_confirm_dialog_title
@@ -77,6 +79,9 @@ internal sealed interface TaskListDialog {
 
     @Serializable
     data class PickDueDate(override val taskId: Long) : TaskListDialog
+
+    @Serializable
+    data class PickDeadline(override val taskId: Long) : TaskListDialog
 
     @Serializable
     data class MoveToNewList(override val taskId: Long) : TaskListDialog
@@ -138,9 +143,9 @@ internal fun TaskListDialogContent(
             allTaskLists = taskLists,
             selectedTaskList = selectedTaskList,
             onDismiss = onClose,
-            onValidate = { targetList, title, notes, dueDate ->
+            onValidate = { edition ->
                 onClose()
-                viewModel.createTask(targetList.id, title, notes, dueDate)
+                viewModel.createTask(edition.taskList.id, edition.title, edition.notes, edition.dueDate, edition.deadline)
             },
         )
 
@@ -150,9 +155,16 @@ internal fun TaskListDialogContent(
             allTaskLists = taskLists,
             selectedTaskList = selectedTaskList,
             onDismiss = onClose,
-            onValidate = { targetList, title, notes, dueDate ->
+            onValidate = { edition ->
                 onClose()
-                viewModel.createSubTask(targetList.id, requireNotNull(task).id, title, notes, dueDate)
+                viewModel.createSubTask(
+                    edition.taskList.id,
+                    requireNotNull(task).id,
+                    edition.title,
+                    edition.notes,
+                    edition.dueDate,
+                    edition.deadline,
+                )
             },
         )
 
@@ -162,18 +174,29 @@ internal fun TaskListDialogContent(
             allTaskLists = taskLists,
             selectedTaskList = selectedTaskList,
             onDismiss = onClose,
-            onValidate = { _, title, notes, dueDate ->
+            onValidate = { edition ->
                 onClose()
-                viewModel.updateTask(requireNotNull(task).id, title, notes, dueDate)
+                viewModel.updateTask(requireNotNull(task).id, edition.title, edition.notes, edition.dueDate, edition.deadline)
             },
         )
 
-        is TaskListDialog.PickDueDate -> DueDatePickerDialog(
-            initialDueDate = task?.dueDate,
+        is TaskListDialog.PickDueDate -> TaskDatePickerDialog(
+            initialDate = task?.dueDate,
+            resetLabel = stringResource(Res.string.task_due_date_reset),
             onDismissRequest = onClose,
-            onDueDateChange = { dueDate ->
+            onDateChange = { dueDate ->
                 onClose()
                 viewModel.updateTaskDueDate(requireNotNull(task).id, dueDate)
+            },
+        )
+
+        is TaskListDialog.PickDeadline -> TaskDatePickerDialog(
+            initialDate = task?.deadline,
+            resetLabel = stringResource(Res.string.task_deadline_reset),
+            onDismissRequest = onClose,
+            onDateChange = { deadline ->
+                onClose()
+                viewModel.updateTaskDeadline(requireNotNull(task).id, deadline)
             },
         )
 

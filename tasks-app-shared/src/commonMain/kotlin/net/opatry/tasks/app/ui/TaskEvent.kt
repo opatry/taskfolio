@@ -26,6 +26,7 @@ sealed interface TaskEvent {
     sealed interface Error : TaskEvent {
         enum class Sync : Error {
             ChangeRejected,
+            DeadlineRejected,
             ChangeDelayed,
         }
 

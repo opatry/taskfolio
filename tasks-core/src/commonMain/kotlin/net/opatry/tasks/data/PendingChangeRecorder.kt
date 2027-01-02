@@ -60,6 +60,7 @@ class PendingChangeRecorder(
                 title = task.title,
                 notes = task.notes,
                 dueDate = task.dueDate,
+                deadline = task.deadline,
             )
         }
     }
@@ -68,15 +69,18 @@ class PendingChangeRecorder(
         val isUnchanged = initialTask.title == editedTask.title
                 && initialTask.notes == editedTask.notes
                 && initialTask.dueDate == editedTask.dueDate
+                && initialTask.deadline == editedTask.deadline
         if (isUnchanged) return
         initialTask.recordChange(Type.EditTask, date) {
             copy(
                 title = editedTask.title,
                 notes = editedTask.notes,
                 dueDate = editedTask.dueDate,
+                deadline = editedTask.deadline,
                 baseTitle = initialTask.title,
                 baseNotes = initialTask.notes,
                 baseDueDate = initialTask.dueDate,
+                baseDeadline = initialTask.deadline,
             )
         }
     }

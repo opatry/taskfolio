@@ -24,9 +24,13 @@ package net.opatry.tasks.app.widget
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.net.Uri
+import android.util.TypedValue
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
@@ -70,11 +74,22 @@ import net.opatry.tasks.app.presentation.model.TaskId
 import net.opatry.tasks.app.presentation.model.TaskListId
 import net.opatry.tasks.app.presentation.model.TaskListUIModel
 import net.opatry.tasks.app.presentation.model.TaskUIModel
+import kotlin.math.ceil
 
 /** Below this height, the texts of an empty state need the room of its icon. */
 private val MinHeightForEmptyStateIcon = 180.dp
 
 private val SubTaskIndent = 24.dp
+private val TaskRowStartPadding = 4.dp
+private val TaskRowEndPadding = 16.dp
+
+/** Set by [CircleIconButton]. */
+private val CompleteButtonSize = 48.dp
+
+private val DateFontSize = 13.sp
+private val DateIconSize = 14.dp
+private val DateIconSpacing = 4.dp
+private val DateSpacing = 12.dp
 
 private val NewTaskButtonSize = 56.dp
 private val NewTaskButtonMargin = 12.dp
@@ -241,7 +256,7 @@ private fun TaskRow(taskListId: TaskListId, task: TaskUIModel.Todo) {
     Row(
         GlanceModifier
             .fillMaxWidth()
-            .padding(start = 4.dp, end = 16.dp)
+            .padding(start = TaskRowStartPadding, end = TaskRowEndPadding)
             .clickable(actionStartActivity(context.openTaskIntent(taskListId, task.id))),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -274,24 +289,64 @@ private fun TaskRow(taskListId: TaskListId, task: TaskUIModel.Todo) {
                     maxLines = 2,
                 )
             }
-            val dateRange = task.dateRange
-            context.dueDateLabel(dateRange)?.let { label ->
-                Text(
-                    label,
-                    style = TextStyle(
-                        color = when (dateRange) {
-                            is DateRange.Overdue -> GlanceTheme.colors.error
-                            is DateRange.Today -> GlanceTheme.colors.primary
-                            is DateRange.Later, DateRange.None -> GlanceTheme.colors.onSurfaceVariant
-                        },
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                    ),
-                    maxLines = 1,
-                )
-            }
+            TaskDates(task)
         }
     }
+}
+
+/** On the same line as long as there is enough room, the deadline first. */
+@Composable
+private fun TaskDates(task: TaskUIModel.Todo) {
+    val context = LocalContext.current
+    val deadline = context.deadlineLabel(task.deadlineRange)
+    val dueDate = context.dueDateLabel(task.dateRange)
+    if (deadline != null && dueDate != null) {
+        val indent = if (task.indent > 0) SubTaskIndent else 0.dp
+        val availableWidth = LocalSize.current.width - TaskRowStartPadding - indent - CompleteButtonSize - TaskRowEndPadding
+        val neededWidth = context.dateLabelWidth(deadline) + DateSpacing + context.dateLabelWidth(dueDate)
+        if (neededWidth <= availableWidth) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TaskDate(R.drawable.ic_widget_target, deadline, task.deadlineRange)
+                Spacer(GlanceModifier.width(DateSpacing))
+                TaskDate(R.drawable.ic_widget_calendar_days, dueDate, task.dateRange)
+            }
+        } else {
+            TaskDate(R.drawable.ic_widget_target, deadline, task.deadlineRange)
+            TaskDate(R.drawable.ic_widget_calendar_days, dueDate, task.dateRange)
+        }
+    } else if (deadline != null) {
+        TaskDate(R.drawable.ic_widget_target, deadline, task.deadlineRange)
+    } else if (dueDate != null) {
+        TaskDate(R.drawable.ic_widget_calendar_days, dueDate, task.dateRange)
+    }
+}
+
+@Composable
+private fun TaskDate(@DrawableRes icon: Int, label: String, dateRange: DateRange) {
+    val color = when (dateRange) {
+        is DateRange.Overdue -> GlanceTheme.colors.error
+        is DateRange.Today -> GlanceTheme.colors.primary
+        is DateRange.Later, DateRange.None -> GlanceTheme.colors.onSurfaceVariant
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, GlanceModifier.size(DateIconSize), color)
+        Spacer(GlanceModifier.width(DateIconSpacing))
+        Text(
+            label,
+            style = TextStyle(color = color, fontSize = DateFontSize, fontWeight = FontWeight.Medium),
+            maxLines = 1,
+        )
+    }
+}
+
+/** Glance can't tell whether a text fits. */
+private fun Context.dateLabelWidth(label: String): Dp {
+    val metrics = resources.displayMetrics
+    val paint = Paint().apply {
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, DateFontSize.value, metrics)
+    }
+    return DateIconSize + DateIconSpacing + ceil(paint.measureText(label) / metrics.density).dp
 }
 
 @Composable

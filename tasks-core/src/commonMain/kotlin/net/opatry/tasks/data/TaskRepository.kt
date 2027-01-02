@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.datetime.LocalDate
 import net.opatry.google.tasks.TaskListsApi
 import net.opatry.tasks.DoneTaskPosition
 import net.opatry.tasks.NowProvider
@@ -41,6 +42,7 @@ import kotlin.time.Instant
 enum class TaskListSorting {
     Manual,
     DueDate,
+    Deadline,
     Title,
 }
 
@@ -54,6 +56,10 @@ private fun TaskListEntity.asTaskListDataModel(tasks: List<TaskEntity>): TaskLis
         }
 
         TaskListEntity.Sorting.DueDate -> TaskListSorting.DueDate to sortTasksDateOrdering(tasks).map { task ->
+            task.asTaskDataModel(0, !task.isCompleted && task.id in parentIds)
+        }
+
+        TaskListEntity.Sorting.Deadline -> TaskListSorting.Deadline to sortTasksDeadlineOrdering(tasks).map { task ->
             task.asTaskDataModel(0, !task.isCompleted && task.id in parentIds)
         }
 
@@ -85,6 +91,7 @@ private fun TaskEntity.asTaskDataModel(indent: Int, isParentTask: Boolean): Task
         notes = notes,
         isCompleted = isCompleted,
         dueDate = dueDate,
+        deadline = deadline,
         lastUpdateDate = lastUpdateDate,
         completionDate = completionDate,
         position = position,
@@ -140,6 +147,15 @@ fun sortTasksDateOrdering(tasks: List<TaskEntity>): List<TaskEntity> {
     val sortedRemainingTasks = remainingTasks.sortedWith(
         compareBy<TaskEntity> { it.dueDate == null }
             .thenBy(TaskEntity::dueDate)
+    )
+    return sortedRemainingTasks + sortCompletedTasks(completedTasks)
+}
+
+fun sortTasksDeadlineOrdering(tasks: List<TaskEntity>): List<TaskEntity> {
+    val (completedTasks, remainingTasks) = tasks.partition(TaskEntity::isCompleted)
+    val sortedRemainingTasks = remainingTasks.sortedWith(
+        compareBy<TaskEntity> { it.deadline == null }
+            .thenBy(TaskEntity::deadline)
     )
     return sortedRemainingTasks + sortCompletedTasks(completedTasks)
 }
@@ -347,13 +363,21 @@ class TaskRepository(
         val dbSorting = when (sorting) {
             TaskListSorting.Manual -> TaskListEntity.Sorting.UserDefined
             TaskListSorting.DueDate -> TaskListEntity.Sorting.DueDate
+            TaskListSorting.Deadline -> TaskListEntity.Sorting.Deadline
             TaskListSorting.Title -> TaskListEntity.Sorting.Title
         }
         // no update date change, it's a local only information unrelated to remote tasks
         taskListDao.sortTasksBy(taskListId, dbSorting)
     }
 
-    suspend fun createTask(taskListId: Long, parentTaskId: Long? = null, title: String, notes: String = "", dueDate: Instant? = null): Long = applyChange { now ->
+    suspend fun createTask(
+        taskListId: Long,
+        parentTaskId: Long? = null,
+        title: String,
+        notes: String = "",
+        dueDate: Instant? = null,
+        deadline: LocalDate? = null,
+    ): Long = applyChange { now ->
         requireNotNull(taskListDao.getById(taskListId)) { "Invalid task list id $taskListId" }
         parentTaskId?.let { requireNotNull(taskDao.getById(it)) { "Invalid parent task id $parentTaskId" } }
         val firstPosition = 0.toTaskPosition()
@@ -366,6 +390,7 @@ class TaskRepository(
             notes = notes,
             lastUpdateDate = now,
             dueDate = dueDate,
+            deadline = deadline,
             position = firstPosition,
         )
         val taskId = taskDao.insert(taskEntity)
@@ -498,14 +523,16 @@ class TaskRepository(
         )
     }
 
-    suspend fun updateTask(taskId: Long, title: String, notes: String, dueDate: Instant?) =
-        editTask(taskId) { it.copy(title = title, notes = notes, dueDate = dueDate) }
+    suspend fun updateTask(taskId: Long, title: String, notes: String, dueDate: Instant?, deadline: LocalDate?) =
+        editTask(taskId) { it.copy(title = title, notes = notes, dueDate = dueDate, deadline = deadline) }
 
     suspend fun updateTaskTitle(taskId: Long, title: String) = editTask(taskId) { it.copy(title = title) }
 
     suspend fun updateTaskNotes(taskId: Long, notes: String) = editTask(taskId) { it.copy(notes = notes) }
 
     suspend fun updateTaskDueDate(taskId: Long, dueDate: Instant?) = editTask(taskId) { it.copy(dueDate = dueDate) }
+
+    suspend fun updateTaskDeadline(taskId: Long, deadline: LocalDate?) = editTask(taskId) { it.copy(deadline = deadline) }
 
     suspend fun indentTask(taskId: Long) = applyChange { now ->
         val taskEntity = requireNotNull(taskDao.getById(taskId)) { "Invalid task id $taskId" }

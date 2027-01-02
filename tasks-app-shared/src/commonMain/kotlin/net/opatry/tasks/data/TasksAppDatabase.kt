@@ -32,6 +32,7 @@ import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
+import kotlinx.datetime.LocalDate
 import net.opatry.tasks.data.entity.PendingChangeEntity
 import net.opatry.tasks.data.entity.TaskEntity
 import net.opatry.tasks.data.entity.TaskListEntity
@@ -45,6 +46,12 @@ object Converters {
 
     @TypeConverter
     fun instantToString(instant: Instant?): String? = instant?.toString()
+
+    @TypeConverter
+    fun localDateFromString(value: String?): LocalDate? = value?.let(LocalDate::parse)
+
+    @TypeConverter
+    fun localDateToString(date: LocalDate?): String? = date?.toString()
 
     @TypeConverter
     fun sortingFromString(value: String?): TaskListEntity.Sorting? = value?.let(TaskListEntity.Sorting::valueOf)
@@ -184,7 +191,7 @@ val AccountOwnershipMigration = object : Migration(7, 8) {
         UserEntity::class,
         PendingChangeEntity::class,
     ],
-    version = 8,
+    version = 9,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), // add user table
         AutoMigration(from = 2, to = 3), // add sorting column in task_list table
@@ -193,6 +200,7 @@ val AccountOwnershipMigration = object : Migration(7, 8) {
         AutoMigration(from = 5, to = 6), // add rejection & failure columns in pending_change table
         // from 6 to 7: UniqueUserMigration
         // from 7 to 8: AccountOwnershipMigration
+        AutoMigration(from = 8, to = 9), // add deadline columns in task & pending_change tables
     ],
 )
 @ConstructedBy(TasksAppDatabaseConstructor::class)

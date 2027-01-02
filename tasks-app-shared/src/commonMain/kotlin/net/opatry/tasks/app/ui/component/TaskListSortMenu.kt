@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import net.opatry.tasks.app.presentation.model.TaskListId
 import net.opatry.tasks.app.presentation.model.TaskListUIModel
+import net.opatry.tasks.app.ui.component.TaskListSortMenuTestTag.SORT_DEADLINE
 import net.opatry.tasks.app.ui.component.TaskListSortMenuTestTag.SORT_DUE_DATE
 import net.opatry.tasks.app.ui.component.TaskListSortMenuTestTag.SORT_MANUAL
 import net.opatry.tasks.app.ui.component.TaskListSortMenuTestTag.SORT_MENU
@@ -50,6 +51,7 @@ import net.opatry.tasks.app.ui.tooling.TaskfolioThemedPreview
 import net.opatry.tasks.data.TaskListSorting
 import net.opatry.tasks.resources.Res
 import net.opatry.tasks.resources.task_list_menu_sort_by
+import net.opatry.tasks.resources.task_list_menu_sort_deadline
 import net.opatry.tasks.resources.task_list_menu_sort_due_date
 import net.opatry.tasks.resources.task_list_menu_sort_manual
 import net.opatry.tasks.resources.task_list_menu_sort_title
@@ -62,6 +64,7 @@ internal object TaskListSortMenuTestTag {
     const val SORT_MENU = "TASK_LIST_SORT_MENU"
     const val SORT_MANUAL = "TASK_LIST_SORT_MANUAL"
     const val SORT_DUE_DATE = "TASK_LIST_SORT_DUE_DATE"
+    const val SORT_DEADLINE = "TASK_LIST_SORT_DEADLINE"
     const val SORT_TITLE = "TASK_LIST_SORT_TITLE"
 }
 
@@ -83,6 +86,7 @@ fun TaskListSortMenu(
         listOf(
             TaskListSorting.Manual,
             TaskListSorting.DueDate,
+            TaskListSorting.Deadline,
             TaskListSorting.Title,
         ).forEach { sorting ->
             SortMenuItem(sorting, taskList.sorting) { onSortingClick(sorting) }
@@ -110,6 +114,7 @@ private val TaskListSorting.labelRes: StringResource
     get() = when (this) {
         TaskListSorting.Manual -> Res.string.task_list_menu_sort_manual
         TaskListSorting.DueDate -> Res.string.task_list_menu_sort_due_date
+        TaskListSorting.Deadline -> Res.string.task_list_menu_sort_deadline
         TaskListSorting.Title -> Res.string.task_list_menu_sort_title
     }
 
@@ -117,6 +122,7 @@ private val TaskListSorting.testTag: String
     get() = when (this) {
         TaskListSorting.Manual -> SORT_MANUAL
         TaskListSorting.DueDate -> SORT_DUE_DATE
+        TaskListSorting.Deadline -> SORT_DEADLINE
         TaskListSorting.Title -> SORT_TITLE
     }
 

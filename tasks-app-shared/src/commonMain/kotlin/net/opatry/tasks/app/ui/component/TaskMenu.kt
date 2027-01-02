@@ -32,7 +32,9 @@ import ListPlus
 import LucideIcons
 import Sun
 import Sunrise
+import Target
 import Trash2
+import X
 import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
@@ -66,12 +68,16 @@ import net.opatry.tasks.app.ui.component.TaskMenuTestTag.MOVE_TO_LIST
 import net.opatry.tasks.app.ui.component.TaskMenuTestTag.MOVE_TO_MENU
 import net.opatry.tasks.app.ui.component.TaskMenuTestTag.MOVE_TO_NEW_LIST
 import net.opatry.tasks.app.ui.component.TaskMenuTestTag.MOVE_TO_TOP
+import net.opatry.tasks.app.ui.component.TaskMenuTestTag.PICK_DEADLINE
 import net.opatry.tasks.app.ui.component.TaskMenuTestTag.PICK_DUE_DATE
+import net.opatry.tasks.app.ui.component.TaskMenuTestTag.RESET_DEADLINE
 import net.opatry.tasks.app.ui.component.TaskMenuTestTag.RESET_DUE_DATE
 import net.opatry.tasks.app.ui.component.TaskMenuTestTag.TASK_MENU
 import net.opatry.tasks.app.ui.component.TaskMenuTestTag.UNINDENT
 import net.opatry.tasks.app.ui.tooling.TaskfolioThemedPreview
 import net.opatry.tasks.resources.Res
+import net.opatry.tasks.resources.task_deadline_reset
+import net.opatry.tasks.resources.task_deadline_set
 import net.opatry.tasks.resources.task_due_date_label_today
 import net.opatry.tasks.resources.task_due_date_label_tomorrow
 import net.opatry.tasks.resources.task_due_date_reset
@@ -95,6 +101,8 @@ object TaskMenuTestTag {
     const val DUE_TOMORROW = "TASK_MENU_DUE_TOMORROW"
     const val PICK_DUE_DATE = "TASK_MENU_PICK_DUE_DATE"
     const val RESET_DUE_DATE = "TASK_MENU_RESET_DUE_DATE"
+    const val PICK_DEADLINE = "TASK_MENU_PICK_DEADLINE"
+    const val RESET_DEADLINE = "TASK_MENU_RESET_DEADLINE"
     const val ADD_SUBTASK = "TASK_MENU_ADD_SUBTASK"
     const val MOVE_TO_TOP = "TASK_MENU_MOVE_TO_TOP"
     const val UNINDENT = "TASK_MENU_UNINDENT"
@@ -117,6 +125,8 @@ sealed interface TaskAction {
     data class ToggleCompletion(val task: TaskUIModel) : TaskAction
     data class Edit(val task: TaskUIModel) : TaskAction
     data class UpdateDueDate(val task: TaskUIModel, val update: DueDateUpdate) : TaskAction
+    data class PickDeadline(val task: TaskUIModel) : TaskAction
+    data class ResetDeadline(val task: TaskUIModel) : TaskAction
     data class AddSubTask(val task: TaskUIModel.Todo) : TaskAction
     data class MoveToTop(val task: TaskUIModel.Todo) : TaskAction
     data class MoveAfter(
@@ -144,6 +154,7 @@ fun TaskMenu(
         modifier = Modifier.testTag(TASK_MENU)
     ) {
         DueDateMenuItems(task) { update -> onAction(TaskAction.UpdateDueDate(task, update)) }
+        DeadlineMenuItems(task, onAction)
 
         HorizontalDivider()
 
@@ -296,6 +307,27 @@ private fun DueDateMenuItems(task: TaskUIModel.Todo, onUpdate: (DueDateUpdate) -
             },
             onClick = { onUpdate(DueDateUpdate.Reset) },
             modifier = Modifier.testTag(RESET_DUE_DATE),
+        )
+    }
+}
+
+@Composable
+private fun DeadlineMenuItems(task: TaskUIModel.Todo, onAction: (TaskAction) -> Unit) {
+    DropdownMenuItem(
+        text = {
+            RowWithIcon(stringResource(Res.string.task_deadline_set), LucideIcons.Target)
+        },
+        onClick = { onAction(TaskAction.PickDeadline(task)) },
+        modifier = Modifier.testTag(PICK_DEADLINE),
+    )
+
+    if (task.deadline != null) {
+        DropdownMenuItem(
+            text = {
+                RowWithIcon(stringResource(Res.string.task_deadline_reset), LucideIcons.X)
+            },
+            onClick = { onAction(TaskAction.ResetDeadline(task)) },
+            modifier = Modifier.testTag(RESET_DEADLINE),
         )
     }
 }

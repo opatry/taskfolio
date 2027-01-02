@@ -50,6 +50,7 @@ import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import net.opatry.tasks.app.ui.component.DueDateUpdate
 import net.opatry.tasks.app.ui.component.RemainingTaskRow
+import net.opatry.tasks.app.ui.component.RemainingTaskRowTestTag.DEADLINE_CHIP
 import net.opatry.tasks.app.ui.component.RemainingTaskRowTestTag.DUE_DATE_CHIP
 import net.opatry.tasks.app.ui.component.RemainingTaskRowTestTag.MENU_ICON
 import net.opatry.tasks.app.ui.component.RemainingTaskRowTestTag.NOTES
@@ -66,13 +67,19 @@ import net.opatry.tasks.app.ui.component.TaskMenuTestTag.MOVE_TO_LIST
 import net.opatry.tasks.app.ui.component.TaskMenuTestTag.MOVE_TO_MENU
 import net.opatry.tasks.app.ui.component.TaskMenuTestTag.MOVE_TO_NEW_LIST
 import net.opatry.tasks.app.ui.component.TaskMenuTestTag.MOVE_TO_TOP
+import net.opatry.tasks.app.ui.component.TaskMenuTestTag.PICK_DEADLINE
 import net.opatry.tasks.app.ui.component.TaskMenuTestTag.PICK_DUE_DATE
+import net.opatry.tasks.app.ui.component.TaskMenuTestTag.RESET_DEADLINE
 import net.opatry.tasks.app.ui.component.TaskMenuTestTag.RESET_DUE_DATE
 import net.opatry.tasks.app.ui.component.TaskMenuTestTag.TASK_MENU
 import net.opatry.tasks.app.ui.component.TaskMenuTestTag.UNINDENT
 import net.opatry.tasks.resources.Res
+import net.opatry.tasks.resources.task_deadline_label
+import net.opatry.tasks.resources.task_due_date_label_today
+import net.opatry.tasks.resources.task_due_date_label_tomorrow
 import net.opatry.tasks.resources.task_due_date_label_weeks_ago
 import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -567,5 +574,59 @@ class RemainingTaskRowTest {
             .performClick()
 
         assertEquals(TaskAction.Delete(task), action, "Delete action should have been triggered")
+    }
+
+    @Test
+    fun when_task_has_both_dates_then_each_one_has_its_chip_and_its_action() = runComposeUiTest {
+        val taskList = createTaskList(remainingTaskCount = 1)
+        val task = taskList.allRemainingTasks.first().copy(
+            dueDate = today,
+            deadline = today.plus(1, DateTimeUnit.DAY),
+        )
+        val actions = mutableListOf<TaskAction>()
+        lateinit var dueTomorrow: String
+        lateinit var today: String
+        setContent {
+            today = stringResource(Res.string.task_due_date_label_today)
+            dueTomorrow = stringResource(Res.string.task_deadline_label, stringResource(Res.string.task_due_date_label_tomorrow).lowercase())
+            RemainingTaskRow(listOf(taskList), task, onAction = actions::add)
+        }
+
+        onNodeWithTag(DEADLINE_CHIP).assertTextEquals(dueTomorrow).performClick()
+        onNodeWithTag(DUE_DATE_CHIP).assertTextEquals(today).performClick()
+
+        assertEquals(listOf(TaskAction.PickDeadline(task), TaskAction.UpdateDueDate(task, DueDateUpdate.Pick)), actions)
+    }
+
+    @Test
+    fun when_task_has_no_deadline_then_its_menu_only_allows_to_set_one() = runComposeUiTest {
+        val taskList = createTaskList(remainingTaskCount = 1)
+        val task = taskList.allRemainingTasks.first().copy(deadline = null)
+        val actions = mutableListOf<TaskAction>()
+        setContent {
+            RemainingTaskRow(listOf(taskList), task, onAction = actions::add)
+        }
+
+        onNodeWithTag(DEADLINE_CHIP).assertDoesNotExist()
+        onNodeWithTag(MENU_ICON).performClick()
+        onNodeWithTag(RESET_DEADLINE).assertDoesNotExist()
+        onNodeWithTag(PICK_DEADLINE).performClick()
+
+        assertEquals(listOf<TaskAction>(TaskAction.PickDeadline(task)), actions)
+    }
+
+    @Test
+    fun when_task_has_a_deadline_then_its_menu_allows_to_remove_it() = runComposeUiTest {
+        val taskList = createTaskList(remainingTaskCount = 1)
+        val task = taskList.allRemainingTasks.first().copy(deadline = today)
+        val actions = mutableListOf<TaskAction>()
+        setContent {
+            RemainingTaskRow(listOf(taskList), task, onAction = actions::add)
+        }
+
+        onNodeWithTag(MENU_ICON).performClick()
+        onNodeWithTag(RESET_DEADLINE).performClick()
+
+        assertEquals(listOf<TaskAction>(TaskAction.ResetDeadline(task)), actions)
     }
 }

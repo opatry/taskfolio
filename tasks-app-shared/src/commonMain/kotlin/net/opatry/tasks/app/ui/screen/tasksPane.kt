@@ -198,6 +198,10 @@ fun TaskListDetail(
                     }
                 }
 
+                is TaskAction.PickDeadline -> open(TaskListDialog.PickDeadline(action.task.id.value))
+
+                is TaskAction.ResetDeadline -> viewModel.updateTaskDeadline(action.task.id, null)
+
                 is TaskAction.AddSubTask -> open(TaskListDialog.NewSubTask(action.task.id.value))
 
                 is TaskAction.Unindent -> {

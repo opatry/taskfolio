@@ -71,9 +71,13 @@ sealed interface TaskUIModel {
     val notes: String
     val position: TaskPosition
     val dueDate: LocalDate?
+    val deadline: LocalDate?
 
     val dateRange: DateRange
         get() = dueDate?.toDateRange() ?: DateRange.None
+
+    val deadlineRange: DateRange
+        get() = deadline?.toDateRange() ?: DateRange.None
 
     data class Todo(
         override val id: TaskId,
@@ -86,6 +90,7 @@ sealed interface TaskUIModel {
         val canUnindent: Boolean = false,
         val canIndent: Boolean = false,
         val canCreateSubTask: Boolean = false,
+        override val deadline: LocalDate? = null,
     ) : TaskUIModel
 
     data class Done(
@@ -95,5 +100,6 @@ sealed interface TaskUIModel {
         override val position: DoneTaskPosition = DoneTaskPosition.fromCompletionDate(Instant.fromEpochMilliseconds(0)),
         override val dueDate: LocalDate? = null,
         val completionDate: LocalDate,
+        override val deadline: LocalDate? = null,
     ) : TaskUIModel
 }

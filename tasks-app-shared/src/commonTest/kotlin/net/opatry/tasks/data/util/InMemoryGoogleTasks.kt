@@ -74,6 +74,14 @@ class InMemoryGoogleTasks(
     private var defaultTaskListId: String? = null
     private var revision = 0
 
+    /** The API doesn't tell which tasks are recurring, it only refuses their deadline. */
+    private val recurringTaskIds = mutableSetOf<String>()
+
+    /** As done from Google Tasks or Google Calendar, the API can't. */
+    fun makeRecurring(title: String) {
+        recurringTaskIds += storage.values.flatMap { it.tasks }.first { it.title == title }.id
+    }
+
     /** Ids of all the tasks and task lists ever created. */
     private val knownIds = mutableSetOf<String>()
 
@@ -233,6 +241,7 @@ class InMemoryGoogleTasks(
             title = task.title,
             notes = task.notes,
             dueDate = task.dueDate?.startOfDay(),
+            deadline = task.deadline,
             updatedDate = now,
             parent = parentTaskId,
         )
@@ -278,6 +287,9 @@ class InMemoryGoogleTasks(
         if (ifMatch != null && ifMatch != taskList.positioned(taskId).etag) {
             throw tasksApiException(412, "conditionNotMet", "Precondition Failed")
         }
+        if (taskId in recurringTaskIds && task.deadline.date != null) {
+            throw tasksApiException(400, "invalid", "Deadline isn't allowed on a recurring task")
+        }
         val initialTask = currentTask.let {
             if (it.isDeleted && !task.isDeleted) taskList.restore(it) else it
         }
@@ -285,6 +297,7 @@ class InMemoryGoogleTasks(
             title = task.title,
             notes = task.notes,
             dueDate = task.dueDate?.startOfDay(),
+            deadline = task.deadline,
             isDeleted = task.isDeleted,
         ).touched()
 

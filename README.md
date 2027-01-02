@@ -64,10 +64,6 @@ I do not aim to implement advanced features beyond what is supported by the Goog
 - no task recurrence
 - limited hierarchy (2 levels)
 
-## 🚧 Known Limitations
-
-- Task deadlines aren't supported ([#285](https://github.com/opatry/taskfolio/issues/285)).
-
 ## 🛠️ Tech stack
 
 - [Kotlin](https://kotlinlang.org/), [Multiplatform (aka KMP)](https://kotlinlang.org/docs/multiplatform.html) (currently Desktop & Android are supported)

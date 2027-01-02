@@ -36,11 +36,12 @@ import kotlin.time.Instant
 
 private val today = LocalDate(2027, 3, 1)
 
-private fun task(id: Long, dueDaysAgo: Int?, isCompleted: Boolean = false, parentTaskId: Long? = null) = TaskDataModel(
+private fun task(id: Long, dueDaysAgo: Int?, isCompleted: Boolean = false, parentTaskId: Long? = null, deadline: LocalDate? = null) = TaskDataModel(
     id = id,
     title = "task$id",
     isCompleted = isCompleted,
     dueDate = dueDaysAgo?.let { today.minus(DatePeriod(days = it)).atStartOfDayIn(TimeZone.UTC) },
+    deadline = deadline,
     lastUpdateDate = Instant.fromEpochMilliseconds(0),
     position = "00000000000000000000",
     indent = 0,
@@ -78,5 +79,16 @@ class StaleTasksTest {
         )
 
         assertEquals(listOf(5L, 6L, 7L), ids)
+    }
+
+    @Test
+    fun `an old task is left out until its deadline is over`() {
+        val ids = staleTaskIds(
+            task(1, dueDaysAgo = 40, deadline = LocalDate(2027, 2, 28)),
+            task(2, dueDaysAgo = 40, deadline = today),
+            task(3, dueDaysAgo = 40, deadline = LocalDate(2027, 4, 1)),
+        )
+
+        assertEquals(listOf(1L), ids)
     }
 }

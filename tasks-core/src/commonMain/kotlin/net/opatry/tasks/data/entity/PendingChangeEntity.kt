@@ -27,6 +27,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import kotlinx.datetime.LocalDate
 import kotlin.time.Instant
 
 /**
@@ -43,8 +44,8 @@ import kotlin.time.Instant
  * @property parentTaskLocalId For [Type.CreateTask] & [Type.MoveTask], `null` for a top level task.
  * @property previousTaskLocalId For [Type.MoveTask], `null` to put the task first.
  * @property destinationTaskListLocalId For [Type.MoveTask], `null` if the task stays in the same task list.
- * @property title New title of the task or task list, along with [notes] & [dueDate] for a task.
- * @property baseTitle Title before the change, along with [baseNotes] & [baseDueDate], to detect it was also changed remotely.
+ * @property title New title of the task or task list, along with [notes], [dueDate] & [deadline] for a task.
+ * @property baseTitle Title before the change, along with [baseNotes], [baseDueDate] & [baseDeadline], to detect it was also changed remotely.
  * @property isCompleted For [Type.SetTaskCompletion].
  * @property isAttempted For [Type.CreateTaskList] & [Type.CreateTask], it was already sent but the outcome is unknown.
  * It might exist remotely, with the exact same content.
@@ -100,12 +101,16 @@ data class PendingChangeEntity(
     val notes: String = "",
     @ColumnInfo(name = "due_date")
     val dueDate: Instant? = null,
+    @ColumnInfo(name = "deadline")
+    val deadline: LocalDate? = null,
     @ColumnInfo(name = "base_title", defaultValue = "")
     val baseTitle: String = "",
     @ColumnInfo(name = "base_notes", defaultValue = "")
     val baseNotes: String = "",
     @ColumnInfo(name = "base_due_date")
     val baseDueDate: Instant? = null,
+    @ColumnInfo(name = "base_deadline")
+    val baseDeadline: LocalDate? = null,
     @ColumnInfo(name = "is_completed", defaultValue = "0")
     val isCompleted: Boolean = false,
     @ColumnInfo(name = "is_attempted", defaultValue = "0")

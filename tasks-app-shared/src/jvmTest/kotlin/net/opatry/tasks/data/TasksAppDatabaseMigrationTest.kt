@@ -235,4 +235,25 @@ class TasksAppDatabaseMigrationTest {
             assertEquals(listOf("1", "9"), connection.queryAll("SELECT local_id FROM task_list ORDER BY local_id").flatten())
         }
     }
+
+    @Test
+    fun `migration from 8 to 9 keeps tasks and changes to send, without any deadline`() {
+        migrationTestHelper.createDatabase(8).use { connection ->
+            connection.execSQL(
+                "INSERT INTO task (local_id, parent_list_local_id, title, update_date, is_completed, position) VALUES (1, 1, 'task', '', 0, '')"
+            )
+            connection.execSQL(
+                "INSERT INTO pending_change (account_id, type, date, task_list_local_id, title, task_local_id) " +
+                        "VALUES (1, 'EditTask', '', 1, 'edited', 1)"
+            )
+        }
+
+        migrationTestHelper.runMigrationsAndValidate(9).use { connection ->
+            assertEquals(listOf(listOf("task", null)), connection.queryAll("SELECT title, deadline FROM task"))
+            assertEquals(
+                listOf(listOf("edited", null, null)),
+                connection.queryAll("SELECT title, deadline, base_deadline FROM pending_change"),
+            )
+        }
+    }
 }

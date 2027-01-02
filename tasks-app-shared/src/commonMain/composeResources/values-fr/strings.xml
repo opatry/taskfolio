@@ -89,6 +89,7 @@
     <string name="task_list_pane_delete_task_icon_content_desc">Supprimer la tâche</string>
     <string name="task_list_pane_task_options_icon_content_desc">Options de la tâche</string>
     <string name="task_event_error_sync_change_rejected">Google Tasks a refusé une modification</string>
+    <string name="task_event_error_sync_deadline_rejected">Google Tasks n'accepte pas de date limite sur cette tâche, peut-être récurrente. La date limite a été retirée.</string>
     <string name="task_event_error_sync_change_delayed">Certaines modifications ne peuvent pas être synchronisées pour le moment, une nouvelle tentative aura lieu plus tard</string>
     <string name="task_event_error_task_create">Une erreur est survenue lors de la création de la tâche</string>
     <string name="task_event_error_task_create_child">Une erreur est survenue lors de la création de la sous-tâche</string>
@@ -120,8 +121,12 @@
     <string name="task_due_date_label_past">Passée</string>
     <string name="task_due_date_label_no_date">Sans date</string>
     <string name="task_due_date_update_cta">Mettre à jour</string>
-    <string name="task_due_date_set">Définir la date d'échéance</string>
-    <string name="task_due_date_reset">Supprimer la date d'échéance</string>
+    <string name="task_due_date_set">Définir la date prévue</string>
+    <string name="task_due_date_reset">Supprimer la date prévue</string>
+    <string name="task_deadline_label">Limite : %1$s</string>
+    <string name="task_deadline_label_no_deadline">Sans date limite</string>
+    <string name="task_deadline_set">Définir la date limite</string>
+    <string name="task_deadline_reset">Supprimer la date limite</string>
 
     <string name="task_editor_sheet_edit_title">Modifier la tâche</string>
     <string name="task_editor_sheet_new_task_title">Nouvelle tâche</string>
@@ -136,7 +141,8 @@
 
     <string name="task_list_menu_sort_by">Trier par</string>
     <string name="task_list_menu_sort_manual">Manuel</string>
-    <string name="task_list_menu_sort_due_date">Date d'échéance</string>
+    <string name="task_list_menu_sort_due_date">Date prévue</string>
+    <string name="task_list_menu_sort_deadline">Date limite</string>
     <string name="task_list_menu_sort_title">Titre</string>
     <string name="task_list_menu_rename">Renommer</string>
     <string name="task_list_menu_clear_all_completed_tasks">Effacer toutes les tâches terminées</string>
@@ -189,8 +195,8 @@
     <string name="task_list_pane_cleanup_action">Marquer terminées</string>
     <string name="task_list_pane_cleanup_later">Plus tard</string>
     <plurals name="task_list_pane_cleanup_description">
-        <item quantity="one">%1$d tâche à faire est échue depuis plus de 30 jours</item>
-        <item quantity="other">%1$d tâches à faire sont échues depuis plus de 30 jours</item>
+        <item quantity="one">%1$d tâche à faire était prévue il y a plus de 30 jours</item>
+        <item quantity="other">%1$d tâches à faire étaient prévues il y a plus de 30 jours</item>
     </plurals>
     <plurals name="task_list_pane_cleanup_done_snackbar">
         <item quantity="one">%1$d tâche marquée comme terminée</item>

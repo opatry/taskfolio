@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDate
 import kotlinx.serialization.SerializationException
 import net.opatry.google.tasks.TasksApiException
 import net.opatry.google.tasks.listAll
@@ -141,7 +142,7 @@ internal class AccountSynchronizer(
 
     /**
      * ETag of task lists when their tasks were last fetched, by local id. Tasks have to be fetched when it's missing.
-     * It changes along with tasks, except when only their title, notes or due date are edited.
+     * It changes along with tasks, except when only their title, notes or dates are edited.
      */
     private val fetchedETags = mutableMapOf<Long, String>()
 
@@ -471,7 +472,14 @@ internal class AccountSynchronizer(
 
         val editions = changes.filter { it.type == Type.EditTask && it.taskLocalId == change.taskLocalId }
         val content = editions.lastOrNull() ?: change
-        val task = validate { Task(title = content.title, notes = content.notes, dueDate = content.dueDate) }
+        val task = validate {
+            Task(
+                title = content.title,
+                notes = content.notes,
+                dueDate = content.dueDate,
+                deadline = content.deadline.toDeadline(),
+            )
+        }
         // keep what is sent, it's needed to recognize it later
         transactionRunner.runInTransaction {
             pendingChangeDao.update(
@@ -479,6 +487,7 @@ internal class AccountSynchronizer(
                     title = content.title,
                     notes = content.notes,
                     dueDate = content.dueDate,
+                    deadline = content.deadline,
                     isAttempted = true,
                     isRejected = false,
                 )
@@ -520,6 +529,7 @@ internal class AccountSynchronizer(
     private fun Task.isCreatedBy(change: PendingChangeEntity) = title.trim() == change.title.trim()
             && notes.orEmpty().trim() == change.notes.trim()
             && dueDate == change.dueDate
+            && deadline.toLocalDate() == change.deadline
 
     private suspend fun insertTopLevelOnRejection(taskListRemoteId: String, task: Task, parentTaskRemoteId: String?): Task = try {
         tasksApi.insert(taskListRemoteId, task, parentTaskRemoteId)
@@ -530,16 +540,53 @@ internal class AccountSynchronizer(
 
     private suspend fun sendTaskEdition(change: PendingChangeEntity, changes: List<PendingChangeEntity>) {
         val editions = changes.filter { it.type == Type.EditTask && it.taskLocalId == change.taskLocalId }
-        updateRemoteTask(editions) { remoteTask ->
-            val lastEdition = editions.last()
-            fun hasContent(title: String, notes: String, dueDate: Instant?) =
-                remoteTask.title == title && remoteTask.notes.orEmpty() == notes && remoteTask.dueDate == dueDate
+        val lastEdition = editions.last()
+        // otherwise, the remote one is kept: it's unknown to changes made before deadlines were supported
+        val isDeadlineEdited = lastEdition.deadline != change.baseDeadline
 
-            val isEditedRemotely = !hasContent(change.baseTitle, change.baseNotes, change.baseDueDate)
-            when {
-                hasContent(lastEdition.title, lastEdition.notes, lastEdition.dueDate) -> null
+        fun edit(remoteTask: Task): Task? {
+            fun hasContent(title: String, notes: String, dueDate: Instant?, deadline: LocalDate?) = remoteTask.title == title
+                    && remoteTask.notes.orEmpty() == notes
+                    && remoteTask.dueDate == dueDate
+                    && (!isDeadlineEdited || remoteTask.deadline.toLocalDate() == deadline)
+
+            val isEditedRemotely = !hasContent(change.baseTitle, change.baseNotes, change.baseDueDate, change.baseDeadline)
+            return when {
+                hasContent(lastEdition.title, lastEdition.notes, lastEdition.dueDate, lastEdition.deadline) -> null
                 isEditedRemotely && remoteTask.updatedDate > lastEdition.date -> null
-                else -> remoteTask.copy(title = lastEdition.title, notes = lastEdition.notes, dueDate = lastEdition.dueDate)
+                else -> remoteTask.copy(
+                    title = lastEdition.title,
+                    notes = lastEdition.notes,
+                    dueDate = lastEdition.dueDate,
+                    deadline = if (isDeadlineEdited) lastEdition.deadline.toDeadline() else remoteTask.deadline,
+                )
+            }
+        }
+
+        try {
+            updateRemoteTask(editions, ::edit)
+        } catch (e: TasksApiException) {
+            val mightBeDeadline = e.isRejection && e.errorResponse.error.code != 404 && isDeadlineEdited && lastEdition.deadline != null
+            if (!mightBeDeadline) throw e
+            // recurring tasks can't have any, and nothing tells which ones are: if all the rest is accepted, that was it
+            updateRemoteTask(editions) { remoteTask ->
+                edit(remoteTask)
+                    ?.copy(deadline = remoteTask.deadline)
+                    ?.takeIf {
+                        it.title != remoteTask.title || it.notes.orEmpty() != remoteTask.notes.orEmpty() || it.dueDate != remoteTask.dueDate
+                    }
+            }
+            dropDeadline(lastEdition, change.baseDeadline)
+            onIssue(SyncIssue.DeadlineRejected)
+        }
+    }
+
+    /** The local task isn't replaced by the remote one as long as there are other changes to send. */
+    private suspend fun dropDeadline(edition: PendingChangeEntity, initialDeadline: LocalDate?) {
+        transactionRunner.runInTransaction {
+            val taskEntity = edition.taskLocalId?.let { taskDao.getById(it) }
+            if (taskEntity != null && taskEntity.deadline == edition.deadline) {
+                taskDao.upsert(taskEntity.copy(deadline = initialDeadline))
             }
         }
     }

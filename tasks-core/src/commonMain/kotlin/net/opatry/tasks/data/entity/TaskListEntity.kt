@@ -62,6 +62,7 @@ data class TaskListEntity(
     enum class Sorting {
         UserDefined,
         DueDate,
+        Deadline,
         Title,
     }
 }

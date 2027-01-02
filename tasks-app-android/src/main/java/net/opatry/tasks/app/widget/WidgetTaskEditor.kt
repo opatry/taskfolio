@@ -77,6 +77,7 @@ class WidgetTaskEditor(
         title: String,
         notes: String,
         dueDate: LocalDate?,
+        deadline: LocalDate?,
         onError: () -> Unit,
     ): Job = scope.launch {
         try {
@@ -85,6 +86,7 @@ class WidgetTaskEditor(
                 title = title,
                 notes = notes,
                 dueDate = dueDate?.atStartOfDayIn(TimeZone.UTC),
+                deadline = deadline,
             )
         } catch (e: CancellationException) {
             throw e
