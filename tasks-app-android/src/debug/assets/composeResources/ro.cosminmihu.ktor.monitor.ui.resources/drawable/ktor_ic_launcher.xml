@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright (c) 2027 Olivier Patry
+
+  Permission is hereby granted, free of charge, to any person obtaining
+  a copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the Software
+  is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+  EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+  OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+  IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+  CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+  TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE
+  OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+  -->
+
+<vector xmlns:aapt="http://schemas.android.com/aapt" xmlns:android="http://schemas.android.com/apk/res/android" android:autoMirrored="true" android:height="96dp" android:viewportHeight="500" android:viewportWidth="500" android:width="96dp">
+    <path android:pathData="M0,166.66L166.67,0L500,333.33L333.33,500L0,166.66Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:endX="322.92" android:endY="489.58" android:startX="10.42" android:startY="177.08" android:type="linear">
+                <item android:color="#FF6B57FF" android:offset="0"/>
+                <item android:color="#FFFF45ED" android:offset="0.5"/>
+                <item android:color="#FFDD1265" android:offset="1"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#27282C" android:pathData="M333.33,166.66L166.67,166.66L166.67,333.33L333.33,333.33L333.33,166.66Z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M222.66,298.29L175.01,250.81L222.83,203L238.26,218.26L206.04,250.65L238.26,282.69L222.66,298.29ZM277.25,298.46L261.82,283.03L294.04,250.81L261.82,218.6L277.25,203.34L324.89,250.81L277.25,298.46Z"/>
+  <group android:scaleX="3.194" android:scaleY="3.194" android:translateX="197.5" android:translateY="-42.5">
+    <clip-path android:pathData="M18,54a36,36 0,1,0 72,0a36,36 0,1,0 -72,0Z" />
+  <path
+      android:fillColor="#FF81FFDE"
+      android:pathData="M0,0H108V108H0Z" />
+  <path
+      android:fillColor="#1AFFFFFF"
+      android:pathData="M45.36,50.4L0,37.24L0,0L71.3,0Z" />
+  <path
+      android:fillColor="#29023232"
+      android:pathData="M45.36,50.4L71.3,0L108,0L108,43.32Z" />
+  <path
+      android:fillColor="#2BFFFFFF"
+      android:pathData="M45.36,50.4L108,43.32L108,108L74.69,108Z" />
+  <path
+      android:fillColor="#0DFFFFFF"
+      android:pathData="M45.36,50.4L74.69,108L26.51,108Z" />
+  <path
+      android:fillColor="#1A023232"
+      android:pathData="M45.36,50.4L26.51,108L0,108L0,37.24Z" />
+  <path
+      android:fillColor="#FF04594C"
+      android:pathData="M75.44,45.6A23.03,23.03 0,1,1 67.95,35.67L63.54,40.08A16.87,16.87 0,1,0 70.51,50.53Z" />
+  <path
+      android:fillColor="#FF012B2B"
+      android:pathData="M51.49,65.2L40.77,54.48L45.13,50.12L51.49,56.48L72.85,35.12L77.21,39.48Z" />
+  </group>
+</vector>
