@@ -179,14 +179,11 @@
     <string name="credits_screen_title">Crédits</string>
     <string name="credits_screen_license_unknown_authors">Auteurs inconnus</string>
     <string name="task_list_pane_cleanup_title">Faire le ménage dans les anciennes tâches ?</string>
+    <string name="task_list_pane_cleanup_action">Marquer terminées</string>
     <string name="task_list_pane_cleanup_later">Plus tard</string>
     <plurals name="task_list_pane_cleanup_description">
         <item quantity="one">%1$d tâche à faire est échue depuis plus de 30 jours</item>
         <item quantity="other">%1$d tâches à faire sont échues depuis plus de 30 jours</item>
-    </plurals>
-    <plurals name="task_list_pane_cleanup_action">
-        <item quantity="one">Marquer %1$d tâche comme terminée</item>
-        <item quantity="other">Marquer %1$d tâches comme terminées</item>
     </plurals>
     <plurals name="task_list_pane_cleanup_done_snackbar">
         <item quantity="one">%1$d tâche marquée comme terminée</item>

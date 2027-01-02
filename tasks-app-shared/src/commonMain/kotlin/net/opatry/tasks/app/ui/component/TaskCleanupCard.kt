@@ -22,13 +22,15 @@
 
 package net.opatry.tasks.app.ui.component
 
-import CircleCheck
+import BroomSparkles
 import LucideIcons
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -52,6 +54,8 @@ import org.jetbrains.compose.resources.stringResource
 
 const val TASK_CLEANUP_CARD = "TASK_CLEANUP_CARD"
 
+private val CardMaxWidth = 480.dp
+
 @Composable
 fun TaskCleanupCard(
     taskCount: Int,
@@ -59,28 +63,38 @@ fun TaskCleanupCard(
     onSnooze: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Card(
-        modifier = modifier.fillMaxWidth().testTag(TASK_CLEANUP_CARD),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-    ) {
-        Row(Modifier.padding(start = 16.dp, top = 16.dp, end = 8.dp, bottom = 8.dp)) {
-            Icon(LucideIcons.CircleCheck, null)
-            Column(
-                modifier = Modifier.padding(start = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Card(
+            modifier = Modifier
+                .widthIn(max = CardMaxWidth)
+                .fillMaxWidth()
+                .testTag(TASK_CLEANUP_CARD),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+        ) {
+            Row(Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp)) {
+                Icon(LucideIcons.BroomSparkles, null)
+                Column(
+                    modifier = Modifier.padding(start = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(stringResource(Res.string.task_list_pane_cleanup_title), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        pluralStringResource(Res.plurals.task_list_pane_cleanup_description, taskCount, taskCount),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
             ) {
-                Text(stringResource(Res.string.task_list_pane_cleanup_title), style = MaterialTheme.typography.titleMedium)
-                Text(
-                    pluralStringResource(Res.plurals.task_list_pane_cleanup_description, taskCount, taskCount),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
-                    TextButton(onClick = onCleanUp) {
-                        Text(pluralStringResource(Res.plurals.task_list_pane_cleanup_action, taskCount, taskCount))
-                    }
-                    TextButton(onClick = onSnooze) {
-                        Text(stringResource(Res.string.task_list_pane_cleanup_later))
-                    }
+                TextButton(onClick = onSnooze) {
+                    Text(stringResource(Res.string.task_list_pane_cleanup_later))
+                }
+                TextButton(onClick = onCleanUp) {
+                    Text(stringResource(Res.string.task_list_pane_cleanup_action))
                 }
             }
         }

@@ -182,14 +182,11 @@
     <string name="credits_screen_title">Credits</string>
     <string name="credits_screen_license_unknown_authors">Unknown authors</string>
     <string name="task_list_pane_cleanup_title">Clean up old tasks?</string>
-    <string name="task_list_pane_cleanup_later">Maybe later</string>
+    <string name="task_list_pane_cleanup_action">Mark completed</string>
+    <string name="task_list_pane_cleanup_later">Later</string>
     <plurals name="task_list_pane_cleanup_description">
         <item quantity="one">%1$d uncompleted task is due more than 30 days ago</item>
         <item quantity="other">%1$d uncompleted tasks are due more than 30 days ago</item>
-    </plurals>
-    <plurals name="task_list_pane_cleanup_action">
-        <item quantity="one">Mark %1$d task completed</item>
-        <item quantity="other">Mark %1$d tasks completed</item>
     </plurals>
     <plurals name="task_list_pane_cleanup_done_snackbar">
         <item quantity="one">%1$d task marked completed</item>
