@@ -149,6 +149,7 @@ dependencies {
 
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.browser)
+    implementation(libs.androidx.splashscreen)
 
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.glance.material3)

@@ -43,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -55,6 +56,7 @@ import net.opatry.tasks.app.presentation.TaskListsViewModel
 import net.opatry.tasks.app.presentation.ThemeViewModel
 import net.opatry.tasks.app.presentation.UserState
 import net.opatry.tasks.app.presentation.UserViewModel
+import net.opatry.tasks.app.splash.fadeOut
 import net.opatry.tasks.app.ui.ReviewPrompt
 import net.opatry.tasks.app.ui.TasksApp
 import net.opatry.tasks.app.ui.component.AuthorizeGoogleTasksButton
@@ -75,24 +77,42 @@ import org.koin.compose.viewmodel.koinViewModel
 // not the current application id, debug builds aren't on Google Play
 private const val PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=net.opatry.tasks.app"
 
+/** The animation of the splash screen is only worth a wait when the app starts, not each time its activity does. */
+private var isFirstLaunch = true
+
 class MainActivity : AppCompatActivity() {
     private val homeScreenWidget: HomeScreenWidget by inject()
 
     /** A task to open, asked by the widget, consumed once its task list is opened. */
     private var pendingOpenTask by mutableStateOf<OpenTaskRequest?>(null)
 
+    /** The splash screen still covers the app, which is ready. */
+    private var isSplashScreenLeaving by mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
 
         enableEdgeToEdge()
 
         pendingOpenTask = intent.toOpenTaskRequest()
 
+        var isUserStateKnown = false
+        splashScreen.setKeepOnScreenCondition { !isUserStateKnown }
+        val waitForAnimation = isFirstLaunch && pendingOpenTask == null
+        isFirstLaunch = false
+        splashScreen.setOnExitAnimationListener { splashScreenView ->
+            isSplashScreenLeaving = true
+            splashScreenView.fadeOut(waitForAnimation) { isSplashScreenLeaving = false }
+        }
+
         setContent {
             val uriHandler = remember { AndroidUriHandler(this) }
             CompositionLocalProvider(LocalUriHandler provides uriHandler) {
                 val userViewModel = koinViewModel<UserViewModel>()
                 val userState by userViewModel.state.collectAsStateWithLifecycle(null)
+
+                SideEffect { isUserStateKnown = userState != null }
 
                 if (userState == null) {
                     LaunchedEffect(userState) {
@@ -107,11 +127,12 @@ class MainActivity : AppCompatActivity() {
                 val themeViewModel = koinViewModel<ThemeViewModel>()
                 val themeMode by themeViewModel.themeMode.collectAsStateWithLifecycle()
                 val darkTheme = themeMode.isDark()
-                // system bar icons follow the theme in use, not the system one
+                // system bar icons follow the theme in use, not the system one, once the dark splash screen is gone
+                val darkBackground = isSplashScreenLeaving || darkTheme
                 SideEffect {
                     WindowCompat.getInsetsController(window, window.decorView).apply {
-                        isAppearanceLightStatusBars = !darkTheme
-                        isAppearanceLightNavigationBars = !darkTheme
+                        isAppearanceLightStatusBars = !darkBackground
+                        isAppearanceLightNavigationBars = !darkBackground
                     }
                 }
 

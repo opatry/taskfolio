@@ -1,0 +1,309 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/icons/generate.mjs -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+  <aapt:attr name="android:drawable">
+    <vector android:width="288dp"
+        android:height="288dp"
+        android:viewportWidth="108"
+        android:viewportHeight="108">
+      <group>
+        <clip-path android:pathData="M54,18A36,36 0,1,1 54,90A36,36 0,1,1 54,18Z" />
+        <group
+            android:name="piece0"
+            android:pivotX="45.36"
+            android:pivotY="50.4"
+            android:rotation="-17"
+            android:translateX="-21.35"
+            android:translateY="-49.6">
+          <path
+              android:fillColor="#FF8EFFE1"
+              android:pathData="M45.36,50.4L-146.72,-5.33L136.89,-127.43Z" />
+        </group>
+        <group
+            android:name="piece1"
+            android:pivotX="45.36"
+            android:pivotY="50.4"
+            android:rotation="17"
+            android:translateX="44.45"
+            android:translateY="-30.67">
+          <path
+              android:fillColor="#FF6DDEC2"
+              android:pathData="M45.36,50.4L136.89,-127.43L244.09,27.94Z" />
+        </group>
+        <group
+            android:name="piece2"
+            android:pivotX="45.36"
+            android:pivotY="50.4"
+            android:rotation="-17"
+            android:translateX="47.55"
+            android:translateY="25.59">
+          <path
+              android:fillColor="#FF96FFE4"
+              android:pathData="M45.36,50.4L244.09,27.94L136.11,228.62Z" />
+        </group>
+        <group
+            android:name="piece3"
+            android:pivotX="45.36"
+            android:pivotY="50.4"
+            android:rotation="17"
+            android:translateX="4.17"
+            android:translateY="53.84">
+          <path
+              android:fillColor="#FF87FFE0"
+              android:pathData="M45.36,50.4L136.11,228.62L-16.85,240.48Z" />
+        </group>
+        <group
+            android:name="piece4"
+            android:pivotX="45.36"
+            android:pivotY="50.4"
+            android:rotation="-17"
+            android:translateX="-47.75"
+            android:translateY="25.23">
+          <path
+              android:fillColor="#FF74EBCD"
+              android:pathData="M45.36,50.4L-16.85,240.48L-146.72,-5.33Z" />
+        </group>
+      </group>
+      <group
+          android:name="symbol"
+          android:pivotX="54"
+          android:pivotY="54">
+        <group>
+          <clip-path android:pathData="M75.44,45.6A23.03,23.03 0,1,1 67.95,35.67L63.54,40.08A16.87,16.87 0,1,0 70.51,50.53Z" />
+          <path
+              android:name="ring"
+              android:pathData="M70.92,43.43A19.95,19.95 0,1,1 67.86,39.65"
+              android:strokeColor="#FF04594C"
+              android:strokeWidth="9"
+              android:trimPathEnd="0" />
+        </group>
+        <group>
+          <clip-path android:pathData="M51.49,65.2L40.77,54.48L45.13,50.12L51.49,56.48L72.85,35.12L77.21,39.48Z" />
+          <path
+              android:name="check"
+              android:pathData="M42.95,52.3L51.49,60.84L75.03,37.3"
+              android:strokeColor="#FF012B2B"
+              android:strokeWidth="9"
+              android:trimPathEnd="0" />
+        </group>
+      </group>
+    </vector>
+  </aapt:attr>
+  <target android:name="piece0">
+    <aapt:attr name="android:animation">
+      <set>
+        <objectAnimator
+            android:duration="272"
+            android:interpolator="@android:interpolator/decelerate_cubic"
+            android:propertyName="translateX"
+            android:startOffset="0"
+            android:valueFrom="-21.35"
+            android:valueTo="0"
+            android:valueType="floatType" />
+        <objectAnimator
+            android:duration="272"
+            android:interpolator="@android:interpolator/decelerate_cubic"
+            android:propertyName="translateY"
+            android:startOffset="0"
+            android:valueFrom="-49.6"
+            android:valueTo="0"
+            android:valueType="floatType" />
+        <objectAnimator
+            android:duration="272"
+            android:interpolator="@android:interpolator/decelerate_cubic"
+            android:propertyName="rotation"
+            android:startOffset="0"
+            android:valueFrom="-17"
+            android:valueTo="0"
+            android:valueType="floatType" />
+      </set>
+    </aapt:attr>
+  </target>
+  <target android:name="piece1">
+    <aapt:attr name="android:animation">
+      <set>
+        <objectAnimator
+            android:duration="272"
+            android:interpolator="@android:interpolator/decelerate_cubic"
+            android:propertyName="translateX"
+            android:startOffset="32"
+            android:valueFrom="44.45"
+            android:valueTo="0"
+            android:valueType="floatType" />
+        <objectAnimator
+            android:duration="272"
+            android:interpolator="@android:interpolator/decelerate_cubic"
+            android:propertyName="translateY"
+            android:startOffset="32"
+            android:valueFrom="-30.67"
+            android:valueTo="0"
+            android:valueType="floatType" />
+        <objectAnimator
+            android:duration="272"
+            android:interpolator="@android:interpolator/decelerate_cubic"
+            android:propertyName="rotation"
+            android:startOffset="32"
+            android:valueFrom="17"
+            android:valueTo="0"
+            android:valueType="floatType" />
+      </set>
+    </aapt:attr>
+  </target>
+  <target android:name="piece2">
+    <aapt:attr name="android:animation">
+      <set>
+        <objectAnimator
+            android:duration="272"
+            android:interpolator="@android:interpolator/decelerate_cubic"
+            android:propertyName="translateX"
+            android:startOffset="64"
+            android:valueFrom="47.55"
+            android:valueTo="0"
+            android:valueType="floatType" />
+        <objectAnimator
+            android:duration="272"
+            android:interpolator="@android:interpolator/decelerate_cubic"
+            android:propertyName="translateY"
+            android:startOffset="64"
+            android:valueFrom="25.59"
+            android:valueTo="0"
+            android:valueType="floatType" />
+        <objectAnimator
+            android:duration="272"
+            android:interpolator="@android:interpolator/decelerate_cubic"
+            android:propertyName="rotation"
+            android:startOffset="64"
+            android:valueFrom="-17"
+            android:valueTo="0"
+            android:valueType="floatType" />
+      </set>
+    </aapt:attr>
+  </target>
+  <target android:name="piece3">
+    <aapt:attr name="android:animation">
+      <set>
+        <objectAnimator
+            android:duration="272"
+            android:interpolator="@android:interpolator/decelerate_cubic"
+            android:propertyName="translateX"
+            android:startOffset="96"
+            android:valueFrom="4.17"
+            android:valueTo="0"
+            android:valueType="floatType" />
+        <objectAnimator
+            android:duration="272"
+            android:interpolator="@android:interpolator/decelerate_cubic"
+            android:propertyName="translateY"
+            android:startOffset="96"
+            android:valueFrom="53.84"
+            android:valueTo="0"
+            android:valueType="floatType" />
+        <objectAnimator
+            android:duration="272"
+            android:interpolator="@android:interpolator/decelerate_cubic"
+            android:propertyName="rotation"
+            android:startOffset="96"
+            android:valueFrom="17"
+            android:valueTo="0"
+            android:valueType="floatType" />
+      </set>
+    </aapt:attr>
+  </target>
+  <target android:name="piece4">
+    <aapt:attr name="android:animation">
+      <set>
+        <objectAnimator
+            android:duration="272"
+            android:interpolator="@android:interpolator/decelerate_cubic"
+            android:propertyName="translateX"
+            android:startOffset="128"
+            android:valueFrom="-47.75"
+            android:valueTo="0"
+            android:valueType="floatType" />
+        <objectAnimator
+            android:duration="272"
+            android:interpolator="@android:interpolator/decelerate_cubic"
+            android:propertyName="translateY"
+            android:startOffset="128"
+            android:valueFrom="25.23"
+            android:valueTo="0"
+            android:valueType="floatType" />
+        <objectAnimator
+            android:duration="272"
+            android:interpolator="@android:interpolator/decelerate_cubic"
+            android:propertyName="rotation"
+            android:startOffset="128"
+            android:valueFrom="-17"
+            android:valueTo="0"
+            android:valueType="floatType" />
+      </set>
+    </aapt:attr>
+  </target>
+  <target android:name="ring">
+    <aapt:attr name="android:animation">
+      <set>
+        <objectAnimator
+            android:duration="300"
+            android:interpolator="@android:interpolator/fast_out_slow_in"
+            android:propertyName="trimPathEnd"
+            android:startOffset="340"
+            android:valueFrom="0"
+            android:valueTo="1"
+            android:valueType="floatType" />
+      </set>
+    </aapt:attr>
+  </target>
+  <target android:name="check">
+    <aapt:attr name="android:animation">
+      <set>
+        <objectAnimator
+            android:duration="200"
+            android:interpolator="@android:interpolator/fast_out_slow_in"
+            android:propertyName="trimPathEnd"
+            android:startOffset="580"
+            android:valueFrom="0"
+            android:valueTo="1"
+            android:valueType="floatType" />
+      </set>
+    </aapt:attr>
+  </target>
+  <target android:name="symbol">
+    <aapt:attr name="android:animation">
+      <set>
+        <objectAnimator
+            android:duration="65"
+            android:interpolator="@android:interpolator/decelerate_quad"
+            android:propertyName="scaleX"
+            android:startOffset="770"
+            android:valueFrom="1"
+            android:valueTo="1.07"
+            android:valueType="floatType" />
+        <objectAnimator
+            android:duration="65"
+            android:interpolator="@android:interpolator/accelerate_quad"
+            android:propertyName="scaleX"
+            android:startOffset="835"
+            android:valueFrom="1.07"
+            android:valueTo="1"
+            android:valueType="floatType" />
+        <objectAnimator
+            android:duration="65"
+            android:interpolator="@android:interpolator/decelerate_quad"
+            android:propertyName="scaleY"
+            android:startOffset="770"
+            android:valueFrom="1"
+            android:valueTo="1.07"
+            android:valueType="floatType" />
+        <objectAnimator
+            android:duration="65"
+            android:interpolator="@android:interpolator/accelerate_quad"
+            android:propertyName="scaleY"
+            android:startOffset="835"
+            android:valueFrom="1.07"
+            android:valueTo="1"
+            android:valueType="floatType" />
+      </set>
+    </aapt:attr>
+  </target>
+</animated-vector>
