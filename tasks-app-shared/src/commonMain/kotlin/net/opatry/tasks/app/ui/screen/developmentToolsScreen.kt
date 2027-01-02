@@ -72,6 +72,7 @@ import net.opatry.tasks.app.development.TasksEndpointFamily
 import net.opatry.tasks.app.presentation.DevelopmentViewModel
 import net.opatry.tasks.app.ui.component.AppDropdownMenu
 import net.opatry.tasks.app.ui.component.AppListItem
+import net.opatry.tasks.app.ui.component.RowsInset
 import androidx.compose.material3.DropdownMenuItem
 
 private val indentDepths = listOf(2, 3, 5)
@@ -83,7 +84,7 @@ internal fun DevelopmentToolsContent(viewModel: DevelopmentViewModel, modifier: 
     val isBusy by viewModel.isBusy.collectAsStateWithLifecycle()
     val taskLists by viewModel.taskLists.collectAsStateWithLifecycle(emptyList())
 
-    Column(modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+    Column(modifier.verticalScroll(rememberScrollState()).padding(start = RowsInset, end = RowsInset, bottom = 16.dp)) {
         if (isBusy) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
         }

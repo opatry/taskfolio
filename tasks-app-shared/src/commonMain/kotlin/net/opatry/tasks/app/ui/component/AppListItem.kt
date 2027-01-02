@@ -42,6 +42,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import net.opatry.tasks.app.ui.tooling.TaskfolioThemedPreview
 
+/** Keeps rows away from the side edges of their pane: to apply on the container of any [AppListItem]. */
+val RowsInset = 8.dp
+
 /** The shape of every row of the app, which its hover, press and selection follow. */
 private val RowShape: Shape
     @Composable

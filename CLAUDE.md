@@ -69,5 +69,6 @@ Work starts in a git worktree under `.claude/worktrees/` on its own branch, not 
 ## Rules and conventions
 
 - Kotlin conventions are in `.claude/rules/kotlin.md`, loaded for `*.kt` files.
+- Compose UI conventions are in `.claude/rules/compose.md`, loaded for UI files.
 - `CONTRIBUTING.md`: commit message pattern, PR with explanation, regression test for each bug fix.
 - Copyright years in `LICENSE` and `README.md` are kept in step with the current year.

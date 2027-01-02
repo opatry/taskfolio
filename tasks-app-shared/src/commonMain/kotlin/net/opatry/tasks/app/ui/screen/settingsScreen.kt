@@ -106,6 +106,7 @@ import net.opatry.tasks.app.presentation.AppLanguage
 import net.opatry.tasks.app.presentation.CreditsGroup
 import net.opatry.tasks.app.presentation.DevelopmentViewModel
 import net.opatry.tasks.app.ui.component.FakeRemoteErrorsBanner
+import net.opatry.tasks.app.ui.component.RowsInset
 import net.opatry.tasks.app.presentation.ThemeMode
 import net.opatry.tasks.app.ui.component.AppAnimatedContent
 import net.opatry.tasks.app.ui.component.AppDropdownMenu
@@ -347,7 +348,7 @@ private fun SettingsScreenContent(
     val uriHandler = LocalUriHandler.current
 
     // rows keep away from the edges, as their rounded shape shows once hovered or selected
-    LazyColumn(state = listState, contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 8.dp)) {
+    LazyColumn(state = listState, contentPadding = PaddingValues(start = RowsInset, end = RowsInset, bottom = 8.dp)) {
         item(key = "header_account") {
             Box(Modifier.fillMaxWidth().animateItem()) {
                 SettingsSectionHeader(stringResource(Res.string.settings_section_account), first = true)

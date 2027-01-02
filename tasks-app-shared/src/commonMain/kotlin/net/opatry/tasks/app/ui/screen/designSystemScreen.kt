@@ -58,16 +58,25 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import net.opatry.tasks.app.ui.component.AppListItem
 import net.opatry.tasks.app.ui.component.Banner
+import net.opatry.tasks.app.ui.component.RowsInset
 
 /** The building blocks of the app, as they look with the current theme. Debug builds only, not translated. */
 @Composable
 internal fun DesignSystemContent(modifier: Modifier = Modifier) {
-    Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Colors()
-        Typography()
-        Controls()
+    Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal = RowsInset, vertical = 8.dp)) {
+        Section {
+            Colors()
+            Typography()
+            Controls()
+        }
         Feedback()
     }
+}
+
+/** Aligns content which isn't a row with the content of the rows. */
+@Composable
+private fun Section(content: @Composable () -> Unit) {
+    Column(Modifier.padding(horizontal = RowsInset)) { content() }
 }
 
 @Composable
@@ -153,15 +162,19 @@ private fun Controls() {
 
 @Composable
 private fun Feedback() {
-    Title("List item")
+    Section { Title("List item") }
     AppListItem(
         onClick = {},
         leadingContent = { Icon(LucideIcons.CircleCheck, null) },
         headlineContent = { Text("Headline") },
         supportingContent = { Text("Supporting text") },
     )
-    Title("Banner")
+    Section {
+        Title("Banner")
+    }
     Banner(message = "Banner message", icon = LucideIcons.CloudOff) {}
-    Title("Progress")
-    CircularProgressIndicator(Modifier.size(32.dp))
+    Section {
+        Title("Progress")
+        CircularProgressIndicator(Modifier.size(32.dp))
+    }
 }
