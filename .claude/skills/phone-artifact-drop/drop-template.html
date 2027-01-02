@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en" data-build="{{BUILD_TYPE}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Taskfolio build {{SHA}}</title>
+<!--
+  Template of the page of a phone artifact drop: see SKILL.md, next to it, for the placeholders in double braces.
+  The icon comes from tools/icons/drawing.mjs, the colours from the theme of the app, the fonts from the website.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;600&family=Poppins:wght@700&display=swap">
+<style>
+:root{
+  color-scheme:light dark;
+  --primary:#006b58;--on-primary:#fff;
+  --page:#eff5f1;--sheet:#fff;--ink:#171d1b;--soft:#3d4945;--line:#bccac3;--card:#e9efeb;
+  --icon-paper:#81ffde;--icon-ring:#04594c;--icon-check:#012b2b;
+  --title:Poppins,system-ui,sans-serif;
+  --body:"Fira Sans",system-ui,sans-serif;
+}
+[data-build=release]{--icon-paper:#045249;--icon-ring:#81ffde;--icon-check:#e2fff7}
+@media(prefers-color-scheme:dark){:root{
+  --primary:#6beaca;--on-primary:#00382d;
+  --page:#011511;--sheet:#0b221d;--ink:#dee4e0;--soft:#bccac3;--line:#3d4945;--card:#15302a;
+}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--page);color:var(--ink);font:400 16px/1.55 var(--body);overflow-x:clip}
+h1,h2{font-family:var(--title);font-weight:700;margin:0;line-height:1.15}
+h1{font-size:30px}
+h2{font-size:20px;margin:36px 0 10px}
+p{margin:0;max-width:62ch}
+code{font:inherit;font-weight:600;overflow-wrap:anywhere}
+:focus-visible{outline:3px solid var(--primary);outline-offset:3px}
+main{max-width:680px;margin:16px auto 32px;width:calc(100% - 24px);background:var(--sheet);border-radius:28px;padding:24px 20px 32px}
+header{display:flex;gap:16px;align-items:center}
+header svg{width:72px;height:72px;flex:none;border-radius:28%}
+.sub{color:var(--soft);font-size:15px;line-height:1.35;margin-top:6px}
+.get{display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;padding:12px 20px;margin-top:24px;
+  border-radius:28px;background:var(--primary);color:var(--on-primary);font:700 17px/1.25 var(--title);text-align:center;text-decoration:none}
+.get:active{opacity:.85}
+.get svg{flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.meta{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 16px;margin:20px 0 0;background:var(--card);border-radius:16px;padding:16px;font-size:15px}
+.meta dt{color:var(--soft)}
+.meta dd{margin:0;overflow-wrap:anywhere}
+.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:16px}
+.shots figure{margin:0;max-width:300px}
+.shots img{width:100%;border:1px solid var(--line);border-radius:16px;display:block}
+.shots figcaption{font-size:14px;color:var(--soft);margin-top:8px}
+ol,ul{padding-left:1.25em;margin:0;max-width:62ch}
+li{margin:6px 0}
+.note{background:var(--card);border-radius:16px;padding:12px 16px;margin-top:12px}
+.close{color:var(--soft);font-size:15px;margin-top:28px}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72"><path fill="var(--icon-paper)" d="M0,0H108V108H0Z"/><path fill="#fff" fill-opacity=".1" d="M45.36,50.4L0,37.24L0,0L71.3,0Z"/><path fill="#023232" fill-opacity=".16" d="M45.36,50.4L71.3,0L108,0L108,43.32Z"/><path fill="#fff" fill-opacity=".17" d="M45.36,50.4L108,43.32L108,108L74.69,108Z"/><path fill="#023232" fill-opacity=".1" d="M45.36,50.4L26.51,108L0,108L0,37.24Z"/><path fill="var(--icon-ring)" d="M75.44,45.6A23.03,23.03 0,1,1 67.95,35.67L63.54,40.08A16.87,16.87 0,1,0 70.51,50.53Z"/><path fill="var(--icon-check)" d="M51.49,65.2L40.77,54.48L45.13,50.12L51.49,56.48L72.85,35.12L77.21,39.48Z"/></svg>
+  <div>
+    <h1>Taskfolio</h1>
+    <p class="sub">{{BUILD_TYPE}} build, commit <code>{{SHA}}</code></p>
+  </div>
+</header>
+
+<a class="get" href="{{APK_FILE}}" download><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>Download the APK ({{SIZE}})</a>
+
+<dl class="meta">
+  <dt>Package</dt><dd><code>{{PACKAGE}}</code></dd>
+  <dt>Name</dt><dd>{{APP_LABEL}}</dd>
+  <dt>Commit</dt><dd><code>{{SHA}}</code>{{CLEAN_NOTE}}</dd>
+  <dt>Signer</dt><dd>{{SIGNER_NOTE}}</dd>
+  <dt>SHA-256</dt><dd><code>{{SHA256}}</code></dd>
+</dl>
+
+<h2>What changed</h2>
+<ul>
+  {{CHANGES_LI}}
+</ul>
+
+<h2>Screens</h2>
+<div class="shots">
+  {{SCREENSHOTS_FIGURES}}
+</div>
+
+<h2>Install</h2>
+<ol>
+  <li>Tap <strong>Download</strong> above. Your phone must be on Tailscale.</li>
+  <li>The first time, allow your browser to <strong>install unknown apps</strong> when Android asks.</li>
+  <li>Open the downloaded file and tap <strong>Install</strong>.</li>
+  <li>If Android reports a conflict with an existing package, uninstall <strong>{{APP_LABEL}}</strong> first, then install again.</li>
+</ol>
+<p class="note">Uninstalling erases the data of the app on the phone, with any change not synced to Google Tasks yet.</p>
+
+<h2>What to check</h2>
+<ol>
+  {{CHECKLIST_LI}}
+</ol>
+
+<p class="close">This link closes at {{CLOSE_TIME}}.</p>
+
+</main>
+</body>
+</html>
