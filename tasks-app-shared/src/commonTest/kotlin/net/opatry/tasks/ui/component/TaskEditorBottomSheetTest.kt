@@ -38,6 +38,7 @@ import androidx.compose.ui.text.TextRange
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.plus
 import net.opatry.tasks.app.presentation.model.TaskId
+import net.opatry.tasks.data.model.GoogleTasksLimits
 import net.opatry.tasks.app.presentation.model.TaskListId
 import net.opatry.tasks.app.presentation.model.TaskListUIModel
 import net.opatry.tasks.app.presentation.model.TaskUIModel
@@ -94,6 +95,46 @@ class TaskEditorBottomSheetTest {
 
         onNodeWithTag(VALIDATE_BUTTON)
             .assertIsNotEnabled()
+    }
+
+    @Test
+    fun when_typing_title_beyond_google_tasks_max_length_then_title_should_stop_at_max_length() = runComposeUiTest {
+        setContent {
+            TaskEditorBottomSheet(
+                editMode = TaskEditMode.NewTask,
+                task = null,
+                allTaskLists = emptyList(),
+                selectedTaskList = TaskListUIModel(id = TaskListId(100), "Tasks"),
+                onDismiss = {},
+                onValidate = {},
+            )
+        }
+
+        onNodeWithTag(TITLE_FIELD, useUnmergedTree = true)
+            .performTextInput("a".repeat(GoogleTasksLimits.TITLE_MAX_LENGTH + 10))
+
+        onNodeWithTag(TITLE_FIELD, useUnmergedTree = true)
+            .assertTextEquals("a".repeat(GoogleTasksLimits.TITLE_MAX_LENGTH))
+    }
+
+    @Test
+    fun when_typing_notes_beyond_google_tasks_max_length_then_notes_should_stop_at_max_length() = runComposeUiTest {
+        setContent {
+            TaskEditorBottomSheet(
+                editMode = TaskEditMode.NewTask,
+                task = null,
+                allTaskLists = emptyList(),
+                selectedTaskList = TaskListUIModel(id = TaskListId(100), "Tasks"),
+                onDismiss = {},
+                onValidate = {},
+            )
+        }
+
+        onNodeWithTag(NOTES_FIELD, useUnmergedTree = true)
+            .performTextInput("n".repeat(GoogleTasksLimits.NOTES_MAX_LENGTH + 10))
+
+        onNodeWithTag(NOTES_FIELD, useUnmergedTree = true)
+            .assertTextEquals("n".repeat(GoogleTasksLimits.NOTES_MAX_LENGTH))
     }
 
     @Test

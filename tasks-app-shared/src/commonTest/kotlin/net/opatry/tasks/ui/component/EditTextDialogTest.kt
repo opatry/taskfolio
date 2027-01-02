@@ -27,11 +27,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -39,11 +41,13 @@ import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runComposeUiTest
 import net.opatry.tasks.app.ui.component.EditTextDialog
+import net.opatry.tasks.app.ui.component.LENGTH_COUNTER_TAG
 import net.opatry.tasks.app.ui.component.EditTextDialogTestTag.CANCEL_BUTTON
 import net.opatry.tasks.app.ui.component.EditTextDialogTestTag.DIALOG_TITLE
 import net.opatry.tasks.app.ui.component.EditTextDialogTestTag.ERROR_MESSAGE
 import net.opatry.tasks.app.ui.component.EditTextDialogTestTag.TEXT_FIELD
 import net.opatry.tasks.app.ui.component.EditTextDialogTestTag.VALIDATE_BUTTON
+import net.opatry.tasks.data.model.GoogleTasksLimits
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -63,6 +67,81 @@ class EditTextDialogTest {
         onNodeWithTag(VALIDATE_BUTTON)
             .assertIsDisplayed()
             .assertTextEquals("Plop")
+    }
+
+    @Test
+    fun when_typing_beyond_max_length_then_text_should_stop_at_max_length() = runComposeUiTest {
+        setContent {
+            EditTextDialog(
+                onDismissRequest = {},
+                validateLabel = "Validate",
+                onValidate = {},
+                maxLength = 5,
+            )
+        }
+
+        onNodeWithTag(TEXT_FIELD)
+            .assertIsFocused()
+            .performTextInput("abcdefgh")
+
+        onNodeWithTag(TEXT_FIELD, useUnmergedTree = true)
+            .assertTextEquals("abcde")
+    }
+
+    @Test
+    fun when_text_is_below_95_percent_of_max_length_then_length_counter_should_not_be_shown() = runComposeUiTest {
+        setContent {
+            EditTextDialog(
+                onDismissRequest = {},
+                validateLabel = "Validate",
+                onValidate = {},
+                maxLength = 100,
+            )
+        }
+
+        onNodeWithTag(TEXT_FIELD)
+            .performTextInput("a".repeat(94))
+
+        onAllNodesWithTag(LENGTH_COUNTER_TAG, useUnmergedTree = true)
+            .assertCountEquals(0)
+    }
+
+    @Test
+    fun when_text_reaches_95_percent_of_max_length_then_length_counter_should_show_length_and_max() = runComposeUiTest {
+        setContent {
+            EditTextDialog(
+                onDismissRequest = {},
+                validateLabel = "Validate",
+                onValidate = {},
+                maxLength = 100,
+            )
+        }
+
+        onNodeWithTag(TEXT_FIELD)
+            .performTextInput("a".repeat(95))
+
+        onNodeWithTag(LENGTH_COUNTER_TAG, useUnmergedTree = true)
+            .assertTextEquals("95/100")
+    }
+
+    @Test
+    fun when_no_max_length_is_given_then_title_should_accept_google_tasks_max_length() = runComposeUiTest {
+        var text: String? = null
+        setContent {
+            EditTextDialog(
+                onDismissRequest = {},
+                validateLabel = "Validate",
+                onValidate = { text = it },
+            )
+        }
+
+        val maxTitle = "a".repeat(GoogleTasksLimits.TITLE_MAX_LENGTH)
+        onNodeWithTag(TEXT_FIELD)
+            .performTextInput(maxTitle + "b")
+        onNodeWithTag(VALIDATE_BUTTON, useUnmergedTree = true)
+            .performClick()
+
+        assertEquals(maxTitle, text)
     }
 
     @Test

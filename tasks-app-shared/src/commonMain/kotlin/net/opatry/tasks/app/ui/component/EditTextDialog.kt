@@ -27,7 +27,9 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.Button
@@ -55,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import net.opatry.tasks.app.ui.component.EditTextDialogTestTag.CANCEL_BUTTON
+import net.opatry.tasks.data.model.GoogleTasksLimits
 import net.opatry.tasks.app.ui.component.EditTextDialogTestTag.DIALOG_TITLE
 import net.opatry.tasks.app.ui.component.EditTextDialogTestTag.ERROR_MESSAGE
 import net.opatry.tasks.app.ui.component.EditTextDialogTestTag.TEXT_FIELD
@@ -84,6 +87,7 @@ fun EditTextDialog(
     dialogTitle: String? = null,
     initialText: String = "",
     allowBlank: Boolean = true,
+    maxLength: Int = GoogleTasksLimits.TITLE_MAX_LENGTH,
 ) {
     Dialog(
         onDismissRequest = onDismissRequest,
@@ -125,25 +129,30 @@ fun EditTextDialog(
                 OutlinedTextField(
                     value = titleFieldState,
                     onValueChange = {
-                        alreadyHadSomeContent = alreadyHadSomeContent || it.text.isNotBlank()
-                        titleFieldState = it
+                        val truncated = it.truncatedTo(maxLength)
+                        alreadyHadSomeContent = alreadyHadSomeContent || truncated.text.isNotBlank()
+                        titleFieldState = truncated
                     },
                     modifier = Modifier
                         .focusRequester(focusRequester)
                         .testTag(TEXT_FIELD),
                     label = { Text(stringResource(Res.string.edit_text_dialog_title)) },
                     maxLines = 1,
-                    supportingText = if (allowBlank) null else {
-                        {
-                            AnimatedVisibility(visible = hasError && alreadyHadSomeContent) {
-                                Text(
-                                    text = stringResource(Res.string.edit_text_dialog_empty_title_error),
-                                    modifier = Modifier.testTag(ERROR_MESSAGE)
-                                )
+                    supportingText = {
+                        Row(Modifier.fillMaxWidth()) {
+                            if (!allowBlank) {
+                                AnimatedVisibility(visible = hasError && alreadyHadSomeContent) {
+                                    Text(
+                                        text = stringResource(Res.string.edit_text_dialog_empty_title_error),
+                                        modifier = Modifier.testTag(ERROR_MESSAGE)
+                                    )
+                                }
                             }
+                            Spacer(Modifier.weight(1f))
+                            LengthCounter(titleFieldState.text.length, maxLength)
                         }
                     },
-                    isError = hasError && alreadyHadSomeContent,
+                    isError = (hasError && alreadyHadSomeContent) || titleFieldState.text.length >= maxLength,
                 )
                 Row(
                     Modifier.align(Alignment.End),

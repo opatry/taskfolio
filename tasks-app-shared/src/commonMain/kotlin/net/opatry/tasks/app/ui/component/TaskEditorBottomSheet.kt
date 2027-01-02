@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -102,6 +103,7 @@ import net.opatry.tasks.app.presentation.model.TaskListUIModel
 import net.opatry.tasks.app.presentation.model.TaskUIModel
 import net.opatry.tasks.app.presentation.model.currentDay
 import net.opatry.tasks.app.presentation.model.toDateRange
+import net.opatry.tasks.data.model.GoogleTasksLimits
 import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.CANCEL_BUTTON
 import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.DEADLINE_CHIP
 import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.DUE_DATE_CHIP
@@ -258,8 +260,9 @@ fun TaskEditorBottomSheet(
             OutlinedTextField(
                 newTitle,
                 onValueChange = {
-                    alreadyHadSomeContent = alreadyHadSomeContent || it.text.isNotBlank()
-                    newTitle = it
+                    val truncated = it.truncatedTo(GoogleTasksLimits.TITLE_MAX_LENGTH)
+                    alreadyHadSomeContent = alreadyHadSomeContent || truncated.text.isNotBlank()
+                    newTitle = truncated
                 },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -269,29 +272,41 @@ fun TaskEditorBottomSheet(
                 placeholder = { Text(stringResource(Res.string.task_editor_sheet_title_field_placeholder)) },
                 maxLines = 1,
                 supportingText = {
-                    AnimatedVisibility(visible = titleHasError && alreadyHadSomeContent) {
-                        Text(
-                            text = stringResource(Res.string.task_editor_sheet_title_field_empty_error),
-                            modifier = Modifier.testTag(TITLE_FIELD_ERROR_MESSAGE),
-                        )
+                    Row(Modifier.fillMaxWidth()) {
+                        AnimatedVisibility(visible = titleHasError && alreadyHadSomeContent) {
+                            Text(
+                                text = stringResource(Res.string.task_editor_sheet_title_field_empty_error),
+                                modifier = Modifier.testTag(TITLE_FIELD_ERROR_MESSAGE),
+                            )
+                        }
+                        Spacer(Modifier.weight(1f))
+                        LengthCounter(newTitle.text.length, GoogleTasksLimits.TITLE_MAX_LENGTH)
                     }
                 },
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Text,
                     imeAction = ImeAction.Next,
                 ),
-                isError = titleHasError && alreadyHadSomeContent,
+                isError = (titleHasError && alreadyHadSomeContent) ||
+                    newTitle.text.length >= GoogleTasksLimits.TITLE_MAX_LENGTH,
             )
 
             OutlinedTextField(
                 newNotes,
-                onValueChange = { newNotes = it },
+                onValueChange = { newNotes = it.take(GoogleTasksLimits.NOTES_MAX_LENGTH) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag(NOTES_FIELD),
                 label = { Text(stringResource(Res.string.task_editor_sheet_notes_field_label)) },
                 placeholder = { Text(stringResource(Res.string.task_editor_sheet_notes_field_placeholder)) },
                 leadingIcon = { Icon(LucideIcons.NotepadText, null) },
+                supportingText = {
+                    Row(Modifier.fillMaxWidth()) {
+                        Spacer(Modifier.weight(1f))
+                        LengthCounter(newNotes.length, GoogleTasksLimits.NOTES_MAX_LENGTH)
+                    }
+                },
+                isError = newNotes.length >= GoogleTasksLimits.NOTES_MAX_LENGTH,
                 singleLine = false,
                 minLines = 2,
                 maxLines = 4,
