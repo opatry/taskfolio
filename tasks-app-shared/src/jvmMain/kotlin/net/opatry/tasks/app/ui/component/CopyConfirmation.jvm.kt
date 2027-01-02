@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Olivier Patry
+ * Copyright (c) 2027 Olivier Patry
  *
  * Permission is hereby granted, free of charge, to any person obtaining
  * a copy of this software and associated documentation files (the "Software"),
@@ -22,29 +22,4 @@
 
 package net.opatry.tasks.app.ui.component
 
-import AppWindow
-import LucideIcons
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
-import net.opatry.tasks.app.ui.tooling.TaskfolioThemedPreview
-import androidx.compose.ui.tooling.preview.Preview
-
-@Composable
-fun MissingScreen(screenName: String, screenIcon: ImageVector? = null) {
-    EmptyState(
-        icon = screenIcon ?: LucideIcons.AppWindow,
-        title = "Missing screen '$screenName'",
-        description = "This screen is not implemented yet",
-        modifier = Modifier.fillMaxSize(),
-    )
-}
-
-@Preview
-@Composable
-private fun MissingScreenPreview() {
-    TaskfolioThemedPreview {
-        MissingScreen("Some feature", LucideIcons.AppWindow)
-    }
-}
+internal actual val isCopyConfirmedBySystem: Boolean = false

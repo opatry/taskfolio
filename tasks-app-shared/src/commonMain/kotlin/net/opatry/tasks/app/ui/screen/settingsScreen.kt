@@ -22,8 +22,9 @@
 
 package net.opatry.tasks.app.ui.screen
 
-import ChevronRight
 import Check
+import ChevronDown
+import ChevronRight
 import Copy
 import Copyright
 import Earth
@@ -40,42 +41,62 @@ import SquareArrowOutUpRight
 import Star
 import Sun
 import androidx.annotation.VisibleForTesting
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
+import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import net.opatry.tasks.app.presentation.AppLanguage
 import net.opatry.tasks.app.presentation.ThemeMode
+import net.opatry.tasks.app.ui.component.AppAnimatedContent
 import net.opatry.tasks.app.ui.component.AppDropdownMenu
-import net.opatry.tasks.app.ui.component.MyBackHandler
+import net.opatry.tasks.app.ui.component.AppListItem
+import net.opatry.tasks.app.ui.component.CloseIconButton
+import net.opatry.tasks.app.ui.component.LiftOnScroll
+import net.opatry.tasks.app.ui.component.ListDetailScaffold
+import net.opatry.tasks.app.ui.component.isCopyConfirmedBySystem
+import net.opatry.tasks.app.ui.component.isDetailVisible
+import net.opatry.tasks.app.ui.component.isSideBySide
 import net.opatry.tasks.app.ui.tooling.TaskfolioThemedPreview
 import net.opatry.tasks.resources.Res
 import net.opatry.tasks.resources.about_screen_add_widget_item
@@ -85,22 +106,23 @@ import net.opatry.tasks.resources.about_screen_github_item
 import net.opatry.tasks.resources.about_screen_privacy_policy_item
 import net.opatry.tasks.resources.about_screen_rate_item
 import net.opatry.tasks.resources.about_screen_website_item
-import net.opatry.tasks.resources.navigation_settings
+import net.opatry.tasks.resources.settings_copied
 import net.opatry.tasks.resources.settings_copy_version
 import net.opatry.tasks.resources.settings_language
 import net.opatry.tasks.resources.settings_language_english
 import net.opatry.tasks.resources.settings_language_french
 import net.opatry.tasks.resources.settings_language_system
 import net.opatry.tasks.resources.settings_section_about
+import net.opatry.tasks.resources.settings_section_account
 import net.opatry.tasks.resources.settings_section_appearance
 import net.opatry.tasks.resources.settings_section_privacy_credits
 import net.opatry.tasks.resources.settings_theme
 import net.opatry.tasks.resources.settings_theme_dark
 import net.opatry.tasks.resources.settings_theme_light
 import net.opatry.tasks.resources.settings_theme_system
+import net.opatry.tasks.resources.settings_title
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
-import androidx.compose.ui.tooling.preview.Preview
 
 
 @VisibleForTesting
@@ -136,40 +158,97 @@ data class SettingsApp(
     val aboutLibrariesJsonProvider: suspend () -> String,
 )
 
-enum class SettingsScreenDestination {
-    Settings,
+enum class SettingsScreenDetail {
     Credits,
 }
 
+/** @param onClose leaves the settings, whatever is open in them. */
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
-fun SettingsScreen(settingsApp: SettingsApp) {
-    var currentDestination by remember { mutableStateOf(SettingsScreenDestination.Settings) }
+fun SettingsScreen(
+    settingsApp: SettingsApp,
+    onClose: () -> Unit,
+    accountSection: @Composable () -> Unit,
+) {
+    val navigator = rememberListDetailPaneScaffoldNavigator<SettingsScreenDetail>()
+    val scope = rememberCoroutineScope()
+    val detail = navigator.currentDestination?.contentKey
 
-    MyBackHandler({ currentDestination != SettingsScreenDestination.Settings }) {
-        // TODO doesn't support deep navigation for now, would need a real "navigator.navigateBack()" if needed
-        //  kept simple for now, just handle Android native back to leave Credits screen
-        currentDestination = SettingsScreenDestination.Settings
-    }
+    BoxWithConstraints {
+        // of the screen, not of the pane
+        val compact = maxWidth < CompactWidth
 
-    Scaffold(
-        topBar = {
-            when (currentDestination) {
-                SettingsScreenDestination.Settings -> SettingsScreenTopAppBar()
-                SettingsScreenDestination.Credits -> CreditsScreenTopAppBar {
-                    currentDestination = SettingsScreenDestination.Settings
+        ListDetailScaffold(
+            navigator = navigator,
+            listPane = {
+                val listState = rememberLazyListState()
+                val snackbarHostState = remember { SnackbarHostState() }
+                val copiedMessage = stringResource(Res.string.settings_copied)
+                Row {
+                    Scaffold(
+                        modifier = Modifier.weight(1f),
+                        topBar = {
+                            LiftOnScroll(listState) { SettingsScreenTopAppBar(onClose) }
+                        },
+                        snackbarHost = { SnackbarHost(snackbarHostState) },
+                    ) { innerPadding ->
+                        Box(Modifier.padding(innerPadding)) {
+                            SettingsScreenContent(
+                                settingsApp = settingsApp,
+                                listState = listState,
+                                compact = compact,
+                                accountSection = accountSection,
+                                // only when it is shown beside
+                                selectedDetail = detail.takeIf { navigator.isSideBySide },
+                                onCopied = {
+                                    if (!isCopyConfirmedBySystem) {
+                                        scope.launch {
+                                            // copying again confirms again, instead of waiting for its turn
+                                            snackbarHostState.currentSnackbarData?.dismiss()
+                                            snackbarHostState.showSnackbar(copiedMessage)
+                                        }
+                                    }
+                                },
+                            ) { newDetail ->
+                                if (newDetail != detail) {
+                                    scope.launch { navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, newDetail) }
+                                }
+                            }
+                        }
+                    }
+                    if (navigator.isSideBySide) {
+                        VerticalDivider()
+                    }
                 }
-            }
-        }
-    ) { innerPadding ->
-        Box(Modifier.padding(innerPadding)) {
-            when (currentDestination) {
-                SettingsScreenDestination.Settings -> SettingsScreenContent(settingsApp) { destination ->
-                    currentDestination = destination
+            },
+            detailPane = { navigateBack ->
+                // stays while the pane slides out
+                var shownDetail by remember { mutableStateOf(detail) }
+                if (navigator.isDetailVisible) {
+                    shownDetail = detail
                 }
+                AppAnimatedContent(targetState = shownDetail) { currentDetail ->
+                    when (currentDetail) {
+                        null -> Box(Modifier.fillMaxSize())
 
-                SettingsScreenDestination.Credits -> CreditsScreenContent(settingsApp.aboutLibrariesJsonProvider)
-            }
-        }
+                        SettingsScreenDetail.Credits -> {
+                            val listState = rememberLazyListState()
+                            Scaffold(
+                                topBar = {
+                                    LiftOnScroll(listState) { CreditsScreenTopAppBar(navigateBack) }
+                                },
+                            ) { innerPadding ->
+                                CreditsScreenContent(
+                                    librariesJsonProvider = settingsApp.aboutLibrariesJsonProvider,
+                                    modifier = Modifier.padding(innerPadding),
+                                    listState = listState,
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+        )
     }
 }
 
@@ -183,106 +262,120 @@ private val CompactWidth = 600.dp
 @Composable
 private fun SettingsScreenContent(
     settingsApp: SettingsApp,
-    onNavigate: (SettingsScreenDestination) -> Unit,
+    listState: LazyListState,
+    compact: Boolean,
+    accountSection: @Composable () -> Unit,
+    selectedDetail: SettingsScreenDetail?,
+    onCopied: () -> Unit,
+    onOpenDetail: (SettingsScreenDetail) -> Unit,
 ) {
     val uriHandler = LocalUriHandler.current
 
-    BoxWithConstraints {
-        val compact = maxWidth < CompactWidth
+    // rows keep away from the edges, as their rounded shape shows once hovered or selected
+    LazyColumn(state = listState, contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 8.dp)) {
+        item(key = "header_account") {
+            Box(Modifier.fillMaxWidth().animateItem()) {
+                SettingsSectionHeader(stringResource(Res.string.settings_section_account), first = true)
+            }
+        }
+        item(key = "account") {
+            Box(Modifier.fillMaxWidth().animateItem()) {
+                accountSection()
+            }
+        }
 
-        LazyColumn {
-            item(key = "header_appearance") {
-                Box(Modifier.fillMaxWidth().animateItem()) {
-                    SettingsSectionHeader(stringResource(Res.string.settings_section_appearance), first = true)
-                }
+        item(key = "header_appearance") {
+            Box(Modifier.fillMaxWidth().animateItem()) {
+                SettingsSectionHeader(stringResource(Res.string.settings_section_appearance))
             }
-            item(key = "theme") {
-                Box(Modifier.fillMaxWidth().animateItem()) {
-                    ChoiceItem(
-                        headline = Res.string.settings_theme,
-                        leadingIcon = themeModeIcon(settingsApp.themeMode, compact),
-                        options = ThemeMode.entries,
-                        selected = settingsApp.themeMode,
-                        label = { it.labelRes() },
-                        icon = { themeModeIcon(it, compact) },
-                        rowTag = SettingsScreenTestTag.THEME,
-                        optionTag = { SettingsScreenTestTag.themeMode(it) },
-                        onSelected = settingsApp.onThemeModeSelected,
-                    )
-                }
+        }
+        item(key = "theme") {
+            Box(Modifier.fillMaxWidth().animateItem()) {
+                ChoiceItem(
+                    headline = Res.string.settings_theme,
+                    leadingIcon = themeModeIcon(settingsApp.themeMode, compact),
+                    options = ThemeMode.entries,
+                    selected = settingsApp.themeMode,
+                    label = { it.labelRes() },
+                    icon = { themeModeIcon(it, compact) },
+                    rowTag = SettingsScreenTestTag.THEME,
+                    optionTag = { SettingsScreenTestTag.themeMode(it) },
+                    onSelected = settingsApp.onThemeModeSelected,
+                )
             }
-            item(key = "language") {
-                Box(Modifier.fillMaxWidth().animateItem()) {
-                    ChoiceItem(
-                        headline = Res.string.settings_language,
-                        leadingIcon = LucideIcons.Languages,
-                        options = AppLanguage.entries,
-                        selected = settingsApp.language,
-                        label = { it.labelRes() },
-                        icon = null,
-                        rowTag = SettingsScreenTestTag.LANGUAGE,
-                        optionTag = { SettingsScreenTestTag.language(it) },
-                        onSelected = settingsApp.onLanguageSelected,
-                    )
-                }
+        }
+        item(key = "language") {
+            Box(Modifier.fillMaxWidth().animateItem()) {
+                ChoiceItem(
+                    headline = Res.string.settings_language,
+                    leadingIcon = LucideIcons.Languages,
+                    options = AppLanguage.entries,
+                    selected = settingsApp.language,
+                    label = { it.labelRes() },
+                    icon = null,
+                    rowTag = SettingsScreenTestTag.LANGUAGE,
+                    optionTag = { SettingsScreenTestTag.language(it) },
+                    onSelected = settingsApp.onLanguageSelected,
+                )
             }
-            addWidgetItem(settingsApp)
+        }
+        addWidgetItem(settingsApp)
 
-            item(key = "header_about") {
-                Box(Modifier.fillMaxWidth().animateItem()) {
-                    SettingsSectionHeader(stringResource(Res.string.settings_section_about))
-                }
+        item(key = "header_about") {
+            Box(Modifier.fillMaxWidth().animateItem()) {
+                SettingsSectionHeader(stringResource(Res.string.settings_section_about))
             }
-            item(key = "app_info") {
-                Box(Modifier.fillMaxWidth().animateItem()) {
-                    AppInfoItem(settingsApp.name, settingsApp.version)
-                }
+        }
+        item(key = "app_info") {
+            Box(Modifier.fillMaxWidth().animateItem()) {
+                AppInfoItem(settingsApp.name, settingsApp.version, onCopied)
             }
-            settingsApp.storeUrl?.let { storeUrl ->
-                item(key = "rate") {
-                    Box(Modifier.fillMaxWidth().animateItem()) {
-                        AboutExternalLink(stringResource(Res.string.about_screen_rate_item), LucideIcons.Star) {
-                            uriHandler.openUri(storeUrl)
-                        }
+        }
+        settingsApp.storeUrl?.let { storeUrl ->
+            item(key = "rate") {
+                Box(Modifier.fillMaxWidth().animateItem()) {
+                    AboutExternalLink(stringResource(Res.string.about_screen_rate_item), LucideIcons.Star) {
+                        uriHandler.openUri(storeUrl)
                     }
                 }
             }
-            item(key = "website") {
-                Box(Modifier.fillMaxWidth().animateItem()) {
-                    AboutExternalLink(stringResource(Res.string.about_screen_website_item), LucideIcons.Earth) {
-                        uriHandler.openUri(TASKFOLIO_WEBSITE_URL)
-                    }
+        }
+        item(key = "website") {
+            Box(Modifier.fillMaxWidth().animateItem()) {
+                AboutExternalLink(stringResource(Res.string.about_screen_website_item), LucideIcons.Earth) {
+                    uriHandler.openUri(TASKFOLIO_WEBSITE_URL)
                 }
             }
-            item(key = "github") {
-                Box(Modifier.fillMaxWidth().animateItem()) {
-                    AboutExternalLink(stringResource(Res.string.about_screen_github_item), LucideIcons.Github) {
-                        uriHandler.openUri(TASKFOLIO_GITHUB_URL)
-                    }
+        }
+        item(key = "github") {
+            Box(Modifier.fillMaxWidth().animateItem()) {
+                AboutExternalLink(stringResource(Res.string.about_screen_github_item), LucideIcons.Github) {
+                    uriHandler.openUri(TASKFOLIO_GITHUB_URL)
                 }
             }
+        }
 
-            item(key = "header_privacy_credits") {
-                Box(Modifier.fillMaxWidth().animateItem()) {
-                    SettingsSectionHeader(stringResource(Res.string.settings_section_privacy_credits))
+        item(key = "header_privacy_credits") {
+            Box(Modifier.fillMaxWidth().animateItem()) {
+                SettingsSectionHeader(stringResource(Res.string.settings_section_privacy_credits))
+            }
+        }
+        item(key = "privacy") {
+            Box(Modifier.fillMaxWidth().animateItem()) {
+                AboutExternalLink(stringResource(Res.string.about_screen_privacy_policy_item), LucideIcons.ShieldCheck) {
+                    uriHandler.openUri(TASKFOLIO_PRIVACY_POLICY_URL)
                 }
             }
-            item(key = "privacy") {
-                Box(Modifier.fillMaxWidth().animateItem()) {
-                    AboutExternalLink(stringResource(Res.string.about_screen_privacy_policy_item), LucideIcons.ShieldCheck) {
-                        uriHandler.openUri(TASKFOLIO_PRIVACY_POLICY_URL)
-                    }
-                }
-            }
-            item(key = "credits") {
-                Box(Modifier.fillMaxWidth().animateItem()) {
-                    ListItem(
-                        modifier = Modifier.clickable(onClick = { onNavigate(SettingsScreenDestination.Credits) }),
-                        leadingContent = { Icon(LucideIcons.Copyright, null) },
-                        headlineContent = { Text(stringResource(Res.string.about_screen_credits_item)) },
-                        trailingContent = { Icon(LucideIcons.ChevronRight, null) },
-                    )
-                }
+        }
+        item(key = "credits") {
+            Box(Modifier.fillMaxWidth().animateItem()) {
+                AppListItem(
+                    onClick = { onOpenDetail(SettingsScreenDetail.Credits) },
+                    selected = selectedDetail == SettingsScreenDetail.Credits,
+                    leadingContent = { Icon(LucideIcons.Copyright, null) },
+                    headlineContent = { Text(stringResource(Res.string.about_screen_credits_item)) },
+                    trailingContent = { Icon(LucideIcons.ChevronRight, null) },
+                )
             }
         }
     }
@@ -293,11 +386,11 @@ private fun LazyListScope.addWidgetItem(settingsApp: SettingsApp) {
     val onAddWidget = settingsApp.onAddWidget
     if (onAddWidget != null && !settingsApp.isWidgetAdded) {
         item(key = "add_widget") {
-            ListItem(
+            AppListItem(
                 modifier = Modifier
                     .animateItem()
-                    .testTag(SettingsScreenTestTag.ADD_WIDGET)
-                    .clickable(onClick = onAddWidget),
+                    .testTag(SettingsScreenTestTag.ADD_WIDGET),
+                onClick = onAddWidget,
                 leadingContent = { Icon(LucideIcons.Grid2x2Plus, null) },
                 headlineContent = { Text(stringResource(Res.string.about_screen_add_widget_item)) },
             )
@@ -323,16 +416,17 @@ private fun <T> ChoiceItem(
 ) {
     var expanded by remember { mutableStateOf(false) }
 
-    ListItem(
-        modifier = Modifier
-            .testTag(rowTag)
-            .clickable { expanded = true },
+    AppListItem(
+        modifier = Modifier.testTag(rowTag),
+        onClick = { expanded = true },
         leadingContent = { Icon(leadingIcon, null) },
         headlineContent = { Text(stringResource(headline)) },
         supportingContent = { Text(stringResource(label(selected))) },
         trailingContent = {
             Box {
-                Icon(LucideIcons.ChevronRight, null)
+                // down opens a menu, unlike the right one of a row which opens a screen
+                val rotation by animateFloatAsState(if (expanded) 180f else 0f)
+                Icon(LucideIcons.ChevronDown, null, Modifier.graphicsLayer { rotationZ = rotation })
                 AppDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                     options.forEach { option ->
                         val isSelected = option == selected
@@ -400,23 +494,26 @@ private fun SettingsSectionHeader(title: String, first: Boolean = false) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun SettingsScreenTopAppBar() {
+internal fun SettingsScreenTopAppBar(onClose: () -> Unit) {
     TopAppBar(
-        title = { Text(stringResource(Res.string.navigation_settings)) },
+        navigationIcon = { CloseIconButton(onClose) },
+        title = { Text(stringResource(Res.string.settings_title)) },
         // the app already pads its content below the status bar, the bar must not add it again
         windowInsets = WindowInsets(0),
     )
 }
 
 @Composable
-private fun AppInfoItem(appName: String, appVersion: String) {
+private fun AppInfoItem(appName: String, appVersion: String, onCopied: () -> Unit) {
     val clipboard = LocalClipboardManager.current
     val appInfo = "$appName $appVersion"
 
-    ListItem(
-        modifier = Modifier
-            .testTag(SettingsScreenTestTag.APP_INFO)
-            .clickable { clipboard.setText(AnnotatedString(appInfo)) },
+    AppListItem(
+        modifier = Modifier.testTag(SettingsScreenTestTag.APP_INFO),
+        onClick = {
+            clipboard.setText(AnnotatedString(appInfo))
+            onCopied()
+        },
         leadingContent = { Icon(LucideIcons.Info, null) },
         headlineContent = { Text(appName) },
         supportingContent = { Text(stringResource(Res.string.about_screen_app_version_subtitle, appVersion)) },
@@ -426,8 +523,8 @@ private fun AppInfoItem(appName: String, appVersion: String) {
 
 @Composable
 private fun AboutExternalLink(label: String, icon: ImageVector? = null, onClick: () -> Unit) {
-    ListItem(
-        modifier = Modifier.clickable(onClick = onClick),
+    AppListItem(
+        onClick = onClick,
         leadingContent = {
             if (icon != null) {
                 Icon(icon, null)
@@ -451,6 +548,8 @@ private fun SettingsScreenPreview() {
                 storeUrl = "https://store",
                 aboutLibrariesJsonProvider = suspend { "" }
             ),
+            onClose = {},
+            accountSection = {},
         )
     }
 }

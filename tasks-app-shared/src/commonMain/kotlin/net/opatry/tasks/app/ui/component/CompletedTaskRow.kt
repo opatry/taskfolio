@@ -26,7 +26,6 @@ import CircleCheckBig
 import LucideIcons
 import Trash
 import androidx.annotation.VisibleForTesting
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,10 +36,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -61,9 +62,6 @@ import net.opatry.tasks.resources.Res
 import net.opatry.tasks.resources.task_list_pane_completed_date_label
 import net.opatry.tasks.resources.task_list_pane_delete_task_icon_content_desc
 import org.jetbrains.compose.resources.stringResource
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.tooling.preview.PreviewParameter
-import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import kotlin.time.Clock
 
 @VisibleForTesting
@@ -109,8 +107,7 @@ fun CompletedTaskRow(
     Row(
         modifier
             .testTag(COMPLETED_TASK_ROW)
-            .clip(MaterialTheme.shapes.large)
-            .clickable(onClick = { onAction(TaskAction.Edit(task)) })
+            .clickableRow(onClick = { onAction(TaskAction.Edit(task)) })
     ) {
         IconButton(onClick = { onAction(TaskAction.ToggleCompletion(task)) }, Modifier.testTag(COMPLETED_TASK_ICON)) {
             Icon(LucideIcons.CircleCheckBig, null, tint = MaterialTheme.colorScheme.primary)

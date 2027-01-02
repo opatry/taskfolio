@@ -25,6 +25,7 @@ package net.opatry.tasks.app.ui.component
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentScope
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -33,6 +34,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 
 private const val AppStateFadeMillis = 200
+
+/** The app-wide cross fade. */
+fun appCrossFade(): ContentTransform = fadeIn(tween(AppStateFadeMillis)) togetherWith fadeOut(tween(AppStateFadeMillis))
 
 /**
  * Cross-fades between the states of a screen or a pane, the app-wide way to switch between them.
@@ -54,7 +58,7 @@ fun <S> AppAnimatedContent(
         targetState = targetState,
         modifier = modifier,
         transitionSpec = {
-            fadeIn(tween(AppStateFadeMillis)) togetherWith fadeOut(tween(AppStateFadeMillis)) using null
+            appCrossFade() using null
         },
         label = "app_state",
         contentKey = contentKey,

@@ -29,20 +29,26 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.swipeUp
 import net.opatry.tasks.app.presentation.model.TaskId
 import net.opatry.tasks.app.presentation.model.TaskListId
 import net.opatry.tasks.app.presentation.model.TaskListUIModel
 import net.opatry.tasks.app.presentation.model.TaskUIModel
 import net.opatry.tasks.app.ui.component.TaskListScaffold
 import net.opatry.tasks.app.ui.component.TaskListScaffoldTestTag.ADD_TASK_FAB
-import kotlin.test.Test
-import kotlin.test.assertTrue
 import net.opatry.tasks.app.ui.component.TaskListTopAppBarTestTag.MORE_MENU_ICON as TASK_LIST_MORE_MENU_ICON
 import net.opatry.tasks.app.ui.component.TaskListTopAppBarTestTag.SORT_MENU_ICON as TASK_LIST_SORT_MENU_ICON
 import net.opatry.tasks.app.ui.component.TaskListTopAppBarTestTag.TITLE as TASK_LIST_PANE_TITLE
+import net.opatry.tasks.app.ui.component.TasksColumnTestTag.TASKS_COLUMN
+import kotlin.test.Test
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class TaskListScaffoldTest {
@@ -141,5 +147,21 @@ class TaskListScaffoldTest {
         selectedList = createTaskList()
         waitForIdle()
         onNodeWithTag(ADD_TASK_FAB).assertIsDisplayed()
+    }
+
+    @Test
+    fun when_scrolled_to_the_end_then_last_task_should_not_be_behind_the_add_task_FAB() = runComposeUiTest {
+        val tasks = List(50) { TaskUIModel.Todo(id = TaskId(it.toLong()), title = "Task $it") }
+        setContent {
+            TaskListScaffold(emptyList(), createTaskList().copy(remainingTasks = mapOf(null to tasks)))
+        }
+
+        onNodeWithTag(TASKS_COLUMN).performScrollToIndex(tasks.lastIndex)
+        onNodeWithTag(TASKS_COLUMN).performTouchInput { swipeUp() }
+        waitForIdle()
+
+        val lastTaskBottom = onNodeWithText(tasks.last().title).getUnclippedBoundsInRoot().bottom
+        val fabTop = onNodeWithTag(ADD_TASK_FAB).getUnclippedBoundsInRoot().top
+        assertTrue(lastTaskBottom <= fabTop, "$lastTaskBottom is below $fabTop")
     }
 }

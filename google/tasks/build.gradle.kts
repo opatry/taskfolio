@@ -28,7 +28,7 @@ plugins {
 kotlin {
     jvm()
 
-    jvmToolchain(17)
+    jvmToolchain(21)
 
     sourceSets.all {
         languageSettings.optIn("kotlin.time.ExperimentalTime")

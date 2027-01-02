@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2024 Olivier Patry
+ * Copyright (c) 2027 Olivier Patry
  *
  * Permission is hereby granted, free of charge, to any person obtaining
  * a copy of this software and associated documentation files (the "Software"),
@@ -22,12 +22,5 @@
 
 package net.opatry.tasks.app.ui.component
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.runtime.Composable
-
-@Composable
-actual fun MyBackHandler(canNavigateBack: () -> Boolean, navigateBack: () -> Unit) {
-    BackHandler(canNavigateBack()) {
-        navigateBack()
-    }
-}
+/** Whether the system tells the user that something was copied, the app must do it otherwise. */
+internal expect val isCopyConfirmedBySystem: Boolean

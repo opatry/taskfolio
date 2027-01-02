@@ -25,15 +25,15 @@ package net.opatry.tasks.app.ui.component
 import LucideIcons
 import Plus
 import androidx.annotation.VisibleForTesting
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.animateFloatingActionButton
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -41,20 +41,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.compose.ui.unit.dp
 import net.opatry.tasks.app.presentation.model.TaskId
 import net.opatry.tasks.app.presentation.model.TaskListUIModel
 import net.opatry.tasks.app.ui.component.TaskListScaffoldTestTag.ADD_TASK_FAB
 import net.opatry.tasks.app.ui.tooling.TaskfolioThemedPreview
 import net.opatry.tasks.data.TaskListSorting
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.tooling.preview.PreviewParameter
 
 @VisibleForTesting
 object TaskListScaffoldTestTag {
     const val ADD_TASK_FAB = "TASK_LIST_SCAFFOLD_ADD_TASK_FAB"
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+// from Material, which doesn't expose them
+private val FabHeight = 56.dp
+private val FabMargin = 16.dp
+
 @Composable
 fun TaskListScaffold(
     taskLists: List<TaskListUIModel>,
@@ -66,19 +70,20 @@ fun TaskListScaffold(
     onEditList: (TaskListEditMenuAction) -> Unit = {},
     onNewTask: () -> Unit = {},
     onTaskAction: (TaskAction) -> Unit = {},
-    isRefreshing: Boolean = false,
-    onRefresh: () -> Unit = {},
     scrollToTaskId: TaskId? = null,
     onScrolledToTask: () -> Unit = {},
+    onBack: (() -> Unit)? = null,
 ) {
+    val listState = rememberLazyListState()
     Scaffold(
         topBar = {
-            TaskListTopAppBar(selectedTaskList, onSortList, onEditList)
+            LiftOnScroll(listState) {
+                TaskListTopAppBar(selectedTaskList, onSortList, onEditList, onBack)
+            }
         },
         snackbarHost = {
             SnackbarHost(snackbarHostState)
         },
-        // FIXME should be driven by the NavigationRail
         floatingActionButton = {
             val canAddTask = !selectedTaskList.hasBrokenIndentation()
             // FIXME hides bottom of screen
@@ -104,7 +109,7 @@ fun TaskListScaffold(
             }
         }
     ) { innerPadding ->
-        PullToRefreshBox(isRefreshing, onRefresh, Modifier.padding(innerPadding)) {
+        Box(Modifier.padding(innerPadding)) {
             TasksColumn(
                 taskLists = taskLists,
                 selectedTaskList = selectedTaskList,
@@ -113,6 +118,8 @@ fun TaskListScaffold(
                 onTaskAction = onTaskAction,
                 scrollToTaskId = scrollToTaskId,
                 onScrolledToTask = onScrolledToTask,
+                bottomPadding = FabHeight + FabMargin,
+                listState = listState,
             )
         }
     }

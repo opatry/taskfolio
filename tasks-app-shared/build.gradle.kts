@@ -42,7 +42,7 @@ val ciBuild = (findProperty("ci") as? String).toBoolean()
 kotlin {
     jvm()
 
-    jvmToolchain(17)
+    jvmToolchain(21)
 
     android {
         namespace = "net.opatry.tasks"
@@ -112,7 +112,6 @@ kotlin {
             implementation(libs.jetbrains.compose.ui)
             implementation(libs.jetbrains.compose.material3)
             api(libs.jetbrains.compose.components.resources)
-            implementation(libs.jetbrains.compose.material3.adaptive.navigation.suite)
             implementation(libs.compose.m3.adaptive)
             implementation(libs.compose.m3.adaptive.layout)
             implementation(libs.compose.m3.adaptive.navigation)
@@ -120,7 +119,8 @@ kotlin {
 
             implementation(libs.jetbrains.lifecycle.runtime.compose)
             implementation(libs.jetbrains.lifecycle.viewmodel.compose)
-            implementation(libs.jetbrains.navigation.compose)
+            implementation(libs.jetbrains.navigation3.ui)
+            implementation(libs.jetbrains.navigationevent.compose)
 
             implementation(dependencies.platform(libs.koin.bom))
             implementation(libs.koin.core)

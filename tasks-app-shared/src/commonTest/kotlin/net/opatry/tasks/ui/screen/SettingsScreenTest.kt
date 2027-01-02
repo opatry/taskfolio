@@ -68,7 +68,7 @@ class SettingsScreenTest {
         }
         CompositionLocalProvider(LocalUriHandler provides uriHandler) {
             SettingsScreen(
-                SettingsApp(
+                settingsApp = SettingsApp(
                     name = "Taskfolio",
                     version = "1.0",
                     storeUrl = storeUrl,
@@ -77,7 +77,9 @@ class SettingsScreenTest {
                     onThemeModeSelected = onThemeModeSelected,
                     onLanguageSelected = onLanguageSelected,
                     aboutLibrariesJsonProvider = { "" },
-                )
+                ),
+                onClose = {},
+                accountSection = {},
             )
         }
     }

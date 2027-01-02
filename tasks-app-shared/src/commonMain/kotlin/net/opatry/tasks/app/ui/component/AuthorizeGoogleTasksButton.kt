@@ -25,7 +25,15 @@ package net.opatry.tasks.app.ui.component
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import net.opatry.google.auth.GoogleAuthenticator
+import net.opatry.google.tasks.TasksScopes
 
+
+/** What the user is asked to share at sign in, on every platform. */
+internal val SignInScopes = listOf(
+    GoogleAuthenticator.Scope.Profile,
+    GoogleAuthenticator.Scope.Email,
+    GoogleAuthenticator.Scope(TasksScopes.Tasks),
+)
 
 @Composable
 expect fun AuthorizeGoogleTasksButton(

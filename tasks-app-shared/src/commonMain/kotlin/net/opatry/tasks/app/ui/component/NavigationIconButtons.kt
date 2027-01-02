@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2024 Olivier Patry
+ * Copyright (c) 2027 Olivier Patry
  *
  * Permission is hereby granted, free of charge, to any person obtaining
  * a copy of this software and associated documentation files (the "Software"),
@@ -22,9 +22,29 @@
 
 package net.opatry.tasks.app.ui.component
 
+import ChevronLeft
+import LucideIcons
+import X
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
+import net.opatry.tasks.resources.Res
+import net.opatry.tasks.resources.navigation_back_icon_content_desc
+import net.opatry.tasks.resources.navigation_close_icon_content_desc
+import org.jetbrains.compose.resources.stringResource
 
+/** Goes one step back, where the screen came from. */
 @Composable
-actual fun MyBackHandler(canNavigateBack: () -> Boolean, navigateBack: () -> Unit) {
-    // not supported right now on desktop
+fun BackIconButton(onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        Icon(LucideIcons.ChevronLeft, stringResource(Res.string.navigation_back_icon_content_desc))
+    }
+}
+
+/** Leaves a modal screen, whatever it shows. */
+@Composable
+fun CloseIconButton(onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        Icon(LucideIcons.X, stringResource(Res.string.navigation_close_icon_content_desc))
+    }
 }

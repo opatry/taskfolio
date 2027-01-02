@@ -50,7 +50,6 @@ import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.Identity
 import kotlinx.coroutines.launch
 import net.opatry.google.auth.GoogleAuthenticator
-import net.opatry.google.tasks.TasksScopes
 import net.opatry.logging.Logger
 import net.opatry.tasks.app.ui.tooling.TaskfolioThemedPreview
 import net.opatry.tasks.resources.Res
@@ -168,13 +167,8 @@ suspend fun runAuthFlow(
     onSuccess: (GoogleAuthenticator.OAuthToken) -> Unit,
     onError: (Exception) -> Unit,
 ) {
-    val scope = listOf(
-        GoogleAuthenticator.Scope.Profile,
-        GoogleAuthenticator.Scope(TasksScopes.Tasks),
-    )
-
     try {
-        val authCode = providedAuthCode ?: authenticator.authorize(scope, true) {
+        val authCode = providedAuthCode ?: authenticator.authorize(SignInScopes, true) {
             val result = it as AuthorizationResult
             onAuth(result)
         }

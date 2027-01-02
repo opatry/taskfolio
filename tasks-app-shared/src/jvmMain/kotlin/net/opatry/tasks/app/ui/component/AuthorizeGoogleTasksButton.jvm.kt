@@ -42,7 +42,6 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import net.opatry.google.auth.GoogleAuthenticator
-import net.opatry.google.tasks.TasksScopes
 import net.opatry.logging.Logger
 import net.opatry.tasks.resources.Res
 import net.opatry.tasks.resources.onboarding_screen_authorize_cta
@@ -67,12 +66,8 @@ actual fun AuthorizeGoogleTasksButton(
             onClick = {
                 ongoingAuth = true
                 coroutineScope.launch {
-                    val scope = listOf(
-                        GoogleAuthenticator.Scope.Profile,
-                        GoogleAuthenticator.Scope(TasksScopes.Tasks),
-                    )
                     try {
-                        val authCode = authenticator.authorize(scope, true) {
+                        val authCode = authenticator.authorize(SignInScopes, true) {
                             uriHandler.openUri(it as String)
                         }.let(GoogleAuthenticator.Grant::AuthorizationCode)
                         val oauthToken = authenticator.getToken(authCode)

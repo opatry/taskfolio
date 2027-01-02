@@ -22,49 +22,56 @@
 
 package net.opatry.tasks.app.ui
 
-import Calendar
 import Settings
-import ListTodo
-import LucideIcons
-import Search
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSerializable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavDestination.Companion.hierarchy
-import androidx.navigation.NavGraph.Companion.findStartDestination
-import androidx.navigation.NavHostController
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
+import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.serialization.NavBackStackSerializer
+import androidx.navigation3.ui.NavDisplay
+import kotlinx.serialization.Serializable
 import net.opatry.tasks.app.presentation.TaskListsViewModel
 import net.opatry.tasks.app.presentation.UserState
 import net.opatry.tasks.app.presentation.UserViewModel
-import net.opatry.tasks.app.ui.component.MissingScreen
+import net.opatry.tasks.app.ui.component.AccountSection
 import net.opatry.tasks.app.ui.component.NewTaskListDialog
 import net.opatry.tasks.app.ui.component.ProfileIcon
 import net.opatry.tasks.app.ui.screen.SettingsApp
@@ -72,23 +79,25 @@ import net.opatry.tasks.app.ui.screen.SettingsScreen
 import net.opatry.tasks.app.ui.screen.TaskListsMasterDetail
 import net.opatry.tasks.resources.Res
 import net.opatry.tasks.resources.app_name
-import net.opatry.tasks.resources.navigation_calendar
-import net.opatry.tasks.resources.navigation_search
-import net.opatry.tasks.resources.navigation_settings
-import net.opatry.tasks.resources.navigation_tasks
-import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-enum class AppTasksScreen(
-    val labelRes: StringResource,
-    val icon: ImageVector,
-    val contentDescription: StringResource? = null,
-) {
-    Tasks(Res.string.navigation_tasks, LucideIcons.ListTodo),
-    Calendar(Res.string.navigation_calendar, LucideIcons.Calendar),
-    Search(Res.string.navigation_search, LucideIcons.Search),
-    Settings(Res.string.navigation_settings, LucideIcons.Settings),
+@Serializable
+enum class AppTasksScreen : NavKey {
+    Tasks,
+    Settings,
 }
+
+private const val MODAL_SLIDE_MILLIS = 300
+
+/** A hint of the screen below during the back gesture, the rest once it is released. */
+private val ModalPredictiveBackEasing = CubicBezierEasing(.4f, 0f, 1f, .6f)
+
+// the fade out changes nothing, it only keeps the screen below until the modal one covers it
+private fun modalEnter() =
+    slideInVertically(tween(MODAL_SLIDE_MILLIS)) { it } togetherWith fadeOut(tween(MODAL_SLIDE_MILLIS), targetAlpha = 1f)
+
+private fun modalExit(easing: Easing = FastOutSlowInEasing) =
+    EnterTransition.None togetherWith slideOutVertically(tween(MODAL_SLIDE_MILLIS, easing = easing)) { it }
 
 @Composable
 fun TasksApp(
@@ -97,15 +106,19 @@ fun TasksApp(
     tasksViewModel: TaskListsViewModel,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
-    val navController = rememberNavController()
-    val navBackStackEntry by navController.currentBackStackEntryAsState()
-
-    val userState by userViewModel.state.collectAsStateWithLifecycle(null)
-    val isSigned by remember(userState) {
-        derivedStateOf {
-            userState is UserState.SignedIn
+    val backStack = rememberSerializable(serializer = NavBackStackSerializer(AppTasksScreen.serializer())) {
+        NavBackStack(AppTasksScreen.Tasks)
+    }
+    // also clicked while they slide: never twice in the stack, and never closes the tasks
+    val closeSettings: () -> Unit = { backStack.remove(AppTasksScreen.Settings) }
+    val openSettings: () -> Unit = {
+        if (AppTasksScreen.Settings !in backStack) {
+            backStack.add(AppTasksScreen.Settings)
         }
     }
+
+    val userState by userViewModel.state.collectAsStateWithLifecycle()
+    val isSigned = userState is UserState.SignedIn
 
     val isFocused = LocalWindowInfo.current.isWindowFocused
     LaunchedEffect(isFocused, isSigned) {
@@ -115,91 +128,72 @@ fun TasksApp(
     var newTaskListDefaultTitle by remember { mutableStateOf("") }
     var showNewTaskListDialog by remember { mutableStateOf(false) }
 
-    NavigationSuiteScaffold(navigationSuiteItems = {
-        AppTasksScreen.entries.forEach { screen ->
-            // hide unsupported screens for now
-            if (screen == AppTasksScreen.Calendar) return@forEach
-            if (screen == AppTasksScreen.Search) return@forEach
-            item(
-                selected = navBackStackEntry?.destination?.hierarchy?.any { it.route == screen.name } == true,
-                onClick = { navController.navigateWithBackStackHandling(screen.name) },
-                label = { Text(stringResource(screen.labelRes)) },
-                icon = {
-                    Icon(screen.icon, screen.contentDescription?.let { stringResource(it) })
-                },
-                alwaysShowLabel = false,
-            )
-        }
-    }) {
-        Box(Modifier.fillMaxSize()) {
-            NavHost(navController, AppTasksScreen.Tasks.name) {
-                composable(AppTasksScreen.Tasks.name) {
-                    Column {
-                        Card(
-                            Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                            shape = MaterialTheme.shapes.extraLarge,
-                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    stringResource(Res.string.app_name),
-                                    Modifier
-                                        .weight(1f)
-                                        .padding(horizontal = 16.dp),
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-                                ProfileIcon(userViewModel)
-                            }
-                        }
-
-                        TaskListsMasterDetail(tasksViewModel) { title ->
+    // the status bar is left to the platform
+    val insets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+        .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+    Box(Modifier.fillMaxSize().windowInsetsPadding(insets)) {
+        NavDisplay(
+            backStack = backStack,
+            onBack = closeSettings,
+            transitionSpec = { modalEnter() },
+            popTransitionSpec = { modalExit() },
+            predictivePopTransitionSpec = { modalExit(ModalPredictiveBackEasing) },
+            entryProvider = entryProvider {
+                entry(AppTasksScreen.Tasks) {
+                    TaskListsMasterDetail(
+                        viewModel = tasksViewModel,
+                        header = { TasksAppHeader(userState, onOpenSettings = openSettings) },
+                        onNewTaskList = { title ->
                             newTaskListDefaultTitle = title
                             showNewTaskListDialog = true
-                        }
+                        },
+                    )
 
-                        if (showNewTaskListDialog) {
-                            NewTaskListDialog(
-                                defaultTitle = newTaskListDefaultTitle,
-                                onDismissRequest = { showNewTaskListDialog = false },
-                                onCreate = { title ->
-                                    showNewTaskListDialog = false
-                                    tasksViewModel.createTaskList(title)
-                                },
-                            )
-                        }
+                    if (showNewTaskListDialog) {
+                        NewTaskListDialog(
+                            defaultTitle = newTaskListDefaultTitle,
+                            onDismissRequest = { showNewTaskListDialog = false },
+                            onCreate = { title ->
+                                showNewTaskListDialog = false
+                                tasksViewModel.createTaskList(title)
+                            },
+                        )
                     }
                 }
 
-                composable(AppTasksScreen.Calendar.name) {
-                    MissingScreen(stringResource(AppTasksScreen.Calendar.labelRes), LucideIcons.Calendar)
+                entry(AppTasksScreen.Settings) {
+                    // opaque, it slides over the tasks
+                    Surface(Modifier.fillMaxSize()) {
+                        SettingsScreen(
+                            settingsApp = settingsApp,
+                            onClose = closeSettings,
+                            accountSection = { AccountSection(userViewModel) },
+                        )
+                    }
                 }
+            },
+        )
 
-                composable(AppTasksScreen.Search.name) {
-                    MissingScreen(stringResource(AppTasksScreen.Search.labelRes), LucideIcons.Search)
-                }
-
-                composable(AppTasksScreen.Settings.name) {
-                    SettingsScreen(settingsApp)
-                }
-            }
-
-            SnackbarHost(
-                snackbarHostState,
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding(),
-            )
-        }
+        SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter))
     }
 }
 
-fun NavHostController.navigateWithBackStackHandling(route: String) {
-    // avoids stacking A/B/A/B/A/B when navigating back and forth between A and B using bottom sheet
-    navigate(route) {
-        popUpTo(graph.findStartDestination().id) {
-            saveState = true
+@Composable
+private fun TasksAppHeader(userState: UserState?, onOpenSettings: () -> Unit) {
+    Card(
+        Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        shape = MaterialTheme.shapes.extraLarge,
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(Res.string.app_name),
+                Modifier
+                    .weight(1f)
+                    .padding(horizontal = 16.dp),
+                style = MaterialTheme.typography.titleMedium
+            )
+            ProfileIcon(userState, onClick = onOpenSettings)
         }
-        launchSingleTop = true
-        restoreState = true
     }
 }
