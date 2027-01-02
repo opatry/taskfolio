@@ -48,6 +48,7 @@ import net.opatry.network.networkStateFlow
 import net.opatry.tasks.app.presentation.TaskListsViewModel
 import net.opatry.tasks.app.ui.TaskEvent
 import net.opatry.tasks.app.ui.asLabel
+import net.opatry.tasks.app.ui.component.rememberTaskListScrollStates
 import net.opatry.tasks.app.ui.component.Banner
 import net.opatry.tasks.app.ui.component.AppAnimatedContent
 import net.opatry.tasks.app.ui.component.ListDetailScaffold
@@ -79,6 +80,8 @@ fun TaskListsMasterDetail(
     // we use the TaskListUIModel.id as the key to save the state of the navigator
     val navigator = rememberListDetailPaneScaffoldNavigator<Long>()
     val snackbarHostState = remember { SnackbarHostState() }
+    // above the panes, the detail one is left when going back to the lists
+    val scrollStates = rememberTaskListScrollStates()
     var errorEvent by remember { mutableStateOf<TaskEvent.Error?>(null) }
     var networkBannerDismissed by remember { mutableStateOf(true) }
     val isNetworkAvailable by networkStateFlow().collectAsStateWithLifecycle(null)
@@ -202,6 +205,7 @@ fun TaskListsMasterDetail(
                         selectedTaskList = taskLists?.firstOrNull { it.id == selectedTaskListId },
                         isPaneVisible = navigator.isDetailVisible && (selectedTaskListId != null || navigator.isSideBySide),
                         onBack = navigateBack,
+                        scrollStates = scrollStates,
                     )
                 },
             )
