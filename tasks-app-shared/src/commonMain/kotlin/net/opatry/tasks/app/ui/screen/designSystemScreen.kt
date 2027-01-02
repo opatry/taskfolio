@@ -27,6 +27,7 @@ import CloudOff
 import LucideIcons
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -67,7 +68,8 @@ internal fun DesignSystemContent(
     modifier: Modifier = Modifier,
     scrollState: ScrollState = rememberScrollState(),
 ) {
-    Column(modifier.verticalScroll(scrollState).padding(horizontal = RowsInset, vertical = 8.dp)) {
+    // takes the focus Android gives to the screen when it opens, else the text field does and shows the keyboard
+    Column(modifier.focusable().verticalScroll(scrollState).padding(horizontal = RowsInset, vertical = 8.dp)) {
         Section {
             Colors()
             Typography()
