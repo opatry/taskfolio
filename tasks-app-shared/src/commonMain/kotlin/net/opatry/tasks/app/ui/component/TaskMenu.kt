@@ -22,10 +22,14 @@
 
 package net.opatry.tasks.app.ui.component
 
+import CalendarDays
+import CalendarX2
 import Check
 import CopyPlus
 import ListPlus
 import LucideIcons
+import Sun
+import Sunrise
 import Trash2
 import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.layout.padding
@@ -40,20 +44,29 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import net.opatry.tasks.app.presentation.model.DateRange
 import net.opatry.tasks.app.presentation.model.TaskId
 import net.opatry.tasks.app.presentation.model.TaskListId
 import net.opatry.tasks.app.presentation.model.TaskListUIModel
 import net.opatry.tasks.app.presentation.model.TaskUIModel
 import net.opatry.tasks.app.ui.component.TaskMenuTestTag.ADD_SUBTASK
 import net.opatry.tasks.app.ui.component.TaskMenuTestTag.DELETE
+import net.opatry.tasks.app.ui.component.TaskMenuTestTag.DUE_TODAY
+import net.opatry.tasks.app.ui.component.TaskMenuTestTag.DUE_TOMORROW
 import net.opatry.tasks.app.ui.component.TaskMenuTestTag.INDENT
 import net.opatry.tasks.app.ui.component.TaskMenuTestTag.MOVE_TO_LIST
 import net.opatry.tasks.app.ui.component.TaskMenuTestTag.MOVE_TO_NEW_LIST
 import net.opatry.tasks.app.ui.component.TaskMenuTestTag.MOVE_TO_TOP
+import net.opatry.tasks.app.ui.component.TaskMenuTestTag.PICK_DUE_DATE
+import net.opatry.tasks.app.ui.component.TaskMenuTestTag.RESET_DUE_DATE
 import net.opatry.tasks.app.ui.component.TaskMenuTestTag.TASK_MENU
 import net.opatry.tasks.app.ui.component.TaskMenuTestTag.UNINDENT
 import net.opatry.tasks.app.ui.tooling.TaskfolioThemedPreview
 import net.opatry.tasks.resources.Res
+import net.opatry.tasks.resources.task_due_date_label_today
+import net.opatry.tasks.resources.task_due_date_label_tomorrow
+import net.opatry.tasks.resources.task_due_date_reset
+import net.opatry.tasks.resources.task_due_date_set
 import net.opatry.tasks.resources.task_menu_add_subtask
 import net.opatry.tasks.resources.task_menu_delete
 import net.opatry.tasks.resources.task_menu_indent
@@ -69,6 +82,10 @@ import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 @VisibleForTesting
 object TaskMenuTestTag {
     const val TASK_MENU = "TASK_MENU"
+    const val DUE_TODAY = "TASK_MENU_DUE_TODAY"
+    const val DUE_TOMORROW = "TASK_MENU_DUE_TOMORROW"
+    const val PICK_DUE_DATE = "TASK_MENU_PICK_DUE_DATE"
+    const val RESET_DUE_DATE = "TASK_MENU_RESET_DUE_DATE"
     const val ADD_SUBTASK = "TASK_MENU_ADD_SUBTASK"
     const val MOVE_TO_TOP = "TASK_MENU_MOVE_TO_TOP"
     const val UNINDENT = "TASK_MENU_UNINDENT"
@@ -117,6 +134,12 @@ fun TaskMenu(
         onDismissRequest = { onAction(null) },
         modifier = Modifier.testTag(TASK_MENU)
     ) {
+        DueDateMenuItems(task) { update -> onAction(TaskAction.UpdateDueDate(task, update)) }
+
+        if (task.canMoveToTop || task.canCreateSubTask || task.canIndent || task.canUnindent) {
+            HorizontalDivider()
+        }
+
         if (task.canMoveToTop) {
             DropdownMenuItem(
                 text = {
@@ -202,6 +225,50 @@ fun TaskMenu(
             },
             modifier = Modifier.testTag(DELETE),
             onClick = { onAction(TaskAction.Delete(task)) }
+        )
+    }
+}
+
+/** The dates the task doesn't already have, and a way to remove its own. */
+@Composable
+private fun DueDateMenuItems(task: TaskUIModel.Todo, onUpdate: (DueDateUpdate) -> Unit) {
+    val dateRange = task.dateRange
+
+    if (dateRange !is DateRange.Today) {
+        DropdownMenuItem(
+            text = {
+                RowWithIcon(stringResource(Res.string.task_due_date_label_today), LucideIcons.Sun)
+            },
+            onClick = { onUpdate(DueDateUpdate.Today) },
+            modifier = Modifier.testTag(DUE_TODAY),
+        )
+    }
+
+    if (dateRange !is DateRange.Later || dateRange.numberOfDays != 1) {
+        DropdownMenuItem(
+            text = {
+                RowWithIcon(stringResource(Res.string.task_due_date_label_tomorrow), LucideIcons.Sunrise)
+            },
+            onClick = { onUpdate(DueDateUpdate.Tomorrow) },
+            modifier = Modifier.testTag(DUE_TOMORROW),
+        )
+    }
+
+    DropdownMenuItem(
+        text = {
+            RowWithIcon(stringResource(Res.string.task_due_date_set), LucideIcons.CalendarDays)
+        },
+        onClick = { onUpdate(DueDateUpdate.Pick) },
+        modifier = Modifier.testTag(PICK_DUE_DATE),
+    )
+
+    if (task.dueDate != null) {
+        DropdownMenuItem(
+            text = {
+                RowWithIcon(stringResource(Res.string.task_due_date_reset), LucideIcons.CalendarX2)
+            },
+            onClick = { onUpdate(DueDateUpdate.Reset) },
+            modifier = Modifier.testTag(RESET_DUE_DATE),
         )
     }
 }

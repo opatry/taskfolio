@@ -22,14 +22,12 @@
 
 package net.opatry.tasks.app.ui.component
 
-import CalendarPlus
-import CalendarX2
+import CalendarDays
 import Circle
 import EllipsisVertical
 import LucideIcons
 import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -70,11 +68,7 @@ import net.opatry.tasks.app.presentation.model.currentDay
 import net.opatry.tasks.app.ui.component.RemainingTaskRowTestTag.DUE_DATE_CHIP
 import net.opatry.tasks.app.ui.component.RemainingTaskRowTestTag.MENU_ICON
 import net.opatry.tasks.app.ui.component.RemainingTaskRowTestTag.NOTES
-import net.opatry.tasks.app.ui.component.RemainingTaskRowTestTag.RESET_DUE_DATE_CHIP
 import net.opatry.tasks.app.ui.component.RemainingTaskRowTestTag.ROW
-import net.opatry.tasks.app.ui.component.RemainingTaskRowTestTag.SET_DUE_DATE_CHIP
-import net.opatry.tasks.app.ui.component.RemainingTaskRowTestTag.SET_DUE_DATE_TOMORROW_CHIP
-import net.opatry.tasks.app.ui.component.RemainingTaskRowTestTag.SET_TASK_DUE_DATE_TODAY_CHIP
 import net.opatry.tasks.app.ui.component.RemainingTaskRowTestTag.TOGGLE_ICON
 import net.opatry.tasks.app.ui.tooling.TaskfolioThemedPreview
 import net.opatry.tasks.resources.Res
@@ -85,8 +79,6 @@ import net.opatry.tasks.resources.task_due_date_label_today
 import net.opatry.tasks.resources.task_due_date_label_tomorrow
 import net.opatry.tasks.resources.task_due_date_label_weeks_ago
 import net.opatry.tasks.resources.task_due_date_label_yesterday
-import net.opatry.tasks.resources.task_due_date_reset
-import net.opatry.tasks.resources.task_due_date_set
 import net.opatry.tasks.resources.task_list_pane_task_options_icon_content_desc
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -99,10 +91,6 @@ object RemainingTaskRowTestTag {
     const val MENU_ICON = "REMAINING_TASK_MENU_ICON"
     const val NOTES = "REMAINING_TASK_NOTES"
     const val DUE_DATE_CHIP = "REMAINING_TASK_DUE_DATE_CHIP"
-    const val RESET_DUE_DATE_CHIP = "REMAINING_TASK_RESET_DUE_DATE_CHIP"
-    const val SET_TASK_DUE_DATE_TODAY_CHIP = "REMAINING_TASK_SET_TASK_DUE_DATE_TODAY_CHIP"
-    const val SET_DUE_DATE_TOMORROW_CHIP = "REMAINING_TASK_SET_DUE_DATE_TOMORROW_CHIP"
-    const val SET_DUE_DATE_CHIP = "REMAINING_TASK_SET_DUE_DATE_CHIP"
 }
 
 @VisibleForTesting
@@ -172,6 +160,7 @@ fun RemainingTaskRow(
     onAction: (TaskAction) -> Unit,
 ) {
     var showContextualMenu by remember { mutableStateOf(false) }
+    val hasDateChip = showDate && task.dueDate != null
     val indentPadding by animateDpAsState(TaskIndentWidth * task.indent)
 
     Row(
@@ -190,7 +179,8 @@ fun RemainingTaskRow(
         Column(
             Modifier
                 .weight(1f)
-                .padding(vertical = 8.dp)
+                // the title is level with the icons, and the tap area of the chip already leaves space below it
+                .padding(top = 12.dp, bottom = if (hasDateChip) 0.dp else 12.dp)
         ) {
             Text(
                 task.title,
@@ -208,73 +198,18 @@ fun RemainingTaskRow(
                     maxLines = 2
                 )
             }
-            if (showDate && task.dueDate != null) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AssistChip(
-                        onClick = { onAction(TaskAction.UpdateDueDate(task, DueDateUpdate.Pick)) },
-                        label = {
-                            Text(task.dateRange.toLabel())
-                        },
-                        modifier = Modifier.testTag(DUE_DATE_CHIP),
-                        shape = MaterialTheme.shapes.large,
-                        colors = AssistChipDefaults.assistChipColors(
-                            labelColor = task.dateRange.toColor(),
-                        ),
-                    )
-                    AssistChip(
-                        onClick = { onAction(TaskAction.UpdateDueDate(task, DueDateUpdate.Reset)) },
-                        label = {
-                            Icon(
-                                LucideIcons.CalendarX2,
-                                stringResource(Res.string.task_due_date_reset),
-                                Modifier.size(16.dp),
-                            )
-                        },
-                        modifier = Modifier.testTag(RESET_DUE_DATE_CHIP),
-                        shape = MaterialTheme.shapes.large,
-                        colors = AssistChipDefaults.assistChipColors(
-                            labelColor = MaterialTheme.colorScheme.error,
-                        ),
-                    )
-                }
-            } else if (showDate) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val colors = AssistChipDefaults.assistChipColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        labelColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    )
-                    AssistChip(
-                        onClick = { onAction(TaskAction.UpdateDueDate(task, DueDateUpdate.Today)) },
-                        label = {
-                            Text(stringResource(Res.string.task_due_date_label_today))
-                        },
-                        modifier = Modifier.testTag(SET_TASK_DUE_DATE_TODAY_CHIP),
-                        shape = MaterialTheme.shapes.large,
-                        colors = colors,
-                    )
-                    AssistChip(
-                        onClick = { onAction(TaskAction.UpdateDueDate(task, DueDateUpdate.Tomorrow)) },
-                        label = {
-                            Text(stringResource(Res.string.task_due_date_label_tomorrow))
-                        },
-                        modifier = Modifier.testTag(SET_DUE_DATE_TOMORROW_CHIP),
-                        shape = MaterialTheme.shapes.large,
-                        colors = colors,
-                    )
-                    AssistChip(
-                        onClick = { onAction(TaskAction.UpdateDueDate(task, DueDateUpdate.Pick)) },
-                        label = {
-                            Icon(
-                                LucideIcons.CalendarPlus,
-                                stringResource(Res.string.task_due_date_set),
-                                Modifier.size(16.dp),
-                            )
-                        },
-                        modifier = Modifier.testTag(SET_DUE_DATE_CHIP),
-                        shape = MaterialTheme.shapes.large,
-                        colors = colors,
-                    )
-                }
+            if (hasDateChip) {
+                AssistChip(
+                    onClick = { onAction(TaskAction.UpdateDueDate(task, DueDateUpdate.Pick)) },
+                    label = { Text(task.dateRange.toLabel()) },
+                    modifier = Modifier.testTag(DUE_DATE_CHIP),
+                    leadingIcon = { Icon(LucideIcons.CalendarDays, null, Modifier.size(16.dp)) },
+                    shape = MaterialTheme.shapes.large,
+                    colors = AssistChipDefaults.assistChipColors(
+                        labelColor = task.dateRange.toColor(),
+                        leadingIconContentColor = task.dateRange.toColor(),
+                    ),
+                )
             }
         }
         Box {

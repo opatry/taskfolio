@@ -254,7 +254,6 @@ fun TasksColumn(
                                         showDate = when (selectedTaskList.sorting) {
                                             TaskListSorting.Manual -> true
                                             TaskListSorting.Title -> true
-                                            TaskListSorting.DueDate if dateRange is DateRange.None -> true
                                             else -> dateRange is DateRange.Overdue
                                         },
                                         onAction = onTaskAction,

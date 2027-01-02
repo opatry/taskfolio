@@ -52,7 +52,7 @@ fun createTaskList(
 private var TASK_ID = 0L
 fun createTask(
     title: String = "Task",
-    dueDate: LocalDate = today,
+    dueDate: LocalDate? = today,
     canMoveToTop: Boolean = false,
     canUnindent: Boolean = false,
     canIndent: Boolean = false,
@@ -69,7 +69,7 @@ fun createTask(
 
 fun createCompletedTask(
     title: String = "Task",
-    dueDate: LocalDate = today,
+    dueDate: LocalDate? = today,
     completionDate: LocalDate = today,
 ) = TaskUIModel.Done(
     id = TaskId(TASK_ID++),
