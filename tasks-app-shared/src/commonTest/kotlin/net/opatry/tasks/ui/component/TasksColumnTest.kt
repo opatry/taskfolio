@@ -33,18 +33,18 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
-import kotlinx.datetime.toLocalDateTime
 import net.opatry.tasks.app.presentation.model.DateRange
 import net.opatry.tasks.app.presentation.model.TaskId
 import net.opatry.tasks.app.presentation.model.TaskUIModel
+import net.opatry.tasks.app.presentation.model.currentDay
 import net.opatry.tasks.app.ui.component.CompletedTaskRowTestTag.COMPLETED_TASK_ROW
 import net.opatry.tasks.app.ui.component.EmptyStatesTestTag.BROKEN_LIST_DELETE_BUTTON
 import net.opatry.tasks.app.ui.component.EmptyStatesTestTag.BROKEN_LIST_EMPTY_STATE
 import net.opatry.tasks.app.ui.component.EmptyStatesTestTag.BROKEN_LIST_REPAIR_BUTTON
 import net.opatry.tasks.app.ui.component.EmptyStatesTestTag.NO_TASKS_EMPTY_STATE
+import net.opatry.tasks.app.ui.component.RemainingTaskRowTestTag.ROW as REMAINING_TASK_ROW
 import net.opatry.tasks.app.ui.component.TasksColumn
 import net.opatry.tasks.app.ui.component.TasksColumnTestTag
 import net.opatry.tasks.app.ui.component.TasksColumnTestTag.ALL_TASKS_COMPLETED_EMPTY_STATE
@@ -61,14 +61,12 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertTrue
-import kotlin.time.Clock
-import net.opatry.tasks.app.ui.component.RemainingTaskRowTestTag.ROW as REMAINING_TASK_ROW
 
 @Suppress("TestFunctionName")
 @OptIn(ExperimentalTestApi::class)
 class TasksColumnTest {
     private val today: LocalDate
-        get() = Clock.System.now().toLocalDateTime(TimeZone.UTC).date
+        get() = currentDay()
 
     @Test
     fun TasksColumn_TaskRows() = runComposeUiTest {

@@ -22,8 +22,6 @@
 
 package net.opatry.tasks.presentation
 
-import kotlin.time.Duration.Companion.days
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -46,7 +44,6 @@ import kotlinx.datetime.format.char
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
-import kotlinx.datetime.toLocalDateTime
 import net.opatry.logging.Logger
 import net.opatry.tasks.DoneTaskPosition
 import net.opatry.tasks.TodoTaskPosition
@@ -58,6 +55,7 @@ import net.opatry.tasks.app.presentation.model.TaskId
 import net.opatry.tasks.app.presentation.model.TaskListId
 import net.opatry.tasks.app.presentation.model.TaskListUIModel
 import net.opatry.tasks.app.presentation.model.TaskUIModel
+import net.opatry.tasks.app.presentation.model.currentDay
 import net.opatry.tasks.app.ui.TaskEvent
 import net.opatry.tasks.data.SyncIssue
 import net.opatry.tasks.data.TaskListSorting
@@ -71,9 +69,9 @@ import org.mockito.BDDMockito.mock
 import org.mockito.BDDMockito.then
 import org.mockito.Mock
 import org.mockito.junit.MockitoJUnitRunner
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.given
 import org.mockito.kotlin.never
-import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.stub
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -81,9 +79,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
-private val Today = Clock.System.now().toLocalDateTime(TimeZone.UTC).date
+private val Today = currentDay()
 private val LastWeek = Today - DatePeriod(days = 7)
 private val NextWeek = Today + DatePeriod(days = 7)
 val ISO8601Formatter = LocalDate.Format {

@@ -44,14 +44,13 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.format.DayOfWeekNames
 import kotlinx.datetime.format.MonthNames
 import kotlinx.datetime.format.Padding
 import kotlinx.datetime.format.char
-import kotlinx.datetime.todayIn
 import net.opatry.tasks.app.presentation.model.TaskId
 import net.opatry.tasks.app.presentation.model.TaskUIModel
+import net.opatry.tasks.app.presentation.model.currentDay
 import net.opatry.tasks.app.ui.component.CompletedTaskRowTestTag.COMPLETED_TASK_COMPLETION_DATE
 import net.opatry.tasks.app.ui.component.CompletedTaskRowTestTag.COMPLETED_TASK_DELETE_ICON
 import net.opatry.tasks.app.ui.component.CompletedTaskRowTestTag.COMPLETED_TASK_ICON
@@ -62,7 +61,6 @@ import net.opatry.tasks.resources.Res
 import net.opatry.tasks.resources.task_list_pane_completed_date_label
 import net.opatry.tasks.resources.task_list_pane_delete_task_icon_content_desc
 import org.jetbrains.compose.resources.stringResource
-import kotlin.time.Clock
 
 @VisibleForTesting
 object CompletedTaskRowTestTag {
@@ -75,7 +73,7 @@ object CompletedTaskRowTestTag {
 
 private fun LocalDate.toLabel(): String {
     // TODO localize names & format
-    return if (year == Clock.System.todayIn(TimeZone.UTC).year) {
+    return if (year == currentDay().year) {
         LocalDate.Format {
             // FIXME doesn't work with more than 2 dd or MM
             //  byUnicodePattern("ddd', 'MMM' 'yyyy")
@@ -155,13 +153,13 @@ private class CompletedTaskRowPreviewDataProvider :
         TaskUIModel.Done(
             id = TaskId(0),
             title = "Completed with this year completion date",
-            completionDate = Clock.System.todayIn(TimeZone.UTC),
+            completionDate = currentDay(),
         ),
         TaskUIModel.Done(
             id = TaskId(0),
             title = "Completed with notes",
             notes = "• This is a \n• multiline note",
-            completionDate = Clock.System.todayIn(TimeZone.UTC),
+            completionDate = currentDay(),
         ),
         TaskUIModel.Done(
             id = TaskId(0),

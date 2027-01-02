@@ -27,7 +27,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.plus
-import kotlinx.datetime.todayIn
+import net.opatry.tasks.app.presentation.model.currentDay
 import net.opatry.tasks.data.TaskDao
 import net.opatry.tasks.data.TaskListDao
 import net.opatry.tasks.data.entity.TaskEntity
@@ -232,7 +232,7 @@ internal enum class StoreContent(val locale: String, val taskLists: List<StoreTa
 internal suspend fun StoreContent.insertInto(accountId: Long, taskListDao: TaskListDao, taskDao: TaskDao): Map<StoreList, Long> {
     val now = Clock.System.now()
     // the app compares due dates with the UTC day
-    val today = Clock.System.todayIn(TimeZone.UTC)
+    val today = currentDay()
 
     suspend fun insertTask(listId: Long, parentId: Long?, index: Int, task: StoreTask) {
         val dueDate: LocalDate? = task.dueInDays?.let { today.plus(it, DateTimeUnit.DAY) }

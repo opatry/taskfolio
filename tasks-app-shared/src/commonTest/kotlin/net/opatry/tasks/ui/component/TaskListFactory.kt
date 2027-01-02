@@ -23,17 +23,15 @@
 package net.opatry.tasks.ui.component
 
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.todayIn
 import net.opatry.tasks.app.presentation.model.TaskId
 import net.opatry.tasks.app.presentation.model.TaskListId
 import net.opatry.tasks.app.presentation.model.TaskListUIModel
 import net.opatry.tasks.app.presentation.model.TaskUIModel
-import kotlin.time.Clock
+import net.opatry.tasks.app.presentation.model.currentDay
 
 
 val today: LocalDate
-    get() = Clock.System.todayIn(TimeZone.UTC)
+    get() = currentDay()
 
 private var TASK_LIST_ID = 0L
 fun createTaskList(

@@ -56,18 +56,17 @@ import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.format.DayOfWeekNames
 import kotlinx.datetime.format.MonthNames
 import kotlinx.datetime.format.Padding
 import kotlinx.datetime.format.char
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
-import kotlinx.datetime.todayIn
 import net.opatry.tasks.app.presentation.model.DateRange
 import net.opatry.tasks.app.presentation.model.TaskId
 import net.opatry.tasks.app.presentation.model.TaskListUIModel
 import net.opatry.tasks.app.presentation.model.TaskUIModel
+import net.opatry.tasks.app.presentation.model.currentDay
 import net.opatry.tasks.app.ui.component.RemainingTaskRowTestTag.DUE_DATE_CHIP
 import net.opatry.tasks.app.ui.component.RemainingTaskRowTestTag.MENU_ICON
 import net.opatry.tasks.app.ui.component.RemainingTaskRowTestTag.NOTES
@@ -92,7 +91,6 @@ import net.opatry.tasks.resources.task_list_pane_task_options_icon_content_desc
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
-import kotlin.time.Clock
 
 @VisibleForTesting
 object RemainingTaskRowTestTag {
@@ -136,7 +134,7 @@ internal fun DateRange.toLabel(sectionLabel: Boolean = false): String = when (th
     is DateRange.Later -> when {
         numberOfDays == 1 -> stringResource(Res.string.task_due_date_label_tomorrow)
         // TODO localize names & format
-        date.year == Clock.System.todayIn(TimeZone.UTC).year -> LocalDate.Format {
+        date.year == currentDay().year -> LocalDate.Format {
             // FIXME doesn't work with more than 2 dd or MM
             //  byUnicodePattern("ddd', 'MMM' 'yyyy")
             dayOfWeek(DayOfWeekNames.ENGLISH_ABBREVIATED) // TODO translation
@@ -302,13 +300,13 @@ private class RemainingTaskRowPreviewDataProvider :
         TaskUIModel.Todo(
             id = TaskId(0),
             title = "With due date",
-            dueDate = Clock.System.todayIn(TimeZone.UTC),
+            dueDate = currentDay(),
         ),
         TaskUIModel.Todo(
             id = TaskId(0),
             title = "With notes",
             notes = "Some notes\nthat are long enough\nto be wrapped on multiple lines",
-            dueDate = Clock.System.todayIn(TimeZone.UTC),
+            dueDate = currentDay(),
         ),
         TaskUIModel.Todo(
             id = TaskId(0),
@@ -317,27 +315,27 @@ private class RemainingTaskRowPreviewDataProvider :
         TaskUIModel.Todo(
             id = TaskId(0),
             title = "With due date in the past",
-            dueDate = Clock.System.todayIn(TimeZone.UTC).minus(3, DateTimeUnit.MONTH),
+            dueDate = currentDay().minus(3, DateTimeUnit.MONTH),
         ),
         TaskUIModel.Todo(
             id = TaskId(0),
             title = "With due date today",
-            dueDate = Clock.System.todayIn(TimeZone.UTC),
+            dueDate = currentDay(),
         ),
         TaskUIModel.Todo(
             id = TaskId(0),
             title = "With due date yesterday",
-            dueDate = Clock.System.todayIn(TimeZone.UTC).minus(1, DateTimeUnit.DAY),
+            dueDate = currentDay().minus(1, DateTimeUnit.DAY),
         ),
         TaskUIModel.Todo(
             id = TaskId(0),
             title = "With due date tomorrow",
-            dueDate = Clock.System.todayIn(TimeZone.UTC).plus(1, DateTimeUnit.DAY),
+            dueDate = currentDay().plus(1, DateTimeUnit.DAY),
         ),
         TaskUIModel.Todo(
             id = TaskId(0),
             title = "With due date in distant future",
-            dueDate = Clock.System.todayIn(TimeZone.UTC).plus(1, DateTimeUnit.MONTH),
+            dueDate = currentDay().plus(1, DateTimeUnit.MONTH),
         ),
     )
 }

@@ -22,6 +22,7 @@
 
 package net.opatry.tasks.app.widget
 
+import kotlinx.datetime.TimeZone
 import net.opatry.tasks.app.presentation.model.TaskListId
 import net.opatry.tasks.app.presentation.model.TaskListUIModel
 import kotlin.test.Test
@@ -69,8 +70,10 @@ class TaskWidgetStateTest {
     }
 
     @Test
-    fun `the widget is redrawn right after midnight UTC`() {
-        assertEquals(2.hours + 1.minutes, delayUntilNextDay(Instant.parse("2026-12-31T22:00:00Z")))
-        assertEquals(24.hours + 1.minutes, delayUntilNextDay(Instant.parse("2027-01-01T00:00:00Z")))
+    fun `the widget is redrawn right after midnight for the user`() {
+        assertEquals(2.hours + 1.minutes, delayUntilNextDay(Instant.parse("2026-12-31T22:00:00Z"), TimeZone.UTC))
+        assertEquals(24.hours + 1.minutes, delayUntilNextDay(Instant.parse("2027-01-01T00:00:00Z"), TimeZone.UTC))
+        // midnight is an hour earlier in UTC
+        assertEquals(1.hours + 1.minutes, delayUntilNextDay(Instant.parse("2026-12-31T22:00:00Z"), TimeZone.of("Europe/Paris")))
     }
 }

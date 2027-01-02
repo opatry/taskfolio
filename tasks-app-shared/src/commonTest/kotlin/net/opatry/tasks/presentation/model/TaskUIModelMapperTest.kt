@@ -25,6 +25,8 @@ package net.opatry.tasks.presentation.model
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.atTime
 import kotlinx.datetime.toInstant
 import net.opatry.tasks.TodoTaskPosition
 import net.opatry.tasks.app.presentation.asTaskUIModel
@@ -112,7 +114,8 @@ class TaskUIModelMapperTest {
 
     @Test
     fun completion_date_is_mapped_to_LocalDate() {
-        val (completionDate, instant) = buildMoments()
+        val completionDate = LocalDate.parse("2024-10-16")
+        val instant = completionDate.atTime(12, 0).toInstant(TimeZoneContext.System.currentTimeZone())
         val task = TaskDataModel(
             id = 42L,
             title = "title",

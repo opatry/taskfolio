@@ -23,14 +23,11 @@
 package net.opatry.tasks.app.presentation.model
 
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.daysUntil
-import kotlinx.datetime.toLocalDateTime
 import net.opatry.tasks.DoneTaskPosition
 import net.opatry.tasks.TaskPosition
 import net.opatry.tasks.TodoTaskPosition
 import kotlin.jvm.JvmInline
-import kotlin.time.Clock
 import kotlin.time.Instant
 
 sealed class DateRange {
@@ -56,6 +53,15 @@ operator fun DateRange.compareTo(other: DateRange): Int {
     }
 }
 
+fun LocalDate.toDateRange(): DateRange {
+    val numberOfDays = currentDay().daysUntil(this)
+    return when {
+        numberOfDays < 0 -> DateRange.Overdue(this, numberOfDays)
+        numberOfDays > 0 -> DateRange.Later(this, numberOfDays)
+        else -> DateRange.Today(this)
+    }
+}
+
 @JvmInline
 value class TaskId(val value: Long)
 
@@ -67,20 +73,7 @@ sealed interface TaskUIModel {
     val dueDate: LocalDate?
 
     val dateRange: DateRange
-        get() {
-            val now = Clock.System.now()
-
-            // get number of weeks between two dates
-            val todayLocalDate = now.toLocalDateTime(TimeZone.UTC).date
-            val dueLocalDate = dueDate ?: return DateRange.None
-            val daysUntilDueDate = todayLocalDate.daysUntil(dueLocalDate)
-
-            return when {
-                daysUntilDueDate < 0 -> DateRange.Overdue(dueLocalDate, daysUntilDueDate)
-                daysUntilDueDate > 0 -> DateRange.Later(dueLocalDate, daysUntilDueDate)
-                else -> DateRange.Today(dueLocalDate)
-            }
-        }
+        get() = dueDate?.toDateRange() ?: DateRange.None
 
     data class Todo(
         override val id: TaskId,
