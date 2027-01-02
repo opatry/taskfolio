@@ -29,6 +29,7 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.respondError
 import io.ktor.client.plugins.HttpResponseValidator
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
@@ -350,6 +351,21 @@ class HttpTasksApiTest {
                 assertEquals(ResourceType.Task, task.kind)
                 assertEquals("First task TODO", task.title)
                 assertEquals("dnBVd2IwZUlMcjZWNU84YQ", task.id)
+            }
+        }
+    }
+
+    @Test
+    fun `TasksApi update sends the expected ETag only when there is one`() {
+        MockEngine {
+            respondJsonResource("/task.json")
+        }.use { mockEngine ->
+            runTasksApi(mockEngine) { tasksApi ->
+                tasksApi.update("SOME_ID", "TASK_ID", Task("First task TODO"), ifMatch = "\"ETAG\"")
+                tasksApi.update("SOME_ID", "TASK_ID", Task("First task TODO"))
+
+                val sentETags = mockEngine.requestHistory.map { it.headers[HttpHeaders.IfMatch] }
+                assertEquals(listOf("\"ETAG\"", null), sentETags)
             }
         }
     }

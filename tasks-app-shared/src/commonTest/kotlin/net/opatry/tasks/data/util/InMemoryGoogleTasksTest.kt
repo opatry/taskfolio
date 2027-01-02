@@ -373,6 +373,19 @@ class InMemoryGoogleTasksTest {
     }
 
     @Test
+    fun update_is_refused_when_the_task_changed_since_the_expected_etag() = runTest {
+        val listId = taskListId("A")
+        val initialTask = task("other")
+        val editedTask = api.update(listId, initialTask.id, initialTask.copy(title = "edited"), ifMatch = initialTask.etag)
+
+        assertApiError(412) { api.update(listId, initialTask.id, initialTask.copy(title = "refused"), ifMatch = initialTask.etag) }
+        assertEquals("edited", api.get(listId, initialTask.id).title)
+
+        api.insert(listId, Task("first"))
+        assertApiError(412) { api.update(listId, initialTask.id, editedTask.copy(title = "refused"), ifMatch = editedTask.etag) }
+    }
+
+    @Test
     fun list_filters_by_update_date() = runTest {
         api.update(taskListId("A"), task("other").id, Task("edited"))
 

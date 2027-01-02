@@ -47,6 +47,7 @@ import kotlin.time.Instant
  * - a hidden task is put first when reopened, at top level if its parent is completed or is itself a subtask,
  * - a task inserted or moved under a completed task is completed,
  * - reordering changes the update date of the list, not of the tasks; editing a task does the opposite,
+ * - the ETag of a task changes along with its content or its position, an update expecting another one is refused with a 412,
  * - deleting a deleted task succeeds, but it can't be moved,
  * - updating a deleted task restores it unless `deleted` is sent: it's put first, at top level if its parent is deleted,
  *   and its subtasks stay deleted,
@@ -197,7 +198,10 @@ class InMemoryGoogleTasks(
                 else -> {
                     val index = nextIndexes[task.parent] ?: 0
                     nextIndexes[task.parent] = index + 1
-                    task.copy(position = index.toString().padStart(20, '0'))
+                    task.copy(
+                        position = index.toString().padStart(20, '0'),
+                        etag = "${task.etag}-${task.parent}-$index",
+                    )
                 }
             }
         }
@@ -267,10 +271,14 @@ class InMemoryGoogleTasks(
         return restoredTask
     }
 
-    private fun updateTask(taskListId: String, taskId: String, task: Task): Task {
+    private fun updateTask(taskListId: String, taskId: String, task: Task, ifMatch: String? = null): Task {
         checkTitle(task.title)
         val taskList = findTaskList(taskListId)
-        val initialTask = taskList.findTask(taskId).let {
+        val currentTask = taskList.findTask(taskId)
+        if (ifMatch != null && ifMatch != taskList.positioned(taskId).etag) {
+            throw tasksApiException(412, "conditionNotMet", "Precondition Failed")
+        }
+        val initialTask = currentTask.let {
             if (it.isDeleted && !task.isDeleted) taskList.restore(it) else it
         }
         val editedTask = initialTask.copy(
@@ -481,8 +489,8 @@ class InMemoryGoogleTasks(
         override suspend fun patch(taskListId: String, taskId: String, task: Task): Task =
             connection.request("tasks.patch", taskListId) { updateTask(taskListId, taskId, task) }
 
-        override suspend fun update(taskListId: String, taskId: String, task: Task): Task =
-            connection.request("tasks.update", taskListId) { updateTask(taskListId, taskId, task) }
+        override suspend fun update(taskListId: String, taskId: String, task: Task, ifMatch: String?): Task =
+            connection.request("tasks.update", taskListId) { updateTask(taskListId, taskId, task, ifMatch) }
     }
 }
 
