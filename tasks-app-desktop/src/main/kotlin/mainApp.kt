@@ -222,7 +222,6 @@ fun main() {
                                         allTaskLists = taskLists,
                                         selectedTaskList = taskList,
                                         onDismiss = { showNewTaskEditorSheet = false },
-                                        onEditDueDate = { /* TODO */ },
                                         onValidate = { taskList, title, notes, dueDate ->
                                             showNewTaskEditorSheet = false
                                             tasksViewModel.createTask(taskList.id, title, notes, dueDate)

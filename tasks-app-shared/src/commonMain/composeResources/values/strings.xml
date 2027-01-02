@@ -134,7 +134,6 @@
     <string name="task_editor_sheet_title_field_empty_error">Title cannot be empty</string>
     <string name="task_editor_sheet_notes_field_label">Notes</string>
     <string name="task_editor_sheet_notes_field_placeholder">Add some details</string>
-    <string name="task_editor_sheet_no_due_date_fallback">No due date</string>
     <string name="task_editor_sheet_list_dropdown_label">List title</string>
     <string name="task_editor_sheet_validate">Validate</string>
 

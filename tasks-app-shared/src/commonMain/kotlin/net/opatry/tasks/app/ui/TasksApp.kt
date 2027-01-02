@@ -55,6 +55,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSerializable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -129,8 +130,8 @@ fun TasksApp(
         tasksViewModel.enableAutoRefresh(isFocused && isSigned)
     }
 
-    var newTaskListDefaultTitle by remember { mutableStateOf("") }
-    var showNewTaskListDialog by remember { mutableStateOf(false) }
+    var newTaskListDefaultTitle by rememberSaveable { mutableStateOf("") }
+    var showNewTaskListDialog by rememberSaveable { mutableStateOf(false) }
 
     // the status bar is left to the platform
     val insets = WindowInsets.systemBars.union(WindowInsets.displayCutout)

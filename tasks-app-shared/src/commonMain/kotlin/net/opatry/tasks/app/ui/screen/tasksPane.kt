@@ -22,80 +22,43 @@
 
 package net.opatry.tasks.app.ui.screen
 
-import CalendarX2
-import LucideIcons
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSerializable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.datetime.DateTimeUnit
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.plus
-import kotlinx.datetime.toLocalDateTime
-import kotlinx.datetime.todayIn
+import kotlinx.serialization.builtins.nullable
 import net.opatry.tasks.app.presentation.TaskListsViewModel
+import net.opatry.tasks.app.presentation.model.TaskId
 import net.opatry.tasks.app.presentation.model.TaskListUIModel
 import net.opatry.tasks.app.presentation.model.TaskUIModel
+import net.opatry.tasks.app.presentation.model.currentDay
+import net.opatry.tasks.app.ui.component.AppAnimatedContent
 import net.opatry.tasks.app.ui.component.DueDateUpdate.Pick
 import net.opatry.tasks.app.ui.component.DueDateUpdate.Reset
 import net.opatry.tasks.app.ui.component.DueDateUpdate.Today
 import net.opatry.tasks.app.ui.component.DueDateUpdate.Tomorrow
-import net.opatry.tasks.app.ui.component.EditTextDialog
-import net.opatry.tasks.app.ui.component.AppAnimatedContent
 import net.opatry.tasks.app.ui.component.LoadingPane
 import net.opatry.tasks.app.ui.component.NoTaskListSelectedEmptyState
-import net.opatry.tasks.app.ui.component.RowWithIcon
 import net.opatry.tasks.app.ui.component.TaskAction
-import net.opatry.tasks.app.ui.component.TaskEditMode
-import net.opatry.tasks.app.ui.component.TaskEditorBottomSheet
 import net.opatry.tasks.app.ui.component.TaskListEditMenuAction
 import net.opatry.tasks.app.ui.component.TaskListScaffold
 import net.opatry.tasks.resources.Res
-import net.opatry.tasks.resources.dialog_cancel
-import net.opatry.tasks.resources.task_due_date_reset
-import net.opatry.tasks.resources.task_due_date_update_cta
-import net.opatry.tasks.resources.task_list_pane_clear_completed_confirm_dialog_confirm
-import net.opatry.tasks.resources.task_list_pane_clear_completed_confirm_dialog_message
-import net.opatry.tasks.resources.task_list_pane_clear_completed_confirm_dialog_title
 import net.opatry.tasks.resources.task_list_pane_cleanup_done_snackbar
-import net.opatry.tasks.resources.task_list_pane_delete_list_confirm_dialog_confirm
-import net.opatry.tasks.resources.task_list_pane_delete_list_confirm_dialog_message
-import net.opatry.tasks.resources.task_list_pane_delete_list_confirm_dialog_title
-import net.opatry.tasks.resources.task_list_pane_rename_dialog_cta
-import net.opatry.tasks.resources.task_list_pane_rename_dialog_title
 import net.opatry.tasks.resources.task_list_pane_task_deleted_snackbar
 import net.opatry.tasks.resources.task_list_pane_task_deleted_undo_snackbar
-import net.opatry.tasks.resources.task_list_pane_task_restored_snackbar
-import net.opatry.tasks.resources.task_menu_move_to_new_list_create_task_list_dialog_confirm
-import net.opatry.tasks.resources.task_menu_move_to_new_list_create_task_list_dialog_title
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.time.Clock
-import kotlin.time.Instant
 
 /**
  * @param isPaneVisible `false` once the pane is leaving the screen: it then keeps showing what it was showing,
@@ -147,18 +110,12 @@ fun TaskListDetail(
 ) {
     val scrollToTaskId by viewModel.scrollToTaskId.collectAsStateWithLifecycle()
 
-    // TODO extract a smart state for all this mess
-    var taskOfInterest by remember { mutableStateOf<TaskUIModel?>(null) }
-
-    var showRenameTaskListDialog by remember { mutableStateOf(false) }
-    var showClearTaskListCompletedTasksDialog by remember { mutableStateOf(false) }
-    var showDeleteTaskListDialog by remember { mutableStateOf(false) }
-
-    var showEditTaskSheet by remember { mutableStateOf(false) }
-    var showDatePickerDialog by remember { mutableStateOf(false) }
-    var showNewTaskSheet by remember { mutableStateOf(false) }
-    var showNewSubTaskSheet by remember { mutableStateOf(false) }
-    var showNewTaskListAlert by remember { mutableStateOf(false) }
+    var openDialog by rememberSerializable(stateSerializer = OpenTaskListDialog.serializer().nullable) {
+        mutableStateOf<OpenTaskListDialog?>(null)
+    }
+    fun open(dialog: TaskListDialog) {
+        openDialog = OpenTaskListDialog(selectedTaskList.id.value, dialog)
+    }
 
     val pendingTaskDeletion by viewModel.pendingTaskDeletion.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -205,22 +162,22 @@ fun TaskListDetail(
         taskLists = taskLists,
         selectedTaskList = selectedTaskList,
         snackbarHostState = snackbarHostState,
-        onDeleteList = { showDeleteTaskListDialog = true },
+        onDeleteList = { open(TaskListDialog.DeleteTaskList) },
         onRepairList = { viewModel.repairTaskList(selectedTaskList.id) },
         onSortList = { sorting ->
             viewModel.sortBy(selectedTaskList.id, sorting)
         },
         onEditList = { action ->
             when (action) {
-                TaskListEditMenuAction.Rename -> showRenameTaskListDialog = true
-                TaskListEditMenuAction.ClearCompletedTasks -> showClearTaskListCompletedTasksDialog = true
-                TaskListEditMenuAction.Delete -> showDeleteTaskListDialog = true
+                TaskListEditMenuAction.Rename -> open(TaskListDialog.RenameTaskList)
+                TaskListEditMenuAction.ClearCompletedTasks -> open(TaskListDialog.ClearCompletedTasks)
+                TaskListEditMenuAction.Delete -> open(TaskListDialog.DeleteTaskList)
             }
         },
         scrollToTaskId = scrollToTaskId,
         onScrolledToTask = viewModel::onScrolledToTask,
         onBack = onBack,
-        onNewTask = { showNewTaskSheet = true },
+        onNewTask = { open(TaskListDialog.NewTask) },
         onCleanUp = { viewModel.cleanUpTasks(selectedTaskList.staleTaskIds) },
         onSnoozeCleanUp = { viewModel.snoozeTaskCleanup(selectedTaskList.id) },
         onTaskAction = { action ->
@@ -229,28 +186,19 @@ fun TaskListDetail(
                     viewModel.toggleTaskCompletionState(action.task.id)
                 }
 
-                is TaskAction.Edit -> {
-                    taskOfInterest = action.task
-                    showEditTaskSheet = true
-                }
+                is TaskAction.Edit -> open(TaskListDialog.EditTask(action.task.id.value))
 
                 is TaskAction.UpdateDueDate -> {
                     when (action.update) {
-                        Pick -> {
-                            taskOfInterest = action.task
-                            showDatePickerDialog = true
-                        }
+                        Pick -> open(TaskListDialog.PickDueDate(action.task.id.value))
 
                         Reset -> viewModel.updateTaskDueDate(action.task.id, null)
-                        Today -> viewModel.updateTaskDueDate(action.task.id, Clock.System.todayIn(TimeZone.UTC))
-                        Tomorrow -> viewModel.updateTaskDueDate(action.task.id, Clock.System.todayIn(TimeZone.UTC).plus(1, DateTimeUnit.DAY))
+                        Today -> viewModel.updateTaskDueDate(action.task.id, currentDay())
+                        Tomorrow -> viewModel.updateTaskDueDate(action.task.id, currentDay().plus(1, DateTimeUnit.DAY))
                     }
                 }
 
-                is TaskAction.AddSubTask -> {
-                    taskOfInterest = action.task
-                    showNewSubTaskSheet = true
-                }
+                is TaskAction.AddSubTask -> open(TaskListDialog.NewSubTask(action.task.id.value))
 
                 is TaskAction.Unindent -> {
                     viewModel.unindentTask(action.task.id)
@@ -272,10 +220,7 @@ fun TaskListDetail(
                     viewModel.moveToList(action.task.id, action.targetParentList.id)
                 }
 
-                is TaskAction.MoveToNewList -> {
-                    taskOfInterest = action.task
-                    showNewTaskListAlert = true
-                }
+                is TaskAction.MoveToNewList -> open(TaskListDialog.MoveToNewList(action.task.id.value))
 
                 is TaskAction.Delete -> {
                     viewModel.deleteTask(action.task.id)
@@ -284,188 +229,23 @@ fun TaskListDetail(
         },
     )
 
-    if (showRenameTaskListDialog) {
-        EditTextDialog(
-            onDismissRequest = { showRenameTaskListDialog = false },
-            onValidate = { newTitle ->
-                showRenameTaskListDialog = false
-                viewModel.renameTaskList(selectedTaskList.id, newTitle)
-            },
-            validateLabel = stringResource(Res.string.task_list_pane_rename_dialog_cta),
-            dialogTitle = stringResource(Res.string.task_list_pane_rename_dialog_title),
-            initialText = selectedTaskList.title,
-            allowBlank = false,
-        )
-    }
-
-    if (showClearTaskListCompletedTasksDialog) {
-        AlertDialog(
-            onDismissRequest = { showClearTaskListCompletedTasksDialog = false },
-            title = {
-                Text(stringResource(Res.string.task_list_pane_clear_completed_confirm_dialog_title))
-            },
-            text = {
-                Text(stringResource(Res.string.task_list_pane_clear_completed_confirm_dialog_message))
-            },
-            dismissButton = {
-                TextButton(onClick = { showClearTaskListCompletedTasksDialog = false }) {
-                    Text(stringResource(Res.string.dialog_cancel))
-                }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    showClearTaskListCompletedTasksDialog = false
-                    viewModel.clearTaskListCompletedTasks(selectedTaskList.id)
-                }) {
-                    Text(stringResource(Res.string.task_list_pane_clear_completed_confirm_dialog_confirm))
-                }
-            },
-        )
-    }
-
-    if (showDeleteTaskListDialog) {
-        AlertDialog(
-            onDismissRequest = { showDeleteTaskListDialog = false },
-            title = {
-                Text(stringResource(Res.string.task_list_pane_delete_list_confirm_dialog_title))
-            },
-            text = {
-                Text(stringResource(Res.string.task_list_pane_delete_list_confirm_dialog_message))
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteTaskListDialog = false }) {
-                    Text(stringResource(Res.string.dialog_cancel))
-                }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    showDeleteTaskListDialog = false
-                    viewModel.deleteTaskList(selectedTaskList.id)
-                }) {
-                    Text(stringResource(Res.string.task_list_pane_delete_list_confirm_dialog_confirm))
-                }
-            },
-        )
-    }
-
-    // FIXME extract a reusable dialog with proper callbacks instead of putting `if`s everywhere
-    if (showEditTaskSheet || showNewTaskSheet || showNewSubTaskSheet) {
-        val task = taskOfInterest
-        TaskEditorBottomSheet(
-            task = task,
-            editMode = when {
-                showEditTaskSheet -> TaskEditMode.Edit
-                showNewSubTaskSheet -> TaskEditMode.NewSubTask
-                else -> TaskEditMode.NewTask
-            },
-            allTaskLists = taskLists,
-            selectedTaskList = selectedTaskList,
-            // TODO deal with due date and nested alert dialogs
-            onEditDueDate = { showDatePickerDialog = true },
-            onDismiss = {
-                taskOfInterest = null
-                showEditTaskSheet = false
-                showNewTaskSheet = false
-                showNewSubTaskSheet = false
-            },
-            onValidate = { targetList, title, notes, dueDate ->
-                when {
-                    showEditTaskSheet -> {
-                        taskOfInterest = null
-                        showEditTaskSheet = false
-
-                        viewModel.updateTask(requireNotNull(task).id, title, notes, dueDate)
-                    }
-
-                    showNewSubTaskSheet -> {
-                        taskOfInterest = null
-                        showNewSubTaskSheet = false
-
-                        viewModel.createSubTask(targetList.id, requireNotNull(task).id, title, notes, dueDate)
-                    }
-
-                    showNewTaskSheet -> {
-                        showNewTaskSheet = false
-
-                        viewModel.createTask(targetList.id, title, notes, dueDate)
-                    }
-                }
-            }
-        )
-    }
-
-    if (showDatePickerDialog) {
-        val initialTaskDueDate = taskOfInterest?.dueDate
-        taskOfInterest?.let { task ->
-            val state = rememberDatePickerState(task.dueDate?.atStartOfDayIn(TimeZone.UTC)?.toEpochMilliseconds())
-            DatePickerDialog(
-                onDismissRequest = {
-                    taskOfInterest = null
-                    showDatePickerDialog = false
-                },
-                dismissButton = {
-                    TextButton(onClick = {
-                        taskOfInterest = null
-                        showDatePickerDialog = false
-                    }) {
-                        Text(stringResource(Res.string.dialog_cancel))
-                    }
-                },
-                confirmButton = {
-                    Button(
-                        onClick = {
-                            taskOfInterest = null
-                            showDatePickerDialog = false
-                            val newDate = state.selectedDateMillis
-                                ?.let(Instant::fromEpochMilliseconds)
-                                ?.toLocalDateTime(TimeZone.UTC)
-                                ?.date
-                            viewModel.updateTaskDueDate(task.id, dueDate = newDate)
-                        }
-                    ) {
-                        Text(stringResource(Res.string.task_due_date_update_cta))
-                    }
-                },
-            ) {
-                Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DatePicker(state = state, modifier = Modifier.weight(1f))
-                    if (initialTaskDueDate != null) {
-                        HorizontalDivider()
-                        TextButton(
-                            onClick = {
-                                showDatePickerDialog = false
-                                viewModel.updateTaskDueDate(task.id, null)
-                            },
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                        ) {
-                            RowWithIcon(
-                                text = stringResource(Res.string.task_due_date_reset),
-                                icon = LucideIcons.CalendarX2,
-                            )
-                        }
-                    }
-                }
-            }
+    openDialog?.let { (taskListId, dialog) ->
+        val task = dialog.taskId?.let { id -> selectedTaskList.findTask(TaskId(id)) }
+        if (taskListId == selectedTaskList.id.value && (dialog.taskId == null || task != null)) {
+            TaskListDialogContent(
+                dialog = dialog,
+                task = task,
+                taskLists = taskLists,
+                selectedTaskList = selectedTaskList,
+                viewModel = viewModel,
+                onClose = { openDialog = null },
+            )
+        } else {
+            // restored while another list is open, or the task was deleted or moved elsewhere in the meantime
+            SideEffect { openDialog = null }
         }
     }
-
-    if (showNewTaskListAlert) {
-        val task = checkNotNull(taskOfInterest) { "Can't show new task list dialog without task to move" }
-        EditTextDialog(
-            onDismissRequest = {
-                taskOfInterest = null
-                showNewTaskListAlert = false
-            },
-            validateLabel = stringResource(Res.string.task_menu_move_to_new_list_create_task_list_dialog_confirm),
-            onValidate = { title ->
-                taskOfInterest = null
-                showNewTaskListAlert = false
-                viewModel.moveToNewList(task.id, title)
-                // TODO should navigate to the newly created list maybe? How?
-            },
-            dialogTitle = stringResource(Res.string.task_menu_move_to_new_list_create_task_list_dialog_title),
-            allowBlank = false
-        )
-    }
 }
+
+private fun TaskListUIModel.findTask(id: TaskId): TaskUIModel? =
+    allRemainingTasks.find { it.id == id } ?: completedTasks.find { it.id == id }

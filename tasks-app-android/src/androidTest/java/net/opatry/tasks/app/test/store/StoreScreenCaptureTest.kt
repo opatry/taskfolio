@@ -28,6 +28,7 @@ import android.os.LocaleList
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.AndroidComposeUiTest
@@ -47,6 +48,7 @@ import net.opatry.tasks.app.presentation.TaskListsViewModel
 import net.opatry.tasks.app.presentation.UserViewModel
 import net.opatry.tasks.app.presentation.model.TaskListId
 import net.opatry.tasks.app.ui.TasksApp
+import net.opatry.tasks.app.ui.component.LocalFocusOnOpen
 import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag
 import net.opatry.tasks.app.ui.screen.SettingsApp
 import net.opatry.tasks.app.ui.theme.TaskfolioTheme
@@ -91,7 +93,7 @@ class StoreScreenCaptureTest {
             capture(content, listIds, "lists", list = null)
             capture(content, listIds, "work", StoreList.Work)
             capture(content, listIds, "subtasks", StoreList.Trip)
-            // An existing task: its fields are filled without typing, so no keyboard shows.
+            // An existing task: its fields are filled without typing.
             capture(content, listIds, "edit", StoreList.Home) {
                 val task = content.taskLists.first { it.key == StoreList.Home }.tasks.first()
                 onNodeWithText(task.title).performSemanticsAction(SemanticsActions.OnClick)
@@ -120,8 +122,11 @@ class StoreScreenCaptureTest {
         requireNotNull(activity).speak(content.locale)
         setContent {
             TaskfolioTheme(darkTheme = isDark) {
-                Surface(Modifier.statusBarsPadding()) {
-                    TasksApp(SettingsApp("Taskfolio", "") { "" }, userViewModel, tasksViewModel)
+                // neither cursor nor keyboard in the pictures
+                CompositionLocalProvider(LocalFocusOnOpen provides false) {
+                    Surface(Modifier.statusBarsPadding()) {
+                        TasksApp(SettingsApp("Taskfolio", "") { "" }, userViewModel, tasksViewModel)
+                    }
                 }
             }
         }

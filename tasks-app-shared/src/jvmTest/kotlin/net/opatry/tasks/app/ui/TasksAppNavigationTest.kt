@@ -39,6 +39,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
@@ -48,6 +49,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runSkikoComposeUiTest
 import androidx.compose.ui.test.swipeDown
@@ -74,6 +76,10 @@ import net.opatry.tasks.app.presentation.TaskListsViewModel
 import net.opatry.tasks.app.presentation.ThemeMode
 import net.opatry.tasks.app.presentation.UserViewModel
 import net.opatry.tasks.app.presentation.model.TaskListId
+import net.opatry.tasks.app.ui.component.AccountSectionTestTag.SIGN_OUT_CONFIRM_BUTTON
+import net.opatry.tasks.app.ui.component.AccountSectionTestTag.signOutButton
+import net.opatry.tasks.app.ui.component.EditTextDialogTestTag.TEXT_FIELD
+import net.opatry.tasks.app.ui.component.EmptyStatesTestTag.NO_TASK_LISTS_EMPTY_STATE_CREATE_LIST_BUTTON
 import net.opatry.tasks.app.ui.component.LiftOnScrollTestTag.LIFTED_HEADER
 import net.opatry.tasks.app.ui.component.TaskListsPaneTestTag.TASK_LIST_ROW
 import net.opatry.tasks.app.ui.component.TasksColumnTestTag.TASKS_COLUMN
@@ -369,6 +375,28 @@ class TasksAppNavigationTest {
         assertOnSettings()
         pressBack()
         assertOnTasks()
+    }
+
+    @Test
+    fun `a new list being named is restored with the saved state`() = runSkikoComposeUiTest(PhoneSize) {
+        setTasksApp()
+        onNodeWithTag(NO_TASK_LISTS_EMPTY_STATE_CREATE_LIST_BUTTON).performClick()
+        onNodeWithTag(TEXT_FIELD).performTextReplacement("Groceries")
+
+        recreate()
+
+        onNodeWithTag(TEXT_FIELD, useUnmergedTree = true).assertTextEquals("Groceries")
+    }
+
+    @Test
+    fun `the sign out confirmation is restored with the saved state`() = runSkikoComposeUiTest(PhoneSize) {
+        setTasksApp()
+        openSettings()
+        onNodeWithTag(signOutButton(1)).performClick()
+
+        recreate()
+
+        onNodeWithTag(SIGN_OUT_CONFIRM_BUTTON).assertExists()
     }
 
     @Test

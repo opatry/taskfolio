@@ -42,6 +42,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -93,7 +94,7 @@ fun EditTextDialog(
             focusRequester.requestFocus()
         }
 
-        var titleFieldState by remember {
+        var titleFieldState by rememberSaveable(stateSaver = TextFieldValue.Saver) {
             mutableStateOf(
                 TextFieldValue(
                     text = initialText,
@@ -102,7 +103,7 @@ fun EditTextDialog(
             )
         }
         // avoid displaying an error message when user didn't even started to write content
-        var alreadyHadSomeContent by remember { mutableStateOf(initialText.isNotBlank()) }
+        var alreadyHadSomeContent by rememberSaveable { mutableStateOf(initialText.isNotBlank()) }
         val hasError by remember(titleFieldState, allowBlank) {
             derivedStateOf {
                 !allowBlank && titleFieldState.text.isBlank()
