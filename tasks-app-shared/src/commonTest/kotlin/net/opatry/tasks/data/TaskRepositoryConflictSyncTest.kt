@@ -24,6 +24,8 @@ package net.opatry.tasks.data
 
 import kotlinx.coroutines.flow.first
 import net.opatry.tasks.data.util.InMemoryGoogleTasks
+import net.opatry.tasks.data.util.OtherDevice
+import net.opatry.tasks.data.util.SyncTestScope
 import net.opatry.tasks.data.util.flatTasks
 import net.opatry.tasks.data.util.runSyncTest
 import net.opatry.tasks.data.util.tasksWithSubtasks
@@ -286,5 +288,60 @@ class TaskRepositoryConflictSyncTest {
                 task("c", isCompleted = true)
             }
         }
+    }
+
+    /** Runs [action] on the other device right before the next [count] task updates, once the app has read the task. */
+    private fun SyncTestScope.beforeUpdates(count: Int = 1, action: suspend OtherDevice.(index: Int) -> Unit) {
+        var index = 0
+        app.beforeRequest = { name, _ ->
+            if (name == "tasks.update" && index < count) {
+                otherDevice.action(index++)
+            }
+        }
+    }
+
+    @Test
+    fun remote_edit_made_while_an_edit_is_being_sent_is_not_overwritten() = runSyncTest(flatTasks) {
+        offline { updateTaskTitle(taskId("t1"), "local") }
+        beforeUpdates { renameTask("t1", "remote") }
+
+        assertStateAfterSync("A[remote, t2, t3] B[]")
+    }
+
+    @Test
+    fun remote_edit_made_while_a_completion_is_being_sent_is_kept() = runSyncTest(flatTasks) {
+        offline { toggleTaskCompletionState(taskId("t1")) }
+        beforeUpdates { renameTask("t1", "remote") }
+
+        assertStateAfterSync("A[t2, t3, ✓remote] B[]")
+    }
+
+    @Test
+    fun remote_completion_made_while_an_edit_is_being_sent_is_kept() = runSyncTest(flatTasks) {
+        offline { updateTaskTitle(taskId("t1"), "local") }
+        beforeUpdates { completeTask("t1") }
+
+        // the most recent change wins for the title, completing the task doesn't change it
+        assertStateAfterSync("A[t2, t3, ✓local] B[]")
+    }
+
+    @Test
+    fun task_deleted_remotely_while_an_edit_is_being_sent_stays_deleted() = runSyncTest(flatTasks) {
+        offline { updateTaskTitle(taskId("t1"), "local") }
+        beforeUpdates { deleteTask("t1") }
+
+        assertStateAfterSync("A[t2, t3] B[]")
+    }
+
+    @Test
+    fun edit_is_kept_for_the_next_sync_when_the_task_keeps_changing_remotely() = runSyncTest(flatTasks) {
+        offline { updateTaskTitle(taskId("t1"), "local") }
+        beforeUpdates(count = 3) { index -> if (index % 2 == 0) completeTask("t1") else reopenTask("t1") }
+
+        repository.sync()
+        assertEquals(3, app.requests.count { it == "tasks.update" })
+        assertEquals("A[t2, t3, ✓t1] B[]", otherDevice.state())
+
+        assertStateAfterSync("A[t2, t3, ✓local] B[]")
     }
 }

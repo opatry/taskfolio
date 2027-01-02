@@ -27,12 +27,14 @@ import io.ktor.client.call.body
 import io.ktor.client.plugins.compression.compress
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
 import net.opatry.google.tasks.model.ResourceListResponse
 import net.opatry.google.tasks.model.ResourceType
@@ -149,10 +151,11 @@ interface TasksApi {
      * @param taskListId Task list identifier.
      * @param taskId Task identifier.
      * @param task the task data to update.
+     * @param ifMatch ETag the task is expected to have, the update is refused with a 412 if it changed since then. The task is updated unconditionally when omitted.
      *
      * @return an instance of [Task].
      */
-    suspend fun update(taskListId: String, taskId: String, task: Task): Task
+    suspend fun update(taskListId: String, taskId: String, task: Task, ifMatch: String? = null): Task
 }
 
 
@@ -262,8 +265,11 @@ class HttpTasksApi(
         return response.body()
     }
 
-    override suspend fun update(taskListId: String, taskId: String, task: Task): Task {
+    override suspend fun update(taskListId: String, taskId: String, task: Task, ifMatch: String?): Task {
         val response = httpClient.put("tasks/v1/lists/${taskListId}/tasks/${taskId}") {
+            if (ifMatch != null) {
+                header(HttpHeaders.IfMatch, ifMatch)
+            }
             contentType(ContentType.Application.Json)
             setBody(task)
         }

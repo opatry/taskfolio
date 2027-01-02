@@ -64,6 +64,10 @@ private val TasksApiException.isRejection: Boolean
         else -> false
     }
 
+/** The resource changed since it was read. */
+private val TasksApiException.isOutdated: Boolean
+    get() = errorResponse.error.code == 412
+
 private val QuotaReasons = setOf("rateLimitExceeded", "userRateLimitExceeded", "quotaExceeded", "dailyLimitExceeded")
 
 private val TasksApiException.isQuotaExceeded: Boolean
@@ -86,6 +90,10 @@ private fun <R> validate(createResource: () -> R): R = try {
 private class MissingResourceException(cause: TasksApiException) : Exception(cause)
 
 private const val MAX_CONSECUTIVE_FAILURES = 3
+
+/** How many times in a row a task is read then updated, when it keeps changing remotely in between. */
+private const val MAX_UPDATE_ATTEMPTS = 3
+
 private val AttemptPeriods = listOf(1.minutes, 2.minutes, 5.minutes, 10.minutes)
 
 /** @param failureCount number of failures in a row, starting from 1. */
@@ -548,10 +556,23 @@ internal class AccountSynchronizer(
 
     /**
      * Updating a task replaces all its fields, use the remote ones as a basis to only modify those impacted by the change.
+     * If the task is changed or deleted remotely in the meantime, the update is refused: start again from its new state.
      *
      * @param update gives the task to send, or `null` if there is nothing to change.
      */
     private suspend fun updateRemoteTask(changes: List<PendingChangeEntity>, update: (Task) -> Task?) {
+        repeat(MAX_UPDATE_ATTEMPTS - 1) {
+            try {
+                return tryUpdateRemoteTask(changes, update)
+            } catch (e: TasksApiException) {
+                if (!e.isOutdated) throw e
+            }
+        }
+        // if it's still outdated, the change is kept for the next sync
+        tryUpdateRemoteTask(changes, update)
+    }
+
+    private suspend fun tryUpdateRemoteTask(changes: List<PendingChangeEntity>, update: (Task) -> Task?) {
         val taskListRemoteId = changes.first().taskListRemoteId
         val taskRemoteId = changes.first().taskRemoteId
         val remoteTask = if (taskListRemoteId != null && taskRemoteId != null) tasksApi.get(taskListRemoteId, taskRemoteId) else null
@@ -560,7 +581,9 @@ internal class AccountSynchronizer(
             pendingChangeDao.delete(changes.map(PendingChangeEntity::id))
             return
         }
-        val updatedTask = update(remoteTask)?.let { tasksApi.update(taskListRemoteId, taskRemoteId, it) } ?: remoteTask
+        val updatedTask = update(remoteTask)
+            ?.let { tasksApi.update(taskListRemoteId, taskRemoteId, it, ifMatch = remoteTask.etag.ifEmpty { null }) }
+            ?: remoteTask
         onTaskSent(changes, updatedTask, taskListRemoteId)
     }
 
