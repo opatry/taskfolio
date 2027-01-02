@@ -22,6 +22,8 @@
 
 package net.opatry.tasks.app.ui.screen
 
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -53,6 +55,8 @@ import net.opatry.tasks.app.ui.component.NoTaskListSelectedEmptyState
 import net.opatry.tasks.app.ui.component.TaskAction
 import net.opatry.tasks.app.ui.component.TaskListEditMenuAction
 import net.opatry.tasks.app.ui.component.TaskListScaffold
+import net.opatry.tasks.app.ui.component.TaskListScrollStates
+import net.opatry.tasks.app.ui.component.rememberTaskListScrollStates
 import net.opatry.tasks.resources.Res
 import net.opatry.tasks.resources.task_list_pane_cleanup_done_snackbar
 import net.opatry.tasks.resources.task_list_pane_task_deleted_snackbar
@@ -72,6 +76,7 @@ fun TaskListDetailPane(
     selectedTaskList: TaskListUIModel?,
     isPaneVisible: Boolean,
     onBack: (() -> Unit)?,
+    scrollStates: TaskListScrollStates = rememberTaskListScrollStates(),
 ) {
     val state = when {
         taskLists == null -> DetailPaneState.Loading
@@ -86,7 +91,13 @@ fun TaskListDetailPane(
         when (currentState) {
             DetailPaneState.Loading -> LoadingPane()
             DetailPaneState.NoSelection -> NoTaskListSelectedEmptyState()
-            is DetailPaneState.Selected -> TaskListDetail(viewModel, currentState.taskLists, currentState.selectedTaskList, onBack)
+            is DetailPaneState.Selected -> TaskListDetail(
+                viewModel = viewModel,
+                taskLists = currentState.taskLists,
+                selectedTaskList = currentState.selectedTaskList,
+                onBack = onBack,
+                listState = scrollStates[currentState.selectedTaskList.id.value],
+            )
         }
     }
 }
@@ -107,6 +118,7 @@ fun TaskListDetail(
     taskLists: List<TaskListUIModel>,
     selectedTaskList: TaskListUIModel,
     onBack: (() -> Unit)?,
+    listState: LazyListState = rememberLazyListState(),
 ) {
     val scrollToTaskId by viewModel.scrollToTaskId.collectAsStateWithLifecycle()
 
@@ -162,6 +174,7 @@ fun TaskListDetail(
         taskLists = taskLists,
         selectedTaskList = selectedTaskList,
         snackbarHostState = snackbarHostState,
+        listState = listState,
         onDeleteList = { open(TaskListDialog.DeleteTaskList) },
         onRepairList = { viewModel.repairTaskList(selectedTaskList.id) },
         onSortList = { sorting ->

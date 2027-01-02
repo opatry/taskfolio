@@ -40,6 +40,11 @@ class PreferencesTaskCleanupSnoozeStorage(private val preferences: Preferences) 
         state.update { it + (taskListId to date) }
     }
 
+    override suspend fun clear() {
+        state.value.keys.forEach { preferences.remove(SNOOZE_KEY_PREFIX + it) }
+        state.value = emptyMap()
+    }
+
     private fun read(): Map<Long, LocalDate> = buildMap {
         preferences.keys()
             .filter { it.startsWith(SNOOZE_KEY_PREFIX) }

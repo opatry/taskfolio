@@ -32,4 +32,8 @@ class InMemoryTaskCleanupSnoozeStorage : TaskCleanupSnoozeStorage {
     override suspend fun snooze(taskListId: Long, date: LocalDate) {
         snoozeDates.update { it + (taskListId to date) }
     }
+
+    override suspend fun clear() {
+        snoozeDates.value = emptyMap()
+    }
 }

@@ -70,6 +70,8 @@ import net.opatry.tasks.app.ui.component.NewTaskListDialog
 import net.opatry.tasks.app.ui.component.TaskEditMode
 import net.opatry.tasks.app.ui.component.TaskEditorBottomSheet
 import net.opatry.tasks.app.ui.screen.AuthorizationScreen
+import net.opatry.tasks.app.presentation.DevelopmentViewModel
+import net.opatry.tasks.app.ui.screen.DevelopmentTools
 import net.opatry.tasks.app.ui.screen.SettingsApp
 import net.opatry.tasks.app.ui.theme.TaskfolioTheme
 import net.opatry.tasks.app.ui.theme.isDark
@@ -199,6 +201,12 @@ fun main() {
 
                             UserState.Unsigned,
                             is UserState.SignedIn -> {
+                                val development = if (releaseBuild) {
+                                    null
+                                } else {
+                                    val developmentViewModel = koinViewModel<DevelopmentViewModel>()
+                                    DevelopmentTools(developmentViewModel) { showKtorMonitor = true }
+                                }
                                 val settingsApp = SettingsApp(
                                     name = appName,
                                     version = fullVersion,
@@ -206,6 +214,7 @@ fun main() {
                                     onThemeModeSelected = themeViewModel::selectThemeMode,
                                     language = language,
                                     onLanguageSelected = languageViewModel::selectLanguage,
+                                    development = development,
                                     credits = creditsViewModel.groups,
                                 )
                                 val tasksViewModel = koinViewModel<TaskListsViewModel>()
@@ -243,7 +252,8 @@ fun main() {
                                     )
                                 }
 
-                                TasksApp(settingsApp, userViewModel, tasksViewModel)
+                                // no status bar to keep the header away from the window title
+                                TasksApp(settingsApp, userViewModel, tasksViewModel, headerTopPadding = 16.dp)
                             }
 
                             UserState.Newcomer -> AuthorizationScreen(userViewModel::skipSignIn) {

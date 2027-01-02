@@ -27,6 +27,7 @@ import Plus
 import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -75,8 +76,8 @@ fun TaskListScaffold(
     onBack: (() -> Unit)? = null,
     onCleanUp: () -> Unit = {},
     onSnoozeCleanUp: () -> Unit = {},
+    listState: LazyListState = rememberLazyListState(),
 ) {
-    val listState = rememberLazyListState()
     Scaffold(
         topBar = {
             LiftOnScroll(listState) {

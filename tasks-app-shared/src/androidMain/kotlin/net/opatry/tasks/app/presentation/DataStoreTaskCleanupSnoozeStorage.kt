@@ -48,4 +48,12 @@ class DataStoreTaskCleanupSnoozeStorage(private val dataStore: DataStore<Prefere
     override suspend fun snooze(taskListId: Long, date: LocalDate) {
         dataStore.edit { it[stringPreferencesKey(SNOOZE_KEY_PREFIX + taskListId)] = date.toString() }
     }
+
+    override suspend fun clear() {
+        dataStore.edit { preferences ->
+            preferences.asMap().keys
+                .filter { it.name.startsWith(SNOOZE_KEY_PREFIX) }
+                .forEach { preferences.remove(it) }
+        }
+    }
 }

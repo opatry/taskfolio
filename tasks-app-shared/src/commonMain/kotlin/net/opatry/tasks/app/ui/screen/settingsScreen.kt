@@ -22,6 +22,8 @@
 
 package net.opatry.tasks.app.ui.screen
 
+import AppWindow
+import ArrowDownUp
 import BellOff
 import BellRing
 import Check
@@ -37,11 +39,16 @@ import Languages
 import LucideIcons
 import Monitor
 import Moon
+import Settings
 import ShieldCheck
 import Smartphone
 import SquareArrowOutUpRight
 import Star
 import Sun
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.rememberScrollState
 import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Box
@@ -74,6 +81,7 @@ import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -99,10 +107,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import net.opatry.tasks.app.presentation.AppLanguage
 import net.opatry.tasks.app.presentation.CreditsGroup
+import net.opatry.tasks.app.presentation.DevelopmentViewModel
+import net.opatry.tasks.app.ui.component.RowsInset
 import net.opatry.tasks.app.presentation.ThemeMode
 import net.opatry.tasks.app.ui.component.AppAnimatedContent
 import net.opatry.tasks.app.ui.component.AppDropdownMenu
 import net.opatry.tasks.app.ui.component.AppListItem
+import net.opatry.tasks.app.ui.component.BackIconButton
 import net.opatry.tasks.app.ui.component.CloseIconButton
 import net.opatry.tasks.app.ui.component.LiftOnScroll
 import net.opatry.tasks.app.ui.component.ListDetailScaffold
@@ -147,6 +158,8 @@ object SettingsScreenTestTag {
     const val ADD_WIDGET = "SETTINGS_SCREEN_ADD_WIDGET"
     const val REMINDERS = "SETTINGS_SCREEN_REMINDERS"
     const val APP_INFO = "SETTINGS_SCREEN_APP_INFO"
+    const val DESIGN_SYSTEM = "SETTINGS_SCREEN_DESIGN_SYSTEM"
+    const val DEVELOPMENT_TOOLS = "SETTINGS_SCREEN_DEVELOPMENT_TOOLS"
 
     fun themeMode(mode: ThemeMode) = "SETTINGS_SCREEN_THEME_${mode.name}"
     fun language(language: AppLanguage) = "SETTINGS_SCREEN_LANGUAGE_${language.name}"
@@ -162,6 +175,7 @@ object SettingsScreenTestTag {
  * @property onLanguageSelected called when the user picks another language.
  * @property areRemindersEnabled whether the user is reminded of the tasks due today.
  * @property onRemindersToggled called when the user turns reminders on or off, null where there are none.
+ * @property development shows a section for developers, null in release builds.
  */
 data class SettingsApp(
     val name: String,
@@ -175,11 +189,20 @@ data class SettingsApp(
     val onLanguageSelected: (AppLanguage) -> Unit = {},
     val areRemindersEnabled: Boolean = false,
     val onRemindersToggled: ((Boolean) -> Unit)? = null,
+    val development: DevelopmentTools? = null,
     val credits: StateFlow<List<CreditsGroup>?>,
+)
+
+/** What debug builds offer to help developing the app. */
+class DevelopmentTools(
+    val viewModel: DevelopmentViewModel,
+    val onNetworkLogClick: () -> Unit,
 )
 
 enum class SettingsScreenDetail {
     Credits,
+    DesignSystem,
+    DevelopmentTools,
 }
 
 /** @param onClose leaves the settings, whatever is open in them. */
@@ -251,6 +274,44 @@ fun SettingsScreen(
                     when (currentDetail) {
                         null -> Box(Modifier.fillMaxSize())
 
+                        SettingsScreenDetail.DesignSystem -> {
+                            val scrollState = rememberScrollState()
+                            Scaffold(
+                                topBar = {
+                                    LiftOnScroll(scrollState) { DetailTopAppBar("Design system", navigateBack) }
+                                },
+                            ) { innerPadding ->
+                                DesignSystemContent(Modifier.padding(innerPadding), scrollState)
+                            }
+                        }
+
+                        SettingsScreenDetail.DevelopmentTools -> settingsApp.development?.let { development ->
+                            val snackbarHostState = remember { SnackbarHostState() }
+                            val scrollState = rememberScrollState()
+                            val isBusy by development.viewModel.isBusy.collectAsStateWithLifecycle()
+                            LaunchedEffect(development) {
+                                development.viewModel.messages.collect { message ->
+                                    launch { snackbarHostState.showSnackbar(message) }
+                                }
+                            }
+                            Scaffold(
+                                topBar = {
+                                    LiftOnScroll(scrollState) {
+                                        Box {
+                                            DetailTopAppBar("Tools", navigateBack)
+                                            // over the bar, for the content not to move
+                                            if (isBusy) {
+                                                LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.BottomCenter))
+                                            }
+                                        }
+                                    }
+                                },
+                                snackbarHost = { SnackbarHost(snackbarHostState) },
+                            ) { innerPadding ->
+                                DevelopmentToolsContent(development.viewModel, Modifier.padding(innerPadding), scrollState)
+                            }
+                        }
+
                         SettingsScreenDetail.Credits -> {
                             val listState = rememberLazyListState()
                             Scaffold(
@@ -295,7 +356,7 @@ private fun SettingsScreenContent(
     val uriHandler = LocalUriHandler.current
 
     // rows keep away from the edges, as their rounded shape shows once hovered or selected
-    LazyColumn(state = listState, contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 8.dp)) {
+    LazyColumn(state = listState, contentPadding = PaddingValues(start = RowsInset, end = RowsInset, bottom = 8.dp)) {
         item(key = "header_account") {
             Box(Modifier.fillMaxWidth().animateItem()) {
                 SettingsSectionHeader(stringResource(Res.string.settings_section_account), first = true)
@@ -414,7 +475,61 @@ private fun SettingsScreenContent(
                 )
             }
         }
+
+        settingsApp.development?.let { development ->
+            developmentSection(development, selectedDetail, onOpenDetail)
+        }
     }
+}
+
+// debug builds only, not translated
+private fun LazyListScope.developmentSection(
+    development: DevelopmentTools,
+    selectedDetail: SettingsScreenDetail?,
+    onOpenDetail: (SettingsScreenDetail) -> Unit,
+) {
+    item(key = "header_development") { SettingsSectionHeader("Development") }
+    item(key = "design_system") {
+        AppListItem(
+            modifier = Modifier.testTag(SettingsScreenTestTag.DESIGN_SYSTEM),
+            onClick = { onOpenDetail(SettingsScreenDetail.DesignSystem) },
+            selected = selectedDetail == SettingsScreenDetail.DesignSystem,
+            leadingContent = { Icon(LucideIcons.AppWindow, null) },
+            headlineContent = { Text("Design system") },
+            supportingContent = { Text("Colors, type and components") },
+            trailingContent = { Icon(LucideIcons.ChevronRight, null) },
+        )
+    }
+    item(key = "development_tools") {
+        AppListItem(
+            modifier = Modifier.testTag(SettingsScreenTestTag.DEVELOPMENT_TOOLS),
+            onClick = { onOpenDetail(SettingsScreenDetail.DevelopmentTools) },
+            selected = selectedDetail == SettingsScreenDetail.DevelopmentTools,
+            leadingContent = { Icon(LucideIcons.Settings, null) },
+            headlineContent = { Text("Tools") },
+            supportingContent = { Text("Test data and fake errors") },
+            trailingContent = { Icon(LucideIcons.ChevronRight, null) },
+        )
+    }
+    item(key = "network_logs") {
+        AppListItem(
+            onClick = development.onNetworkLogClick,
+            leadingContent = { Icon(LucideIcons.ArrowDownUp, null) },
+            headlineContent = { Text("Network logs") },
+            supportingContent = { Text("Ktor Monitor") },
+            trailingContent = { Icon(LucideIcons.SquareArrowOutUpRight, null) },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DetailTopAppBar(title: String, onBack: (() -> Unit)?) {
+    TopAppBar(
+        navigationIcon = { onBack?.let { BackIconButton(it) } },
+        title = { Text(title) },
+        windowInsets = WindowInsets(0),
+    )
 }
 
 @Composable

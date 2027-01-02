@@ -22,6 +22,9 @@
 
 package net.opatry.tasks.app.di
 
+import net.opatry.tasks.app.presentation.DevelopmentViewModel
+import net.opatry.tasks.app.development.FakeRemoteErrors
+import net.opatry.tasks.app.development.DevDataGenerator
 import android.content.Context
 import com.google.android.play.core.review.ReviewManager
 import io.ktor.client.HttpClient
@@ -126,6 +129,8 @@ class AndroidDITest {
     fun `verify app module`() {
         tasksAppModule.verify(
             injections = injectedParameters(
+                definition<DevDataGenerator>(TaskRepository::class, TaskCleanupSnoozeStorage::class, NowProvider::class),
+                definition<DevelopmentViewModel>(Logger::class, FakeRemoteErrors::class),
                 definition<AccountCredentialsStorage>(SecretStore::class, LegacyCredentialsFile::class, UserDao::class, Logger::class),
                 definition<GoogleAccountConnector>(Logger::class, UserDao::class, GoogleHttpClientFactory::class),
                 definition<PendingChangeRecorder>(TaskListDao::class, TaskDao::class, PendingChangeDao::class),
