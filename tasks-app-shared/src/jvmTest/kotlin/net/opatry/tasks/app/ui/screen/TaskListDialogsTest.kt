@@ -53,6 +53,7 @@ import net.opatry.tasks.app.presentation.InMemoryTaskCleanupSnoozeStorage
 import net.opatry.tasks.app.presentation.TaskListsViewModel
 import net.opatry.tasks.app.presentation.model.TaskListUIModel
 import net.opatry.tasks.app.ui.component.DueDatePickerDialogTestTag.CONFIRM_BUTTON
+import net.opatry.tasks.app.ui.component.DueDatePickerDialogTestTag.RESET_BUTTON
 import net.opatry.tasks.app.ui.component.EditTextDialogTestTag.TEXT_FIELD
 import net.opatry.tasks.app.ui.component.LocalFocusOnOpen
 import net.opatry.tasks.app.ui.component.RemainingTaskRowTestTag.DUE_DATE_CHIP
@@ -72,7 +73,6 @@ import net.opatry.tasks.data.TaskRepository
 import net.opatry.tasks.resources.Res
 import net.opatry.tasks.resources.task_due_date_label_today
 import net.opatry.tasks.resources.task_due_date_label_tomorrow
-import net.opatry.tasks.resources.task_due_date_reset
 import net.opatry.tasks.resources.task_due_date_update_cta
 import net.opatry.tasks.ui.component.createTask
 import net.opatry.tasks.ui.component.createTaskList
@@ -94,7 +94,6 @@ class TaskListDialogsTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule(UnconfinedTestDispatcher())
 
-    private val removeDateLabel = runBlocking { getString(Res.string.task_due_date_reset) }
     private val updateDateLabel = runBlocking { getString(Res.string.task_due_date_update_cta) }
 
     private val todayLabel = runBlocking { getString(Res.string.task_due_date_label_today) }
@@ -165,8 +164,7 @@ class TaskListDialogsTest {
         setTaskList()
 
         onNodeWithTag(DUE_DATE_CHIP).performClick()
-        // the one of the row is an icon
-        onNodeWithText(removeDateLabel).performClick()
+        onNodeWithTag(RESET_BUTTON).performClick()
         waitForIdle()
         onNodeWithTag(ADD_TASK_FAB).performClick()
 
@@ -218,7 +216,7 @@ class TaskListDialogsTest {
         recreate()
 
         onNodeWithText(updateDateLabel).assertIsDisplayed()
-        onNodeWithText(removeDateLabel).performClick()
+        onNodeWithTag(RESET_BUTTON).performClick()
         waitForIdle()
         verifyBlocking(taskRepository) { updateTaskDueDate(task.id.value, null) }
     }

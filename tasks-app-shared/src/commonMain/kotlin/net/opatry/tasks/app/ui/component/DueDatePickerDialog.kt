@@ -26,20 +26,21 @@ import CalendarX2
 import LucideIcons
 import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -76,38 +77,36 @@ fun DueDatePickerDialog(
 
     DatePickerDialog(
         onDismissRequest = onDismissRequest,
-        dismissButton = {
-            TextButton(onClick = onDismissRequest) {
-                Text(stringResource(Res.string.dialog_cancel))
-            }
-        },
+        // all the buttons on a single line: the height of the dialog is limited, a month of six weeks needs the rest of it
         confirmButton = {
-            Button(
-                onClick = { onDueDateChange(selectedDate) },
-                modifier = Modifier.testTag(CONFIRM_BUTTON),
-                enabled = selectedDate != null,
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(stringResource(Res.string.task_due_date_update_cta))
+                if (initialDueDate != null) {
+                    TooltipIconButton(
+                        label = stringResource(Res.string.task_due_date_reset),
+                        onClick = { onDueDateChange(null) },
+                        modifier = Modifier.testTag(RESET_BUTTON),
+                    ) {
+                        Icon(LucideIcons.CalendarX2, null, tint = MaterialTheme.colorScheme.error)
+                    }
+                    Spacer(Modifier.weight(1f))
+                }
+                TextButton(onClick = onDismissRequest) {
+                    Text(stringResource(Res.string.dialog_cancel))
+                }
+                Button(
+                    onClick = { onDueDateChange(selectedDate) },
+                    modifier = Modifier.testTag(CONFIRM_BUTTON),
+                    enabled = selectedDate != null,
+                ) {
+                    Text(stringResource(Res.string.task_due_date_update_cta))
+                }
             }
         },
     ) {
-        Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            DatePicker(state = state, modifier = Modifier.weight(1f))
-            if (initialDueDate != null) {
-                HorizontalDivider()
-                TextButton(
-                    onClick = { onDueDateChange(null) },
-                    modifier = Modifier
-                        .padding(horizontal = 16.dp)
-                        .testTag(RESET_BUTTON),
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) {
-                    RowWithIcon(
-                        text = stringResource(Res.string.task_due_date_reset),
-                        icon = LucideIcons.CalendarX2,
-                    )
-                }
-            }
-        }
+        DatePicker(state)
     }
 }
