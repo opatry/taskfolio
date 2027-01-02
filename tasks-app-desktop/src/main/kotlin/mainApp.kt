@@ -42,6 +42,7 @@ import net.opatry.tasks.app.di.authModule
 import net.opatry.tasks.app.di.dataModule
 import net.opatry.tasks.app.di.loggingModule
 import net.opatry.tasks.app.di.networkModule
+import net.opatry.tasks.app.di.DesktopProfile
 import net.opatry.tasks.app.di.platformModule
 import net.opatry.tasks.app.di.tasksAppModule
 import net.opatry.tasks.app.di.utilModule
@@ -76,8 +77,10 @@ import javax.swing.UIManager
 
 private const val GCP_CLIENT_ID = "191682949161-esokhlfh7uugqptqnu3su9vgqmvltv95.apps.googleusercontent.com"
 
-// Debug builds append logs here (readable by agents), e.g. ~/.taskfolio/logs/debug.log
-private val debugLogFile = File(System.getProperty("user.home"), ".taskfolio/logs/debug.log")
+private val profile = DesktopProfile()
+
+// Debug builds append logs here (readable by agents), e.g. ~/.taskfolio_dev/logs/debug.log
+private val debugLogFile by lazy { File(profile.rootDir, "logs/debug.log") }
 
 object MainApp
 
@@ -92,7 +95,7 @@ private val windowIcons by lazy {
 fun main() {
     UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName())
     // the language is applied before any text is drawn
-    applyLanguage(PreferencesAppLanguageRepository(Preferences.userRoot().node("taskfolio")).current())
+    applyLanguage(PreferencesAppLanguageRepository(Preferences.userRoot().node(profile.preferencesNode)).current())
 
     val appName = System.getProperty("app.name") ?: "Taskfolio"
     val fullVersion = System.getProperty("app.version.full") ?: "0.0.0.0"

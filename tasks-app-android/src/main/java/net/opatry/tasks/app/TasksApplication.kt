@@ -47,7 +47,7 @@ private const val GCP_CLIENT_ID = "191682949161-esokhlfh7uugqptqnu3su9vgqmvltv95
 open class TasksApplication : Application(), KoinStartup {
 
     protected open val target: String
-        get() = BuildConfig.FLAVOR
+        get() = "app"
 
     override fun onKoinStartup() = koinConfiguration {
         androidContext(this@TasksApplication)

@@ -11,13 +11,13 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { flavors, svgPaths, symbol } from "../icons/drawing.mjs";
+import { palettes, svgPaths, symbol } from "../icons/drawing.mjs";
 import { folds } from "./folds.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "../..");
 const build = join(here, "build");
-const listing = join(root, "fastlane/metadata/store");
+const listing = join(root, "fastlane/metadata/android");
 const chrome = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const captions = JSON.parse(readFileSync(join(here, "captions.json"), "utf8"));
 // Play falls back to the default language for graphics, and the feature graphic holds no translatable text.
@@ -35,7 +35,7 @@ for (const [name, start] of Object.entries(steps)) if (wanted.length === 0 || wa
 
 async function graphic() {
   const pattern = folds({ width: 1024, height: 500, size: 300, seed: 11 });
-  await render("feature-graphic", { FOLDS: pattern, ICON: svgPaths(symbol(flavors.main)) }, 1024, 500, join(defaultImages, "featureGraphic.png"));
+  await render("feature-graphic", { FOLDS: pattern, ICON: svgPaths(symbol(palettes.main)) }, 1024, 500, join(defaultImages, "featureGraphic.png"));
 }
 
 /** One wide scene per language: each screenshot is the next 1080 px of it. */

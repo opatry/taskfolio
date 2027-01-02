@@ -62,13 +62,11 @@ actual fun platformModule(target: String): Module = module {
     }
 
     single {
-        val dbNameSuffix = when (target) {
-            "store" -> ""
-            else -> "_$target"
-        }
+        // tests have their own database, deleted at each launch, to keep the one of the app
+        val dbName = if (target == "test") "tasks_test.db" else "tasks.db"
         val context = get<Context>()
         val appContext = context.applicationContext
-        val dbFile = appContext.getDatabasePath("tasks${dbNameSuffix}.db")
+        val dbFile = appContext.getDatabasePath(dbName)
         if (target == "test" && dbFile.exists()) {
             dbFile.delete()
         }

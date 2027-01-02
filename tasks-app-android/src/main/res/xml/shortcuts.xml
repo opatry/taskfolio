@@ -20,7 +20,7 @@
   OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
   -->
 
-<!-- The target package can't be a placeholder: keep in sync with the `dev` flavor. -->
+<!-- The target package can't be a placeholder: keep in sync with the `debug` build type. -->
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <shortcut
         android:icon="@drawable/ic_shortcut_new_task"

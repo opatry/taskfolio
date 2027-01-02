@@ -65,21 +65,6 @@ android {
         jvmToolchain(21)
     }
 
-    flavorDimensions += "target"
-    productFlavors {
-        create("dev") {
-            isDefault = true
-            applicationIdSuffix = ".dev"
-            dimension = "target"
-
-            manifestPlaceholders["crashlyticsEnabled"] = false
-        }
-
-        create("store") {
-            dimension = "target"
-        }
-    }
-
     signingConfigs {
         create("dev") {
             storeFile = file("dev.keystore")
@@ -98,6 +83,8 @@ android {
 
     buildTypes {
         getByName("debug") {
+            // a separate app, installed next to the published one
+            applicationIdSuffix = ".dev"
             manifestPlaceholders["crashlyticsEnabled"] = false
 
             signingConfig = signingConfigs.getByName("dev")
@@ -214,7 +201,7 @@ aboutLibraries {
         excludeFields.addAll("metadata", "funding", "scm", "associated", "website", "Developer.organisationUrl", "Organization.url")
         prettyPrint = true
         // see available variants: ./gradlew tasks-app-android:outgoingVariants | grep Variant
-        exportVariant = "storeRelease"
+        exportVariant = "release"
     }
     license {
         strictMode = StrictMode.FAIL

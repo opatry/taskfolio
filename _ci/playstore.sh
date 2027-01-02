@@ -20,7 +20,6 @@ in_app_update_level=("none" "feature" "bugfix" "hotfix")
 default_in_app_update_level="${in_app_update_level[0]}"
 
 build_type="release"
-flavor="store"
 
 check_track() {
   # shellcheck disable=SC2076
@@ -64,7 +63,7 @@ publish_aab() {
   local track="${2:-"${default_track}"}"
   check_track "${track}" "Invalid track '${YELLOW}${track}${RESET}'"
 
-  metadata_path="${origin}/../fastlane/metadata/${flavor}"
+  metadata_path="${origin}/../fastlane/metadata/android"
 
   step "Dumping information from App Bundle (AAB) (using ${YELLOW}bundletool${RESET} version $(bundletool version))"
   manifest_file="${origin}/manifest.xml"
@@ -155,10 +154,10 @@ else
   check_in_app_level "${update_level}"
 fi
 
-aab="${origin}/../tasks-app-android/build/outputs/bundle/${flavor}${build_type^}/tasks-app-android-${flavor}-${build_type}.aab"
+aab="${origin}/../tasks-app-android/build/outputs/bundle/${build_type}/tasks-app-android-${build_type}.aab"
 
 if [ -z "${CI:-}" ] && [ "${upload_binary}" = true ]; then
-  warn "Ensure you have properly build an up to date version of '${MAGENTA}${flavor}${RESET}' '${BLUE}${build_type}${RESET}' App Bundle (AAB)."
+  warn "Ensure you have properly build an up to date version of '${BLUE}${build_type}${RESET}' App Bundle (AAB)."
   if [ -f "${aab}" ]; then
     echo -e "\n${aab} last modification date"
     echo -e "${GREEN}$(date -r "${aab}")${RESET}\n"

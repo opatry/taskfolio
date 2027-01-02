@@ -20,7 +20,7 @@ error_count=0
 step "Google Play Store check"
 
 for lang in "${langs[@]}"; do
-  lang_dir="${origin}/../fastlane/metadata/store/${lang}"
+  lang_dir="${origin}/../fastlane/metadata/android/${lang}"
 
   info "Processing store metadata for ${BLUE}${lang}${RESET}"
   for filepath in "title.txt" "short_description.txt" "full_description.txt" "changelogs/default.txt"; do

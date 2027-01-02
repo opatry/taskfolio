@@ -39,26 +39,22 @@ import java.io.File
 import java.util.prefs.Preferences
 
 actual fun platformModule(target: String): Module = module {
+    val profile = DesktopProfile()
+
     single<HttpClientEngineFactory<*>> {
         CIO
     }
 
     single<AppLanguageRepository> {
-        PreferencesAppLanguageRepository(Preferences.userRoot().node("taskfolio"))
+        PreferencesAppLanguageRepository(Preferences.userRoot().node(profile.preferencesNode))
     }
 
     single<ThemeModeStorage> {
-        PreferencesThemeModeStorage(Preferences.userRoot().node("taskfolio"))
+        PreferencesThemeModeStorage(Preferences.userRoot().node(profile.preferencesNode))
     }
 
     single(named("app_root_dir")) {
-        val userHome = File(System.getProperty("user.home"))
-        val legacyRootDir = File(userHome, ".tasksApp")
-        val rootDir = File(userHome, ".taskfolio")
-        if (legacyRootDir.isDirectory && !rootDir.exists()) {
-            legacyRootDir.renameTo(rootDir)
-        }
-        rootDir
+        profile.rootDir
     }
 
     single {

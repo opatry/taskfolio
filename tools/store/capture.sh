@@ -4,7 +4,7 @@
 #   tools/store/capture.sh                               # in apksim, no device needed
 #   ANDROID_SERIAL=<serial> tools/store/capture.sh       # on a device or an emulator, unlocked
 #
-# An instrumented test shows the real app with made up tasks (StoreContent.kt). It uses the "dev" flavor, a separate
+# An instrumented test shows the real app with made up tasks (StoreContent.kt). It uses a debug build, a separate
 # app: an installed Taskfolio, its tasks and its account are never touched.
 
 set -euo pipefail
@@ -15,8 +15,8 @@ raw="${here}/build/raw"
 log="${here}/build/capture.log"
 package="net.opatry.tasks.app.dev"
 apks="${root}/tasks-app-android/build/outputs/apk"
-app_apk="${apks}/dev/debug/tasks-app-android-dev-debug.apk"
-test_apk="${apks}/androidTest/dev/debug/tasks-app-android-dev-debug-androidTest.apk"
+app_apk="${apks}/debug/tasks-app-android-debug.apk"
+test_apk="${apks}/androidTest/debug/tasks-app-android-debug-androidTest.apk"
 instrument=(
   instrument -w
   -e storeCapture true
@@ -57,7 +57,7 @@ function capture_on_device {
   check_report
 }
 
-(cd "${root}" && ./gradlew :tasks-app-android:assembleDevDebug :tasks-app-android:assembleDevDebugAndroidTest --console=plain -q)
+(cd "${root}" && ./gradlew :tasks-app-android:assembleDebug :tasks-app-android:assembleDebugAndroidTest --console=plain -q)
 rm -rf "${raw}"
 mkdir -p "${raw}"
 if [ -n "${ANDROID_SERIAL:-}" ]; then

@@ -8,11 +8,11 @@ node tools/icons/generate.mjs android     # only some steps
 node tools/store/generate.mjs graphic     # the feature graphic also shows the icon
 ```
 
-`drawing.mjs` holds the shapes, and the colours of the app and of its `dev` flavor.
+`drawing.mjs` holds the shapes, and the colours of the app and of its debug builds.
 
 | Step | Writes |
 |---|---|
-| `android` | Layers of the adaptive icon, for `main` and `dev`. The foreground is also the themed icon |
+| `android` | Layers of the adaptive icon, for `main` and `debug`. The foreground is also the themed icon |
 | `shared` | `app_icon.xml`, shown in the About screen |
 | `store` | Icon of the Google Play listing |
 | `desktop` | `icon.icns` (macOS), `icon.ico` (Windows), `icon.png` (Linux), and the icons of the window |
