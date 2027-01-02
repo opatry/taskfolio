@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import net.opatry.tasks.app.ui.component.EditTextDialogTestTag.CANCEL_BUTTON
+import net.opatry.tasks.data.model.GoogleTasksLimits
 import net.opatry.tasks.app.ui.component.EditTextDialogTestTag.DIALOG_TITLE
 import net.opatry.tasks.app.ui.component.EditTextDialogTestTag.ERROR_MESSAGE
 import net.opatry.tasks.app.ui.component.EditTextDialogTestTag.TEXT_FIELD
@@ -84,6 +85,7 @@ fun EditTextDialog(
     dialogTitle: String? = null,
     initialText: String = "",
     allowBlank: Boolean = true,
+    maxLength: Int = GoogleTasksLimits.TITLE_MAX_LENGTH,
 ) {
     Dialog(
         onDismissRequest = onDismissRequest,
@@ -125,8 +127,9 @@ fun EditTextDialog(
                 OutlinedTextField(
                     value = titleFieldState,
                     onValueChange = {
-                        alreadyHadSomeContent = alreadyHadSomeContent || it.text.isNotBlank()
-                        titleFieldState = it
+                        val truncated = it.truncatedTo(maxLength)
+                        alreadyHadSomeContent = alreadyHadSomeContent || truncated.text.isNotBlank()
+                        titleFieldState = truncated
                     },
                     modifier = Modifier
                         .focusRequester(focusRequester)

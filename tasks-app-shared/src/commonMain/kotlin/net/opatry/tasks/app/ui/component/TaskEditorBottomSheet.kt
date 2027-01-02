@@ -102,6 +102,7 @@ import net.opatry.tasks.app.presentation.model.TaskListUIModel
 import net.opatry.tasks.app.presentation.model.TaskUIModel
 import net.opatry.tasks.app.presentation.model.currentDay
 import net.opatry.tasks.app.presentation.model.toDateRange
+import net.opatry.tasks.data.model.GoogleTasksLimits
 import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.CANCEL_BUTTON
 import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.DEADLINE_CHIP
 import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.DUE_DATE_CHIP
@@ -258,8 +259,9 @@ fun TaskEditorBottomSheet(
             OutlinedTextField(
                 newTitle,
                 onValueChange = {
-                    alreadyHadSomeContent = alreadyHadSomeContent || it.text.isNotBlank()
-                    newTitle = it
+                    val truncated = it.truncatedTo(GoogleTasksLimits.TITLE_MAX_LENGTH)
+                    alreadyHadSomeContent = alreadyHadSomeContent || truncated.text.isNotBlank()
+                    newTitle = truncated
                 },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -285,7 +287,7 @@ fun TaskEditorBottomSheet(
 
             OutlinedTextField(
                 newNotes,
-                onValueChange = { newNotes = it },
+                onValueChange = { newNotes = it.take(GoogleTasksLimits.NOTES_MAX_LENGTH) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag(NOTES_FIELD),

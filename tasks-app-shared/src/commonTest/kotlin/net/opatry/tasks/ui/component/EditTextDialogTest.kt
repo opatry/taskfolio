@@ -44,6 +44,7 @@ import net.opatry.tasks.app.ui.component.EditTextDialogTestTag.DIALOG_TITLE
 import net.opatry.tasks.app.ui.component.EditTextDialogTestTag.ERROR_MESSAGE
 import net.opatry.tasks.app.ui.component.EditTextDialogTestTag.TEXT_FIELD
 import net.opatry.tasks.app.ui.component.EditTextDialogTestTag.VALIDATE_BUTTON
+import net.opatry.tasks.data.model.GoogleTasksLimits
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -63,6 +64,45 @@ class EditTextDialogTest {
         onNodeWithTag(VALIDATE_BUTTON)
             .assertIsDisplayed()
             .assertTextEquals("Plop")
+    }
+
+    @Test
+    fun when_typing_beyond_max_length_then_text_should_stop_at_max_length() = runComposeUiTest {
+        setContent {
+            EditTextDialog(
+                onDismissRequest = {},
+                validateLabel = "Validate",
+                onValidate = {},
+                maxLength = 5,
+            )
+        }
+
+        onNodeWithTag(TEXT_FIELD)
+            .assertIsFocused()
+            .performTextInput("abcdefgh")
+
+        onNodeWithTag(TEXT_FIELD, useUnmergedTree = true)
+            .assertTextEquals("abcde")
+    }
+
+    @Test
+    fun when_no_max_length_is_given_then_title_should_accept_google_tasks_max_length() = runComposeUiTest {
+        var text: String? = null
+        setContent {
+            EditTextDialog(
+                onDismissRequest = {},
+                validateLabel = "Validate",
+                onValidate = { text = it },
+            )
+        }
+
+        val maxTitle = "a".repeat(GoogleTasksLimits.TITLE_MAX_LENGTH)
+        onNodeWithTag(TEXT_FIELD)
+            .performTextInput(maxTitle + "b")
+        onNodeWithTag(VALIDATE_BUTTON, useUnmergedTree = true)
+            .performClick()
+
+        assertEquals(maxTitle, text)
     }
 
     @Test
