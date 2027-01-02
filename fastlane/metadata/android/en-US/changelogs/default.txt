@@ -1,9 +1,12 @@
 Taskfolio's feature set is now complete, and sync is reliable, online and offline.
 
+• Due dates and deadlines in the task editor
+• Reminders for tasks due today
+• Several Google accounts
+• Offer to complete old tasks
 • Home screen widget and shortcut to create a task
-• Drag tasks to reorder them, swipe to indent or unindent
+• Drag to reorder tasks, swipe to indent
 • Undo a task deletion
-• Choose the theme and language in the new Settings
-• Pull to refresh
+• Theme and language in Settings
 • Completed tasks sorted by completion date
 • New icon and smoother animations
