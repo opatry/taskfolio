@@ -22,7 +22,8 @@
 
 package net.opatry.tasks.app.ui.screen
 
-import Bell
+import BellOff
+import BellRing
 import Check
 import ChevronDown
 import ChevronRight
@@ -419,7 +420,7 @@ private fun RemindersItem(isEnabled: Boolean, onToggled: (Boolean) -> Unit) {
                 toggleableState = ToggleableState(isEnabled)
             },
         onClick = { onToggled(!isEnabled) },
-        leadingContent = { Icon(LucideIcons.Bell, null) },
+        leadingContent = { Icon(remindersIcon(isEnabled), null) },
         headlineContent = { Text(stringResource(Res.string.settings_reminders)) },
         supportingContent = { Text(stringResource(Res.string.settings_reminders_desc)) },
         // the whole row is clickable
@@ -508,6 +509,8 @@ private fun <T> ChoiceItem(
         },
     )
 }
+
+internal fun remindersIcon(isEnabled: Boolean): ImageVector = if (isEnabled) LucideIcons.BellRing else LucideIcons.BellOff
 
 /** The system theme is drawn as a phone on a phone, and as a desktop screen on a larger window. */
 internal fun themeModeIcon(mode: ThemeMode, compact: Boolean): ImageVector = when (mode) {

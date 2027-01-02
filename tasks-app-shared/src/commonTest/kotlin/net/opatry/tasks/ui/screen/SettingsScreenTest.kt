@@ -32,6 +32,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
+import BellOff
+import BellRing
 import Monitor
 import Smartphone
 import LucideIcons
@@ -41,6 +43,7 @@ import net.opatry.tasks.app.presentation.ThemeMode
 import net.opatry.tasks.app.ui.screen.SettingsApp
 import net.opatry.tasks.app.ui.screen.SettingsScreen
 import net.opatry.tasks.app.ui.screen.SettingsScreenTestTag
+import net.opatry.tasks.app.ui.screen.remindersIcon
 import net.opatry.tasks.app.ui.screen.themeModeIcon
 import net.opatry.tasks.resources.Res
 import net.opatry.tasks.resources.about_screen_rate_item
@@ -132,6 +135,12 @@ class SettingsScreenTest {
         onNodeWithTag(SettingsScreenTestTag.REMINDERS).assertIsOn().performClick()
 
         assertEquals(listOf(false), toggles)
+    }
+
+    @Test
+    fun reminders_icon_tells_whether_they_are_on() {
+        assertEquals(LucideIcons.BellRing, remindersIcon(isEnabled = true))
+        assertEquals(LucideIcons.BellOff, remindersIcon(isEnabled = false))
     }
 
     @Test
