@@ -90,6 +90,7 @@
     <string name="task_list_pane_task_options_icon_content_desc">Task options</string>
 
     <string name="task_event_error_sync_change_rejected">Google Tasks refused a change</string>
+    <string name="task_event_error_sync_deadline_rejected">Google Tasks doesn't allow a deadline on this task, it may be recurring. The deadline was removed.</string>
     <string name="task_event_error_sync_change_delayed">Some changes can't be synced for now, another attempt will be made later</string>
     <string name="task_event_error_task_create">An error occurred while creating task</string>
     <string name="task_event_error_task_create_child">An error occurred while creating subtask</string>
@@ -123,8 +124,12 @@
     <string name="task_due_date_label_past">Past</string>
     <string name="task_due_date_label_no_date">No date</string>
     <string name="task_due_date_update_cta">Update</string>
-    <string name="task_due_date_set">Set due date</string>
-    <string name="task_due_date_reset">Reset due date</string>
+    <string name="task_due_date_set">Set scheduled date</string>
+    <string name="task_due_date_reset">Reset scheduled date</string>
+    <string name="task_deadline_label">Due %1$s</string>
+    <string name="task_deadline_label_no_deadline">No deadline</string>
+    <string name="task_deadline_set">Set deadline</string>
+    <string name="task_deadline_reset">Reset deadline</string>
 
     <string name="task_editor_sheet_edit_title">Edit task</string>
     <string name="task_editor_sheet_new_task_title">New task</string>
@@ -139,7 +144,8 @@
 
     <string name="task_list_menu_sort_by">Sort by</string>
     <string name="task_list_menu_sort_manual">Manual</string>
-    <string name="task_list_menu_sort_due_date">Due date</string>
+    <string name="task_list_menu_sort_due_date">Scheduled date</string>
+    <string name="task_list_menu_sort_deadline">Deadline</string>
     <string name="task_list_menu_sort_title">Title</string>
     <string name="task_list_menu_rename">Rename</string>
     <string name="task_list_menu_clear_all_completed_tasks">Clear all completed tasks</string>
@@ -192,8 +198,8 @@
     <string name="task_list_pane_cleanup_action">Mark completed</string>
     <string name="task_list_pane_cleanup_later">Later</string>
     <plurals name="task_list_pane_cleanup_description">
-        <item quantity="one">%1$d uncompleted task is due more than 30 days ago</item>
-        <item quantity="other">%1$d uncompleted tasks are due more than 30 days ago</item>
+        <item quantity="one">%1$d uncompleted task was scheduled more than 30 days ago</item>
+        <item quantity="other">%1$d uncompleted tasks were scheduled more than 30 days ago</item>
     </plurals>
     <plurals name="task_list_pane_cleanup_done_snackbar">
         <item quantity="one">%1$d task marked completed</item>

@@ -181,7 +181,7 @@ class TaskRepositoryCRUDTest {
         val (taskList, task) = repository.createAndGetTask("My tasks", "My task")
 
         val updatedDate = Instant.DISTANT_FUTURE
-        repository.updateTask(task.id, "new title", "new notes", updatedDate)
+        repository.updateTask(task.id, "new title", "new notes", updatedDate, null)
 
         val tasks = repository.findTaskListById(taskList.id)?.tasks
         assertNotNull(tasks)
@@ -194,7 +194,7 @@ class TaskRepositoryCRUDTest {
     @Test
     fun edit_unavailable_task_should_throw_IllegalArgumentException() = runTaskRepositoryTest { repository ->
         assertFailsWith<IllegalArgumentException>("Invalid task id 42") {
-            repository.updateTask(42L, "toto", "titi", null)
+            repository.updateTask(42L, "toto", "titi", null, null)
         }
     }
 
@@ -607,7 +607,7 @@ class TaskRepositoryCRUDTest {
         val (taskList, task1) = repository.createAndGetTask("list", "task1")
         // Google Tasks only keeps the date part
         val dueDate = Instant.parse("2025-12-24T00:00:00Z")
-        repository.updateTask(task1.id, "updateTitle1", "updatedNotes1", dueDate)
+        repository.updateTask(task1.id, "updateTitle1", "updatedNotes1", dueDate, null)
         repository.createAndGetTask(taskList.id, "task2")
 
         repository.indentTask(task1.id)

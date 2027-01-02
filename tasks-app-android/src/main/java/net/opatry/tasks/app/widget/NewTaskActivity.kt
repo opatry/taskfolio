@@ -109,8 +109,15 @@ class NewTaskActivity : AppCompatActivity() {
                     showTaskListTitle = taskListId == null,
                     sheetState = sheetState,
                     onDismiss = ::close,
-                    onValidate = { targetList, title, notes, dueDate ->
-                        taskEditor.createTask(targetList.id, title, notes, dueDate, onError = ::showError)
+                    onValidate = { edition ->
+                        taskEditor.createTask(
+                            edition.taskList.id,
+                            edition.title,
+                            edition.notes,
+                            edition.dueDate,
+                            edition.deadline,
+                            onError = ::showError,
+                        )
                         close()
                     },
                 )

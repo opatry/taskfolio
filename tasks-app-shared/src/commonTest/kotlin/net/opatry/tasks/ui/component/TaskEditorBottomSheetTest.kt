@@ -76,7 +76,7 @@ class TaskEditorBottomSheetTest {
                 allTaskLists = emptyList(),
                 selectedTaskList = TaskListUIModel(id = TaskListId(100), "Tasks"),
                 onDismiss = {},
-                onValidate = { _, _, _, _ ->},
+                onValidate = {},
             )
         }
 
@@ -111,7 +111,7 @@ class TaskEditorBottomSheetTest {
                 allTaskLists = emptyList(),
                 selectedTaskList = TaskListUIModel(id = TaskListId(100), "Tasks"),
                 onDismiss = {},
-                onValidate = { _, _, _, _ -> },
+                onValidate = {},
             )
         }
 
@@ -142,7 +142,7 @@ class TaskEditorBottomSheetTest {
                 allTaskLists = emptyList(),
                 selectedTaskList = TaskListUIModel(id = TaskListId(100), "Tasks"),
                 onDismiss = {},
-                onValidate = { _, _, _, _ -> },
+                onValidate = {},
             )
         }
 
@@ -168,7 +168,7 @@ class TaskEditorBottomSheetTest {
                 allTaskLists = emptyList(),
                 selectedTaskList = TaskListUIModel(id = TaskListId(100), "Tasks"),
                 onDismiss = {},
-                onValidate = { _, _, _, _ -> },
+                onValidate = {},
             )
         }
 
@@ -198,7 +198,7 @@ class TaskEditorBottomSheetTest {
                 allTaskLists = emptyList(),
                 selectedTaskList = TaskListUIModel(id = TaskListId(100), "Tasks"),
                 onDismiss = {},
-                onValidate = { _, _, _, _ -> },
+                onValidate = {},
             )
         }
 
@@ -228,9 +228,9 @@ class TaskEditorBottomSheetTest {
                 allTaskLists = emptyList(),
                 selectedTaskList = TaskListUIModel(id = TaskListId(100), "Tasks"),
                 onDismiss = {},
-                onValidate = { _, title, notes, _ ->
-                    newTitle = title
-                    newNotes = notes
+                onValidate = { edition ->
+                    newTitle = edition.title
+                    newNotes = edition.notes
                 },
             )
         }
@@ -270,7 +270,7 @@ class TaskEditorBottomSheetTest {
                 onDismiss = {
                     isDismissed = true
                 },
-                onValidate = { _, _, _, _ ->
+                onValidate = {
                     validatedCalled = true
                 },
             )
@@ -294,7 +294,7 @@ class TaskEditorBottomSheetTest {
                 selectedTaskList = TaskListUIModel(id = TaskListId(100), "Groceries"),
                 showTaskListTitle = true,
                 onDismiss = {},
-                onValidate = { _, _, _, _ -> },
+                onValidate = {},
             )
         }
 
@@ -311,7 +311,7 @@ class TaskEditorBottomSheetTest {
                 allTaskLists = emptyList(),
                 selectedTaskList = TaskListUIModel(id = TaskListId(100), "Groceries"),
                 onDismiss = {},
-                onValidate = { _, _, _, _ -> },
+                onValidate = {},
             )
         }
 

@@ -25,6 +25,7 @@ package net.opatry.tasks.data.entity
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import kotlinx.datetime.LocalDate
 import kotlin.time.Instant
 
 @Entity(tableName = "task")
@@ -42,6 +43,8 @@ data class TaskEntity(
     val title: String,
     @ColumnInfo(name = "due_date")
     val dueDate: Instant? = null,
+    @ColumnInfo(name = "deadline")
+    val deadline: LocalDate? = null,
     @ColumnInfo(name = "update_date")
     val lastUpdateDate: Instant,
     @ColumnInfo(name = "completion_date")

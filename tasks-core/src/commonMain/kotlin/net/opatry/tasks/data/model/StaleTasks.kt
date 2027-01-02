@@ -32,6 +32,7 @@ private val StaleAge = DatePeriod(days = 30)
 
 /**
  * The uncompleted tasks due more than 30 days before [today], which can be offered to be cleaned up.
+ * A task whose deadline is still ahead is left out, whatever its due date.
  * A task having a subtask which isn't that old is left out, completing it would complete the subtask too.
  */
 fun TaskListDataModel.staleTaskIds(today: LocalDate): List<Long> {
@@ -41,7 +42,8 @@ fun TaskListDataModel.staleTaskIds(today: LocalDate): List<Long> {
     fun TaskDataModel.isOld(): Boolean {
         // due dates are days, stored at midnight UTC
         val dueDay = dueDate?.toLocalDateTime(TimeZone.UTC)?.date
-        return dueDay != null && dueDay < oldestRecentDate
+        val deadline = deadline
+        return dueDay != null && dueDay < oldestRecentDate && (deadline == null || deadline < today)
     }
 
     fun TaskDataModel.hasRecentSubtask(): Boolean =

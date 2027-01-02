@@ -32,7 +32,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import kotlin.math.abs
 
-/** Same wording as in the app, which relies on Compose resources: a widget can't use them. */
+/** Same wording as in the app, which relies on Compose resources: a widget can't use them. Months are shortened, for lack of room. */
 internal fun Context.dueDateLabel(dateRange: DateRange): String? = when (dateRange) {
     DateRange.None -> null
 
@@ -54,8 +54,16 @@ internal fun Context.dueDateLabel(dateRange: DateRange): String? = when (dateRan
     }
 }
 
+/** Same as [dueDateLabel], told apart from the due date of the task. */
+internal fun Context.deadlineLabel(dateRange: DateRange): String? {
+    val label = dueDateLabel(dateRange) ?: return null
+    // "today" in the middle of a sentence, contrary to the name of a day or of a month
+    val isDate = dateRange is DateRange.Later && dateRange.numberOfDays != 1
+    return getString(R.string.widget_deadline, if (isDate) label else label.replaceFirstChar(Char::lowercase))
+}
+
 private fun Context.formatDate(date: LocalDate): String {
     val locale = resources.configuration.locales[0]
-    val skeleton = if (date.year == currentDay().year) "EEEMMMd" else "yMMMMd"
+    val skeleton = if (date.year == currentDay().year) "EEEMMMd" else "yMMMd"
     return DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale).format(date)
 }

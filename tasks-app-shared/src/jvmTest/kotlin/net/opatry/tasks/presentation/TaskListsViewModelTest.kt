@@ -874,33 +874,33 @@ class TaskListsViewModelTest {
 
     @Test
     fun `updateTask should update repository`() = runTest {
-        viewModel.updateTask(TaskId(100), "title2", "", null)
+        viewModel.updateTask(TaskId(100), "title2", "", null, null)
         advanceUntilIdle()
 
-        then(taskRepository).should().updateTask(100, "title2", "", null)
+        then(taskRepository).should().updateTask(100, "title2", "", null, null)
     }
 
     @Test
     fun `updateTask with extra parameters should update repository accordingly`() = runTest {
         val (date, instant) = buildMoments()
-        viewModel.updateTask(TaskId(100), "title2", "notes2", date)
+        viewModel.updateTask(TaskId(100), "title2", "notes2", date, null)
         advanceUntilIdle()
 
-        then(taskRepository).should().updateTask(100, "title2", "notes2", instant)
+        then(taskRepository).should().updateTask(100, "title2", "notes2", instant, null)
     }
 
     @Test
     fun `updateTask with dirty string parameters should update repository with strings cleaned`() = runTest {
-        viewModel.updateTask(TaskId(100), "    title2    ", "    notes2    ", null)
+        viewModel.updateTask(TaskId(100), "    title2    ", "    notes2    ", null, null)
         advanceUntilIdle()
 
-        then(taskRepository).should().updateTask(100, "title2", "notes2", null)
+        then(taskRepository).should().updateTask(100, "title2", "notes2", null, null)
     }
 
     @Test
     fun `updateTask failure when calling repository should log error`() = runTest {
         val e = mock<RuntimeException>()
-        given(taskRepository.updateTask(100, "", "", null))
+        given(taskRepository.updateTask(100, "", "", null, null))
             .willThrow(e)
 
         val events = mutableListOf<TaskEvent>()
@@ -908,7 +908,7 @@ class TaskListsViewModelTest {
             viewModel.eventFlow.toList(events)
         }
 
-        viewModel.updateTask(TaskId(100), "", "", null)
+        viewModel.updateTask(TaskId(100), "", "", null, null)
         advanceUntilIdle()
 
         then(logger).should().logError("Error while updating task (TaskId(value=100))", e)
@@ -1249,9 +1249,17 @@ class TaskListsViewModelTest {
 
         syncIssuesFlow.emit(SyncIssue.ChangeRejected)
         syncIssuesFlow.emit(SyncIssue.ChangeDelayed)
+        syncIssuesFlow.emit(SyncIssue.DeadlineRejected)
         advanceUntilIdle()
 
-        assertEquals(listOf<TaskEvent>(TaskEvent.Error.Sync.ChangeRejected, TaskEvent.Error.Sync.ChangeDelayed), events)
+        assertEquals(
+            listOf<TaskEvent>(
+                TaskEvent.Error.Sync.ChangeRejected,
+                TaskEvent.Error.Sync.ChangeDelayed,
+                TaskEvent.Error.Sync.DeadlineRejected,
+            ),
+            events,
+        )
         collectorJob.cancel()
     }
 
@@ -1376,5 +1384,34 @@ class TaskListsViewModelTest {
 
         assertEquals(emptyList(), viewModel.cleanedUpTaskIds.value)
         then(taskRepository).should().reopenTasks(listOf(1L, 2L))
+    }
+
+    @Test
+    fun `updateTaskDeadline should update repository`() = runTest {
+        val (deadline, _) = buildMoments()
+        viewModel.updateTaskDeadline(TaskId(100), deadline)
+        viewModel.updateTaskDeadline(TaskId(101), null)
+        advanceUntilIdle()
+
+        then(taskRepository).should().updateTaskDeadline(100, deadline)
+        then(taskRepository).should().updateTaskDeadline(101, null)
+    }
+
+    @Test
+    fun `updateTaskDeadline failure when calling repository should log error`() = runTest {
+        val e = mock<RuntimeException>()
+        given(taskRepository.updateTaskDeadline(100, null)).willThrow(e)
+        val events = mutableListOf<TaskEvent>()
+        val eventCollectorJob = launch {
+            viewModel.eventFlow.toList(events)
+        }
+
+        viewModel.updateTaskDeadline(TaskId(100), null)
+        advanceUntilIdle()
+
+        then(logger).should().logError("Error while updating task deadline (TaskId(value=100))", e)
+        assertEquals(listOf<TaskEvent>(TaskEvent.Error.Task.Update), events)
+
+        eventCollectorJob.cancel()
     }
 }

@@ -36,6 +36,7 @@
     <string name="widget_no_task_description">Start planning to keep track of your pending tasks.</string>
     <string name="widget_all_tasks_complete_title">All tasks complete</string>
     <string name="widget_all_tasks_complete_description">Nice work!</string>
+    <string name="widget_deadline">Due %1$s</string>
     <string name="widget_due_date_yesterday">Yesterday</string>
     <string name="widget_due_date_today">Today</string>
     <string name="widget_due_date_tomorrow">Tomorrow</string>

@@ -24,6 +24,8 @@ package net.opatry.tasks.data.util
 
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.number
 import net.opatry.google.tasks.listAll
 import net.opatry.google.tasks.model.Task
 import net.opatry.google.tasks.model.TaskList
@@ -76,7 +78,7 @@ internal fun runSyncTest(
         val logger = RecordingLogger()
         val repository = createTaskRepository(db, SingleAccountConnector(app), clock, logger)
         repository.sync()
-        SyncTestScope(this, db, clock, logger, repository, app, OtherDevice(account.connect())).test()
+        SyncTestScope(this, db, clock, logger, repository, app, OtherDevice(account.connect()), account).test()
     }
 }
 
@@ -88,6 +90,7 @@ internal class SyncTestScope(
     repository: TaskRepository,
     val app: InMemoryGoogleTasks.Connection,
     val otherDevice: OtherDevice,
+    val account: InMemoryGoogleTasks,
 ) {
     var repository: TaskRepository = repository
         private set
@@ -207,6 +210,12 @@ internal class OtherDevice(private val connection: InMemoryGoogleTasks.Connectio
     }
 
     suspend fun renameTask(title: String, newTitle: String) = update(title) { it.copy(title = newTitle) }
+
+    suspend fun setDeadline(title: String, deadline: LocalDate?) = update(title) {
+        it.copy(deadline = Task.Deadline(deadline?.run { Task.Deadline.Date(year, month.number, day) }))
+    }
+
+    suspend fun deadline(title: String): LocalDate? = findTask(title).second.deadline.date?.run { LocalDate(year, month, day) }
 
     suspend fun completeTask(title: String) = update(title) { it.copy(status = Task.Status.Completed) }
 

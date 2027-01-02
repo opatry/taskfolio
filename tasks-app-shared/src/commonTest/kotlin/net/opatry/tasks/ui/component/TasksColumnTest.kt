@@ -45,6 +45,7 @@ import net.opatry.tasks.app.ui.component.EmptyStatesTestTag.BROKEN_LIST_EMPTY_ST
 import net.opatry.tasks.app.ui.component.EmptyStatesTestTag.BROKEN_LIST_REPAIR_BUTTON
 import net.opatry.tasks.app.ui.component.EmptyStatesTestTag.NO_TASKS_EMPTY_STATE
 import net.opatry.tasks.app.ui.component.RemainingTaskRowTestTag.ROW as REMAINING_TASK_ROW
+import net.opatry.tasks.app.ui.component.RemainingTaskRowTestTag
 import net.opatry.tasks.app.ui.component.TasksColumn
 import net.opatry.tasks.app.ui.component.TasksColumnTestTag
 import net.opatry.tasks.app.ui.component.toLabel
@@ -52,7 +53,9 @@ import net.opatry.tasks.app.ui.component.TasksColumnTestTag.ALL_TASKS_COMPLETED_
 import net.opatry.tasks.app.ui.component.TasksColumnTestTag.COMPLETED_TASKS_TOGGLE
 import net.opatry.tasks.app.ui.component.TasksColumnTestTag.COMPLETED_TASKS_TOGGLE_LABEL
 import net.opatry.tasks.app.ui.component.TasksColumnTestTag.TASKS_COLUMN
+import net.opatry.tasks.data.TaskListSorting
 import net.opatry.tasks.resources.Res
+import net.opatry.tasks.resources.task_deadline_label_no_deadline
 import net.opatry.tasks.resources.task_due_date_label_no_date
 import net.opatry.tasks.resources.task_due_date_label_past
 import net.opatry.tasks.resources.task_due_date_label_today
@@ -397,5 +400,33 @@ class TasksColumnTest {
         onNodeWithTag(TasksColumnTestTag.DATE_RANGE_STICKY_HEADER + "later1000")
             .assertIsDisplayed()
             .assertTextEquals(LocalDate(2500, 1, 1).toLabel())
+    }
+
+    @Test
+    fun tasks_sorted_by_deadline_show_their_due_date_and_those_without_deadline_are_told() = runComposeUiTest {
+        val taskList = createTaskList()
+            .copy(
+                sorting = TaskListSorting.Deadline,
+                remainingTasks = mapOf(
+                    DateRange.Today(today) to listOf(createTask(dueDate = today).copy(deadline = today)),
+                    DateRange.None to listOf(createTask(dueDate = null)),
+                )
+            )
+        lateinit var todayStr: String
+        lateinit var noDeadlineStr: String
+        setContent {
+            todayStr = stringResource(Res.string.task_due_date_label_today)
+            noDeadlineStr = stringResource(Res.string.task_deadline_label_no_deadline)
+            TasksColumn(
+                taskLists = listOf(taskList),
+                selectedTaskList = taskList,
+            )
+        }
+
+        onNodeWithTag(TasksColumnTestTag.DATE_RANGE_STICKY_HEADER + "today").assertTextEquals(todayStr)
+        onNodeWithTag(TasksColumnTestTag.DATE_RANGE_STICKY_HEADER + "none").assertTextEquals(noDeadlineStr)
+        // already told by the header
+        onNodeWithTag(RemainingTaskRowTestTag.DEADLINE_CHIP).assertDoesNotExist()
+        onNodeWithTag(RemainingTaskRowTestTag.DUE_DATE_CHIP).assertIsDisplayed()
     }
 }

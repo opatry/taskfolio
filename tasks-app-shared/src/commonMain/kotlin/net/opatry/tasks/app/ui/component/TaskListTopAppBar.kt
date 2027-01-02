@@ -27,6 +27,7 @@ import CalendarArrowDown
 import EllipsisVertical
 import ListTree
 import LucideIcons
+import Target
 import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.Crossfade
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -98,6 +99,7 @@ fun TaskListTopAppBar(
                         val sortIcon = when (sorting) {
                             TaskListSorting.Manual -> LucideIcons.ListTree
                             TaskListSorting.DueDate -> LucideIcons.CalendarArrowDown
+                            TaskListSorting.Deadline -> LucideIcons.Target
                             TaskListSorting.Title -> LucideIcons.ArrowDownAZ
                         }
                         Icon(sortIcon, null)

@@ -181,7 +181,7 @@ class SetAsideChangesSyncTest {
 
     @Test
     fun refused_edit_is_kept_locally() = runSyncTest(flatTasks) {
-        repository.updateTask(taskId("t1"), tooLongTitle, "notes", null)
+        repository.updateTask(taskId("t1"), tooLongTitle, "notes", null, null)
         otherDevice.renameTask("t2", "remote")
 
         syncSeveralTimes()
@@ -191,7 +191,7 @@ class SetAsideChangesSyncTest {
 
     @Test
     fun refused_edit_is_sent_once_fixed() = runSyncTest(flatTasks) {
-        repository.updateTask(taskId("t1"), tooLongTitle, "notes", null)
+        repository.updateTask(taskId("t1"), tooLongTitle, "notes", null, null)
         syncSeveralTimes()
 
         repository.updateTaskTitle(taskId(tooLongTitle), "z")

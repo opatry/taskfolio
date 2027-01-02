@@ -33,6 +33,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import net.opatry.tasks.app.ui.component.TaskListSortMenu
+import net.opatry.tasks.app.ui.component.TaskListSortMenuTestTag.SORT_DEADLINE
 import net.opatry.tasks.app.ui.component.TaskListSortMenuTestTag.SORT_DUE_DATE
 import net.opatry.tasks.app.ui.component.TaskListSortMenuTestTag.SORT_MANUAL
 import net.opatry.tasks.app.ui.component.TaskListSortMenuTestTag.SORT_MENU
@@ -195,5 +196,25 @@ class TaskListSortMenuTest {
             .performClick()
 
         assertEquals(TaskListSorting.Title, sorting)
+    }
+
+    @Test
+    fun when_SORT_DEADLINE_is_clicked_then_should_notify_Deadline_sorting() = runComposeUiTest {
+        var sorting: TaskListSorting? = null
+        setContent {
+            TaskListSortMenu(
+                taskList = createTaskList(),
+                expanded = true,
+                onDismiss = {},
+                onSortingClick = {
+                    sorting = it
+                },
+            )
+        }
+
+        onNodeWithTag(SORT_DEADLINE)
+            .performClick()
+
+        assertEquals(TaskListSorting.Deadline, sorting)
     }
 }

@@ -34,6 +34,7 @@ import kotlinx.coroutines.runBlocking
 import net.opatry.google.auth.GoogleAuthenticator
 import net.opatry.google.tasks.HttpTasksApi
 import net.opatry.google.tasks.TasksApi
+import net.opatry.google.tasks.model.Task
 import net.opatry.logging.Logger
 import net.opatry.tasks.NowProvider
 import net.opatry.tasks.app.auth.GoogleHttpClientFactory
@@ -106,5 +107,6 @@ class NetworkModuleTest {
         val tasks = tasksApi.list("list").items
 
         assertEquals(listOf("with a deadline", "without deadline"), tasks.map { it.title })
+        assertEquals(listOf(Task.Deadline.Date(2027, 1, 7), null), tasks.map { it.deadline.date })
     }
 }

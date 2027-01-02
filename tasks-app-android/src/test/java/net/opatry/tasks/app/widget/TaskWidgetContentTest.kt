@@ -65,10 +65,11 @@ class TaskWidgetContentTest {
     private fun widget(
         vararg taskLists: TaskListUIModel,
         isChoosingTaskList: Boolean = false,
+        size: DpSize = DpSize(300.dp, 300.dp),
         test: GlanceAppWidgetUnitTest.() -> Unit,
     ) = runGlanceAppWidgetUnitTest(timeout = 1.minutes) {
         setContext(RuntimeEnvironment.getApplication())
-        setAppWidgetSize(DpSize(300.dp, 300.dp))
+        setAppWidgetSize(size)
         provideComposable {
             GlanceTheme(TaskWidgetColors) {
                 TaskWidgetContent(taskWidgetState(taskLists.toList(), taskLists.firstOrNull()?.id, isChoosingTaskList))
@@ -150,6 +151,29 @@ class TaskWidgetContentTest {
     fun `given a device in French then a distant due date is in French`() {
         val dateRange = DateRange.Later(LocalDate(2100, 2, 3), numberOfDays = 1000)
 
-        assertEquals("3 février 2100", RuntimeEnvironment.getApplication().dueDateLabel(dateRange))
+        assertEquals("3 févr. 2100", RuntimeEnvironment.getApplication().dueDateLabel(dateRange))
+    }
+
+    @Test
+    fun `given a deadline then it is shown along with the due date, whatever the room`() {
+        val task = milk.copy(title = "x", deadline = today.plus(DatePeriod(days = 1)))
+        val taskList = groceries.copy(remainingTasks = mapOf(null to listOf(task)))
+
+        listOf(DpSize(400.dp, 300.dp), DpSize(150.dp, 300.dp)).forEach { size ->
+            widget(taskList, size = size) {
+                onNode(hasText("Due tomorrow")).assertExists()
+                onNode(hasText("Today")).assertExists()
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "fr")
+    fun `given a device in French then deadlines are in French`() {
+        val context = RuntimeEnvironment.getApplication()
+
+        assertEquals("Limite : 3 févr. 2100", context.deadlineLabel(DateRange.Later(LocalDate(2100, 2, 3), numberOfDays = 1000)))
+        assertEquals("Limite : aujourd’hui", context.deadlineLabel(DateRange.Today(today)))
+        assertEquals(null, context.deadlineLabel(DateRange.None))
     }
 }

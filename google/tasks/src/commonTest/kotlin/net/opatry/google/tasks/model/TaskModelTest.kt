@@ -24,6 +24,9 @@
 package net.opatry.google.tasks.model
 
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.jsonObject
 import net.opatry.google.tasks.util.loadJsonAsObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -145,5 +148,14 @@ class TaskModelTest {
             ),
             task
         )
+    }
+
+    @Test
+    fun `deadline is sent as a date, or as an empty object to remove it`() {
+        fun sentDeadline(deadline: Task.Deadline) =
+            Json.encodeToJsonElement(Task(title = "task", deadline = deadline)).jsonObject["deadline"].toString()
+
+        assertEquals("""{"date":{"year":2027,"month":2,"day":13}}""", sentDeadline(Task.Deadline(Task.Deadline.Date(2027, 2, 13))))
+        assertEquals("{}", sentDeadline(Task.Deadline()))
     }
 }

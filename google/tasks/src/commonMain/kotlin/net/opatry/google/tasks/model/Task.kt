@@ -22,6 +22,8 @@
 
 package net.opatry.google.tasks.model
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import net.opatry.google.tasks.TasksApi
@@ -42,8 +44,9 @@ import kotlin.time.Instant
  * @property position Output only. String indicating the position of the task among its sibling tasks under the same parent task or at the top level. If this string is greater than another task's corresponding position string according to lexicographical ordering, the task is positioned after the other task under the same parent task (or at the top level). Use the [TasksApi.move] method to move the task to another position.
  * @property notes Notes describing the task. Tasks assigned from Google Docs cannot have notes. Optional. Maximum length allowed: 8192 characters.
  * @property status Status of the task. This is either [Status.NeedsAction] or [Status.Completed].
- * @property dueDate Due date of the task (as a RFC 3339 timestamp). Optional. The due date only records date information; the time portion of the timestamp is discarded when setting the due date. It isn't possible to read or write the time that a task is due via the API.
+ * @property dueDate Scheduled date for the task (as an RFC 3339 timestamp). Optional. This represents the day that the task should be done, or that the task is visible on the calendar grid. It doesn't represent the deadline of the task, see [deadline]. Only date information is recorded; the time portion of the timestamp is discarded when setting this field. It isn't possible to read or write the time that a task is scheduled for using the API.
  * @property completedDate Completion date of the task (as a RFC 3339 timestamp). This field is omitted if the task has not been completed.
+ * @property deadline The date by which the task should be completed. Not permitted to be set on recurring tasks. Always sent, as [TasksApi.update] leaves the existing one unchanged when it's omitted.
  * @property isDeleted Flag indicating whether the task has been deleted. For assigned tasks this field is read-only. They can only be deleted by calling [TasksApi.delete], in which case both the assigned task and the original task (in Docs or Chat Spaces) are deleted. To delete the assigned task only, navigate to the assignment surface and unassign the task from there. The default is `false`.
  * @property isHidden Flag indicating whether the task is hidden. This is the case if the task had been marked completed when the task list was last cleared. The default is `false`. This field is read-only.
  * @property links Output only. Collection of links. This collection is read-only.
@@ -79,6 +82,10 @@ data class Task(
     @Serializable(with = ProtobufTimestampSerializer::class)
     @SerialName("completed")
     val completedDate: Instant? = null,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS)
+    @SerialName("deadline")
+    val deadline: Deadline = Deadline(),
     @SerialName("deleted")
     val isDeleted: Boolean = false,
     @SerialName("hidden")
@@ -99,6 +106,26 @@ data class Task(
 
         @SerialName("completed")
         Completed,
+    }
+
+    /** @property date `null` when there is no deadline, which is an empty object for the API. */
+    @Serializable
+    data class Deadline(
+        @OptIn(ExperimentalSerializationApi::class)
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        @SerialName("date")
+        val date: Date? = null,
+    ) {
+        /** Any part can be missing, it's 0 then. */
+        @Serializable
+        data class Date(
+            @SerialName("year")
+            val year: Int = 0,
+            @SerialName("month")
+            val month: Int = 0,
+            @SerialName("day")
+            val day: Int = 0,
+        )
     }
 
     /**
@@ -123,18 +150,28 @@ data class Task(
  * @property title Title of the task. Maximum length allowed: 1024 characters.
  * @property notes Notes describing the task. Tasks assigned from Google Docs cannot have notes. Optional. Maximum length allowed: 8192 characters.
  * @property status Status of the task. This is either [Status.NeedsAction] or [Status.Completed].
- * @property dueDate Due date of the task (as a RFC 3339 timestamp). Optional. The due date only records date information; the time portion of the timestamp is discarded when setting the due date. It isn't possible to read or write the time that a task is due via the API.
+ * @property dueDate Scheduled date for the task (as an RFC 3339 timestamp). Optional. Only date information is recorded; the time portion of the timestamp is discarded when setting this field.
  * @property completedDate Completion date of the task (as a RFC 3339 timestamp). This field is omitted if the task has not been completed.
+ * @property deadline The date by which the task should be completed. Not permitted to be set on recurring tasks.
  */
 fun Task(
     title: String,
     notes: String? = null,
     status: Status = Status.NeedsAction,
     dueDate: Instant? = null,
-    completedDate: Instant? = null
+    completedDate: Instant? = null,
+    deadline: Task.Deadline = Task.Deadline(),
 ): Task {
     require(title.length <= 1024) { "Title length must be at most 1024 characters" }
     require(notes == null || notes.length <= 8192) { "Notes length must be at most 8192 characters" }
     // need to artificially define an extra parameter to call data class ctor instead of recursive call
-    return Task(id = "", title = title, notes = notes, status = status, dueDate = dueDate, completedDate = completedDate)
+    return Task(
+        id = "",
+        title = title,
+        notes = notes,
+        status = status,
+        dueDate = dueDate,
+        completedDate = completedDate,
+        deadline = deadline,
+    )
 }

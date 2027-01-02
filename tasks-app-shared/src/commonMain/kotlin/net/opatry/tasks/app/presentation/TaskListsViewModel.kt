@@ -90,6 +90,16 @@ private inline fun <reified T1, reified T2> List<*>.partitionByType(): Pair<List
     return first.toList() to second.toList()
 }
 
+private fun List<TaskUIModel.Todo>.groupByRange(rangeOf: (TaskUIModel) -> DateRange): Map<DateRange?, List<TaskUIModel.Todo>> =
+    sortedWith { o1, o2 -> rangeOf(o1).compareTo(rangeOf(o2)) }
+        .groupBy { task ->
+            when (val range = rangeOf(task)) {
+                // merge all overdue tasks to the same range
+                is DateRange.Overdue -> DateRange.Overdue(LocalDate.fromEpochDays(0), -1)
+                else -> range
+            }
+        }
+
 fun TaskListDataModel.asTaskListUIModel(isSelected: Boolean = false, staleTaskIds: List<TaskId> = emptyList()): TaskListUIModel {
     // last completed first, their position can't be used, it's only based on completion date once hidden by Google Tasks
     val (completed, remaining) = tasks.partition(TaskDataModel::isCompleted)
@@ -99,15 +109,8 @@ fun TaskListDataModel.asTaskListUIModel(isSelected: Boolean = false, staleTaskId
     val taskGroups = when (sorting) {
         // no grouping
         TaskListSorting.Manual -> mapOf(null to remainingTasks)
-        TaskListSorting.DueDate -> remainingTasks
-            .sortedWith { o1, o2 -> o1.dateRange.compareTo(o2.dateRange) }
-            .groupBy { task ->
-                when (task.dateRange) {
-                    // merge all overdue tasks to the same range
-                    is DateRange.Overdue -> DateRange.Overdue(LocalDate.fromEpochDays(0), -1)
-                    else -> task.dateRange
-                }
-            }
+        TaskListSorting.DueDate -> remainingTasks.groupByRange(TaskUIModel::dateRange)
+        TaskListSorting.Deadline -> remainingTasks.groupByRange(TaskUIModel::deadlineRange)
         TaskListSorting.Title -> mapOf(null to remainingTasks)
     }
 
@@ -151,6 +154,7 @@ internal fun TaskDataModel.asTaskUIModel(): TaskUIModel {
             title = title,
             notes = notes,
             dueDate = dueDate,
+            deadline = deadline,
             completionDate = requireNotNull(completionDate).toLocalDateTime(TimeZoneContext.System.currentTimeZone()).date,
             position = DoneTaskPosition.fromPosition(position),
         )
@@ -161,6 +165,7 @@ internal fun TaskDataModel.asTaskUIModel(): TaskUIModel {
             title = title,
             notes = notes,
             dueDate = dueDate,
+            deadline = deadline,
             position = TodoTaskPosition.fromPosition(position),
             indent = indent,
             canMoveToTop = indent == 0 && !isFirstTask,
@@ -249,6 +254,7 @@ class TaskListsViewModel(
                 _eventFlow.emit(
                     when (issue) {
                         SyncIssue.ChangeRejected -> TaskEvent.Error.Sync.ChangeRejected
+                        SyncIssue.DeadlineRejected -> TaskEvent.Error.Sync.DeadlineRejected
                         SyncIssue.ChangeDelayed -> TaskEvent.Error.Sync.ChangeDelayed
                     }
                 )
@@ -448,11 +454,17 @@ class TaskListsViewModel(
         }
     }
 
-    fun createTask(taskListId: TaskListId, title: String, notes: String = "", dueDate: LocalDate? = null) {
+    fun createTask(
+        taskListId: TaskListId,
+        title: String,
+        notes: String = "",
+        dueDate: LocalDate? = null,
+        deadline: LocalDate? = null,
+    ) {
         viewModelScope.launch {
             try {
                 _selectedTaskListId.value = taskListId
-                taskRepository.createTask(taskListId.value, null, title, notes, dueDate?.atStartOfDayIn(TimeZone.UTC))
+                taskRepository.createTask(taskListId.value, null, title, notes, dueDate?.atStartOfDayIn(TimeZone.UTC), deadline)
                 _successfulActions.emit(SuccessfulAction.TaskCreated)
             } catch (e: Exception) {
                 logger.logError("Error while creating task ($taskListId)", e)
@@ -461,7 +473,14 @@ class TaskListsViewModel(
         }
     }
 
-    fun createSubTask(taskListId: TaskListId, parentTaskId: TaskId, title: String, notes: String = "", dueDate: LocalDate? = null) {
+    fun createSubTask(
+        taskListId: TaskListId,
+        parentTaskId: TaskId,
+        title: String,
+        notes: String = "",
+        dueDate: LocalDate? = null,
+        deadline: LocalDate? = null,
+    ) {
         viewModelScope.launch {
             try {
                 taskRepository.createTask(
@@ -469,7 +488,8 @@ class TaskListsViewModel(
                     parentTaskId.value,
                     title,
                     notes,
-                    dueDate?.atStartOfDayIn(TimeZone.UTC)
+                    dueDate?.atStartOfDayIn(TimeZone.UTC),
+                    deadline,
                 )
                 _successfulActions.emit(SuccessfulAction.TaskCreated)
             } catch (e: Exception) {
@@ -572,14 +592,15 @@ class TaskListsViewModel(
         }
     }
 
-    fun updateTask(taskId: TaskId, title: String, notes: String, dueDate: LocalDate?) {
+    fun updateTask(taskId: TaskId, title: String, notes: String, dueDate: LocalDate?, deadline: LocalDate?) {
         viewModelScope.launch {
             try {
                 taskRepository.updateTask(
                     taskId.value,
                     title.trim(),
                     notes.trim(),
-                    dueDate?.atStartOfDayIn(TimeZone.UTC)
+                    dueDate?.atStartOfDayIn(TimeZone.UTC),
+                    deadline,
                 )
             } catch (e: Exception) {
                 logger.logError("Error while updating task ($taskId)", e)
@@ -616,6 +637,17 @@ class TaskListsViewModel(
                 taskRepository.updateTaskDueDate(taskId.value, dueDate?.atStartOfDayIn(TimeZone.UTC))
             } catch (e: Exception) {
                 logger.logError("Error while updating task due date ($taskId)", e)
+                _eventFlow.emit(TaskEvent.Error.Task.Update)
+            }
+        }
+    }
+
+    fun updateTaskDeadline(taskId: TaskId, deadline: LocalDate?) {
+        viewModelScope.launch {
+            try {
+                taskRepository.updateTaskDeadline(taskId.value, deadline)
+            } catch (e: Exception) {
+                logger.logError("Error while updating task deadline ($taskId)", e)
                 _eventFlow.emit(TaskEvent.Error.Task.Update)
             }
         }

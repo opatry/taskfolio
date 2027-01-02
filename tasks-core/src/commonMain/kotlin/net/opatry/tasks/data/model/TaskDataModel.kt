@@ -22,6 +22,7 @@
 
 package net.opatry.tasks.data.model
 
+import kotlinx.datetime.LocalDate
 import kotlin.time.Instant
 
 
@@ -31,6 +32,7 @@ data class TaskDataModel(
     val notes: String = "",
     val isCompleted: Boolean = false,
     val dueDate: Instant? = null,
+    val deadline: LocalDate? = null,
     val lastUpdateDate: Instant,
     val completionDate: Instant? = null,
     val position: String,

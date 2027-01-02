@@ -30,18 +30,18 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import kotlinx.datetime.LocalDate
-import net.opatry.tasks.app.ui.component.DueDatePickerDialogTestTag.RESET_BUTTON
+import net.opatry.tasks.app.ui.component.TaskDatePickerDialogTestTag.RESET_BUTTON
 import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
-class DueDatePickerDialogTest {
+class TaskDatePickerDialogTest {
     @Test
     fun `given a date in a month of six weeks then all its days are fully visible`() = runComposeUiTest {
         // six weeks whether they start on a Sunday or a Monday
         setContent {
-            DueDatePickerDialog(LocalDate(2027, 5, 1), onDismissRequest = {}, onDueDateChange = {})
+            TaskDatePickerDialog(LocalDate(2027, 5, 1), resetLabel = "Reset", onDismissRequest = {}, onDateChange = {})
         }
 
         // the headline and the month also have the year, in the language of the machine
@@ -56,7 +56,7 @@ class DueDatePickerDialogTest {
     fun `given a date when removing it then there is no date anymore`() = runComposeUiTest {
         val changes = mutableListOf<LocalDate?>()
         setContent {
-            DueDatePickerDialog(LocalDate(2027, 1, 2), onDismissRequest = {}, onDueDateChange = changes::add)
+            TaskDatePickerDialog(LocalDate(2027, 1, 2), resetLabel = "Reset", onDismissRequest = {}, onDateChange = changes::add)
         }
 
         onNodeWithTag(RESET_BUTTON).performClick()
@@ -67,7 +67,7 @@ class DueDatePickerDialogTest {
     @Test
     fun `given no date then there is nothing to remove`() = runComposeUiTest {
         setContent {
-            DueDatePickerDialog(null, onDismissRequest = {}, onDueDateChange = {})
+            TaskDatePickerDialog(null, resetLabel = "Reset", onDismissRequest = {}, onDateChange = {})
         }
 
         onNodeWithTag(RESET_BUTTON).assertDoesNotExist()

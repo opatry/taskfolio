@@ -22,6 +22,8 @@
 
 package net.opatry.tasks.data
 
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.number
 import net.opatry.google.tasks.model.Task
 import net.opatry.google.tasks.model.TaskList
 import net.opatry.tasks.data.entity.TaskEntity
@@ -55,9 +57,15 @@ internal fun Task.asTaskEntity(parentListLocalId: Long, taskLocalId: Long?, pare
         title = title,
         notes = notes ?: "",
         dueDate = dueDate,
+        deadline = deadline.toLocalDate(),
         lastUpdateDate = updatedDate,
         completionDate = completedDate,
         isCompleted = isCompleted,
         position = position,
     )
 }
+
+/** `null` as well when it isn't a whole date, one task must not prevent others from being synced. */
+internal fun Task.Deadline.toLocalDate(): LocalDate? = date?.let { LocalDate.orNull(it.year, it.month, it.day) }
+
+internal fun LocalDate?.toDeadline() = Task.Deadline(this?.let { Task.Deadline.Date(it.year, it.month.number, it.day) })
