@@ -26,10 +26,10 @@ import androidx.annotation.VisibleForTesting
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -245,7 +245,10 @@ class TaskListsViewModel(
 
     private val _isRefreshing = MutableStateFlow(false)
 
-    /** A refresh was explicitly asked by the user, or tasks are fetched for the first time and local ones may be incomplete. */
+    /**
+     * A refresh was explicitly asked by the user, or tasks are fetched for the first time since the app started.
+     * It ends once no task list is missing its tasks, outdated ones are then updated silently.
+     */
     val isRefreshing = _isRefreshing.asStateFlow()
 
     init {
@@ -298,7 +301,7 @@ class TaskListsViewModel(
                     syncAll()
                 } else if (isBack) {
                     // might be another account
-                    showFirstFetch { taskRepository.syncChanges(openTaskListId?.value) }
+                    showFirstFetch { onTasksAvailable -> taskRepository.syncChanges(openTaskListId?.value, onTasksAvailable) }
                 } else {
                     taskRepository.syncChanges(openTaskListId?.value)
                 }
@@ -319,21 +322,31 @@ class TaskListsViewModel(
         }
     }
 
-    private suspend fun syncAll() {
+    private suspend fun syncAll(onTasksAvailable: () -> Unit = {}) {
         lastFullRefreshDate = clock.now()
         lastFullRefreshAccountId = taskRepository.activeAccountId.first()
-        showFirstFetch(taskRepository::sync)
+        showFirstFetch { onFirstTasksAvailable ->
+            taskRepository.sync {
+                onFirstTasksAvailable()
+                onTasksAvailable()
+            }
+        }
     }
 
-    private suspend fun showFirstFetch(sync: suspend () -> Unit) {
+    private suspend fun showFirstFetch(sync: suspend (onTasksAvailable: () -> Unit) -> Unit) {
         // left to the refresh asked by the user if any
         val isShownHere = !taskRepository.hasFetchedAllTasks.first() && _isRefreshing.compareAndSet(expect = false, update = true)
-        try {
-            sync()
-        } finally {
-            if (isShownHere) {
+        // only once, another refresh might be shown since then
+        val isShown = MutableStateFlow(isShownHere)
+        fun hide() {
+            if (isShown.compareAndSet(expect = true, update = false)) {
                 _isRefreshing.value = false
             }
+        }
+        try {
+            sync(::hide)
+        } finally {
+            hide()
         }
     }
 
@@ -341,12 +354,18 @@ class TaskListsViewModel(
     fun refresh() {
         if (!_isRefreshing.compareAndSet(expect = false, update = true)) return
         viewModelScope.launch(Dispatchers.Default) {
+            val areTasksAvailable = CompletableDeferred<Unit>()
+            launch {
+                try {
+                    delay(RefreshMinDuration)
+                    areTasksAvailable.await()
+                } finally {
+                    _isRefreshing.value = false
+                }
+            }
             try {
-                coroutineScope {
-                    launch { delay(RefreshMinDuration) }
-                    if (autoRefreshIsEnabled.value) {
-                        syncAll()
-                    }
+                if (autoRefreshIsEnabled.value) {
+                    syncAll(onTasksAvailable = { areTasksAvailable.complete(Unit) })
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -354,7 +373,7 @@ class TaskListsViewModel(
                 // most likely no network, there is already a banner about it
                 logger.logError("Error while refreshing", e)
             } finally {
-                _isRefreshing.value = false
+                areTasksAvailable.complete(Unit)
             }
         }
     }

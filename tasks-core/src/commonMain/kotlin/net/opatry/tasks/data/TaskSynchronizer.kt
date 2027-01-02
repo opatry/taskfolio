@@ -118,8 +118,13 @@ class TaskSynchronizer(
         onIssue = _issues::tryEmit,
     )
 
-    /** Sends local changes, then fetches everything. */
-    suspend fun sync() = sync(FetchRequest(shouldFetchAll = true))
+    /**
+     * Sends local changes, then fetches everything.
+     *
+     * @param onTasksAvailable called once task lists are up to date and none is missing its tasks, although some tasks
+     * may still be outdated. It isn't called when it fails before that, and might be several times.
+     */
+    suspend fun sync(onTasksAvailable: () -> Unit = {}) = sync(FetchRequest(shouldFetchAll = true), onTasksAvailable)
 
     /** Same as [sync] for every signed in account. One which fails doesn't prevent the others from being synced. */
     suspend fun syncAllAccounts() {
@@ -143,10 +148,13 @@ class TaskSynchronizer(
      * Google Tasks doesn't tell when a task is only edited, it's then up to date after next [sync].
      *
      * @param openTaskListId always fetched.
+     * @param onTasksAvailable see [sync].
      */
-    suspend fun syncChanges(openTaskListId: Long?) = sync(FetchRequest(taskListIds = setOfNotNull(openTaskListId)))
+    suspend fun syncChanges(openTaskListId: Long?, onTasksAvailable: () -> Unit = {}) =
+        sync(FetchRequest(taskListIds = setOfNotNull(openTaskListId)), onTasksAvailable)
 
-    private suspend fun sync(request: FetchRequest) = exchange { it.sync(request) }
+    private suspend fun sync(request: FetchRequest, onTasksAvailable: () -> Unit) =
+        exchange { it.sync(request, onTasksAvailable) }
 
     /** Sends local changes if possible, remaining ones are sent at next call or next [sync]. */
     suspend fun sendPendingChanges() = exchange(AccountSynchronizer::sendPendingChanges)

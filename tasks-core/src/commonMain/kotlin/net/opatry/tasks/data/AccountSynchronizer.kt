@@ -26,12 +26,17 @@ import io.ktor.util.network.UnresolvedAddressException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.SerializationException
@@ -45,8 +50,11 @@ import net.opatry.tasks.data.entity.PendingChangeEntity
 import net.opatry.tasks.data.entity.PendingChangeEntity.Type
 import net.opatry.tasks.data.entity.TaskEntity
 import net.opatry.tasks.data.entity.TaskListEntity
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
+import kotlin.time.TimeSource
+import kotlin.time.measureTime
 
 /** Sorts tasks so that a parent task always comes before its subtasks, API doesn't guarantee any order. */
 private fun List<Task>.parentsFirst(): List<Task> {
@@ -99,6 +107,9 @@ private val AttemptPeriods = listOf(1.minutes, 2.minutes, 5.minutes, 10.minutes)
 
 /** @param failureCount number of failures in a row, starting from 1. */
 private fun attemptPeriod(failureCount: Int) = AttemptPeriods[(failureCount - 1).coerceAtMost(AttemptPeriods.lastIndex)]
+
+/** Google Tasks doesn't document how many requests it accepts at once, too many would suspend all exchanges for a while. */
+private const val MAX_PARALLEL_FETCHES = 4
 
 /** Task lists to fetch even if they don't seem to have changed. */
 internal data class FetchRequest(
@@ -155,15 +166,22 @@ internal class AccountSynchronizer(
     private var quotaFailureCount = 0
     private val nextExchangeDate = MutableStateFlow<Instant?>(null)
 
-    /** Sends local changes, then fetches what is requested. */
-    suspend fun sync(request: FetchRequest) {
+    /**
+     * Sends local changes, then fetches what is requested.
+     *
+     * @param onTasksAvailable see [TaskSynchronizer.sync].
+     */
+    suspend fun sync(request: FetchRequest, onTasksAvailable: () -> Unit = {}) {
         requestFetch(request)
         var failure: Exception? = null
-        processRequests {
-            // only the last one is thrown
-            failure?.let { e -> logger.logError("Can't fetch tasks", e) }
-            failure = it
-        }
+        processRequests(
+            onFetchFailure = {
+                // only the last one is thrown
+                failure?.let { e -> logger.logError("Can't fetch tasks", e) }
+                failure = it
+            },
+            onTasksAvailable = onTasksAvailable,
+        )
         failure?.let { throw it }
     }
 
@@ -183,7 +201,10 @@ internal class AccountSynchronizer(
         }
     }
 
-    private suspend fun processRequests(onFetchFailure: (Exception) -> Unit) {
+    private suspend fun processRequests(
+        onFetchFailure: (Exception) -> Unit,
+        onTasksAvailable: () -> Unit = {},
+    ) {
         isSendRequested.value = true
         // requests are checked again once unlocked, one could have been made right before
         while (isSendRequested.value && canExchange() && mutex.tryLock()) {
@@ -200,7 +221,7 @@ internal class AccountSynchronizer(
                     fetchedETags -= request.taskListIds
                     transactionRunner.runInTransaction { pendingChangeRecorder.recordMissingCreations(accountId) }
                 }
-                if (sendAll() && request != null && !fetchAll(onFetchFailure)) {
+                if (sendAll() && request != null && !fetchAll(onFetchFailure, onTasksAvailable)) {
                     // what remains to be fetched is known
                     requestFetch(FetchRequest())
                     isSendRequested.value = true
@@ -750,7 +771,8 @@ internal class AccountSynchronizer(
      *
      * @return `false` if interrupted by a local change, which would have been replaced by outdated remote data.
      */
-    private suspend fun fetchAll(onFailure: (Exception) -> Unit): Boolean {
+    private suspend fun fetchAll(onFailure: (Exception) -> Unit, onTasksAvailable: () -> Unit): Boolean {
+        val start = TimeSource.Monotonic.markNow()
         val changesSetAside = pendingChangeDao.getAll(accountId).map(PendingChangeEntity::id).toSet()
         val remoteTaskLists = try {
             withContext(Dispatchers.IO) {
@@ -792,37 +814,58 @@ internal class AccountSynchronizer(
         }
         if (!areTaskListsApplied) return false
 
+        val taskListsDuration = start.elapsedNow()
+
         val remoteTaskIds = mutableMapOf<Long, List<String>>()
         val etags = remoteTaskLists.associate { it.id to it.etag }
         val changedTaskLists = taskListIds.filter { (localListId, remoteListId) ->
             fetchedETags[localListId] != etags.getValue(remoteListId)
         }
+        // tasks of these ones are still unknown, they come first to not be shown as empty for long
+        val (unknownTaskLists, knownTaskLists) = changedTaskLists.entries
+            .map { (localListId, remoteListId) -> localListId to remoteListId }
+            .partition { (localListId, _) -> taskDao.getTasks(localListId).isEmpty() }
+        if (unknownTaskLists.isEmpty()) {
+            onTasksAvailable()
+        }
         var areAllTaskListsFetched = true
-        changedTaskLists.forEach { (localListId, remoteListId) ->
-            // TODO deal with showDeleted, showHidden, etc.
-            // TODO updatedMin could be used to filter out unchanged tasks since last sync
-            //  /!\ this would impact the deleteStaleTasks logic
-            val remoteTasks = try {
-                withContext(Dispatchers.IO) {
-                    tasksApi.listAll(remoteListId, showHidden = true, showCompleted = true)
+        var processedCount = 0
+        var storageDuration = Duration.ZERO
+        val outcome = fetchTasks(unknownTaskLists + knownTaskLists) { localListId, result ->
+            result.onSuccess { remoteTasks ->
+                var areTasksApplied = false
+                storageDuration += measureTime {
+                    areTasksApplied = applyUnlessLocallyChanged(changesSetAside) {
+                        applyRemoteTasks(localListId, remoteTasks)
+                    }
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                onFailure(e)
+                if (!areTasksApplied) return@fetchTasks FetchOutcome.LocallyChanged
+                remoteTaskIds[localListId] = remoteTasks.map(Task::id)
+            }.onFailure { e ->
+                onFailure(e as Exception)
                 if (e is TasksApiException && e.isQuotaExceeded) {
                     onQuotaExceeded()
-                    return true
+                    return@fetchTasks FetchOutcome.QuotaExceeded
                 }
                 // don't prevent other lists from being synced
                 areAllTaskListsFetched = false
-                return@forEach
             }
-            val areTasksApplied = applyUnlessLocallyChanged(changesSetAside) {
-                applyRemoteTasks(localListId, remoteTasks)
+            processedCount++
+            if (processedCount == unknownTaskLists.size) {
+                onTasksAvailable()
             }
-            if (!areTasksApplied) return false
-            remoteTaskIds[localListId] = remoteTasks.map(Task::id)
+            FetchOutcome.Completed
+        }
+        if (changedTaskLists.isNotEmpty()) {
+            logger.logInfo(
+                "Fetched tasks of ${remoteTaskIds.size}/${taskListIds.size} task lists in ${start.elapsedNow()}" +
+                        " (task lists: $taskListsDuration, storage of tasks: $storageDuration)"
+            )
+        }
+        when (outcome) {
+            FetchOutcome.Completed -> Unit
+            FetchOutcome.LocallyChanged -> return false
+            FetchOutcome.QuotaExceeded -> return true
         }
 
         // once all lists are known, a task missing from its list might have been moved to another one
@@ -840,6 +883,55 @@ internal class AccountSynchronizer(
                 _hasFetchedAllTasks.value = true
             }
         }
+    }
+
+    private enum class FetchOutcome {
+        Completed,
+        LocallyChanged,
+        QuotaExceeded,
+    }
+
+    /**
+     * Downloads tasks of several [taskLists] at once, given as local id to remote id.
+     *
+     * @param process called for one task list at a time, in order. Remaining ones are given up unless it returns
+     * [FetchOutcome.Completed].
+     */
+    private suspend fun fetchTasks(
+        taskLists: List<Pair<Long, String>>,
+        process: suspend (localListId: Long, result: Result<List<Task>>) -> FetchOutcome,
+    ): FetchOutcome = coroutineScope {
+        val semaphore = Semaphore(MAX_PARALLEL_FETCHES)
+        val quotaFailure = MutableStateFlow<TasksApiException?>(null)
+        val downloads = taskLists.map { (localListId, remoteListId) ->
+            localListId to async(Dispatchers.IO) {
+                semaphore.withPermit {
+                    // insisting would only make it last longer
+                    quotaFailure.value?.let { return@async Result.failure(it) }
+                    // TODO deal with showDeleted, showHidden, etc.
+                    // TODO updatedMin could be used to filter out unchanged tasks since last sync
+                    //  /!\ this would impact the deleteStaleTasks logic
+                    try {
+                        Result.success(tasksApi.listAll(remoteListId, showHidden = true, showCompleted = true))
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        if (e is TasksApiException && e.isQuotaExceeded) {
+                            quotaFailure.value = e
+                        }
+                        Result.failure(e)
+                    }
+                }
+            }
+        }
+        downloads.forEach { (localListId, download) ->
+            val outcome = process(localListId, download.await())
+            if (outcome != FetchOutcome.Completed) {
+                coroutineContext.cancelChildren()
+                return@coroutineScope outcome
+            }
+        }
+        FetchOutcome.Completed
     }
 
     /** Tasks [pendingChanges] are about. */

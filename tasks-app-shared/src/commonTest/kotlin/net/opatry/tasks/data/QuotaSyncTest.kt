@@ -22,12 +22,16 @@
 
 package net.opatry.tasks.data
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import net.opatry.tasks.data.util.SyncTestScope
 import net.opatry.tasks.data.util.flatTasks
 import net.opatry.tasks.data.util.runSyncTest
 import net.opatry.tasks.data.util.tasksApiException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
 
 /** Google Tasks asks to slow down: insisting would only make it last longer. */
@@ -80,13 +84,37 @@ class QuotaSyncTest {
     }
 
     @Test
-    fun remaining_lists_are_not_requested_after_too_many_requests() = runSyncTest(flatTasks) {
+    fun remaining_lists_are_not_requested_after_too_many_requests() = runSyncTest({
+        repeat(20) { seedTaskList("L$it") { task("t$it") } }
+    }) {
+        val initialState = localState()
         app.beforeRequest = { name, _ -> if (name == "tasks.list") throw tasksApiException(429, "rateLimitExceeded") }
 
         val requestCount = countRequests { runCatching { repository.sync() } }
 
-        assertEquals(2, requestCount)
-        assertLocalState("A[t1, t2, t3] B[]")
+        // task lists, then the few ones requested at once
+        assertTrue(requestCount in 2..5, "$requestCount requests")
+        assertLocalState(initialState)
+    }
+
+    @Test
+    fun several_requests_refused_at_once_count_as_a_single_failure() = runSyncTest({
+        repeat(4) { seedTaskList("L$it") { task("t$it") } }
+    }) {
+        val pendingCount = MutableStateFlow(0)
+        app.beforeRequest = { name, _ ->
+            if (name == "tasks.list") {
+                pendingCount.update { it + 1 }
+                pendingCount.first { it == 4 }
+                throw tasksApiException(429, "rateLimitExceeded")
+            }
+        }
+        runCatching { repository.sync() }
+        app.beforeRequest = { _, _ -> }
+
+        clock.advanceBy(1.minutes)
+
+        assertEquals(5, countRequests { repository.sync() })
     }
 
     @Test

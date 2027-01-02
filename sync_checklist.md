@@ -8,7 +8,7 @@ Status of each scenario, checked on 2026-12-31. Scenarios marked "(fixed)" were 
 - `[?]` expected result depends on a decision (D1-D4) or on unverified Google behaviour (G1-G12)
 
 The ID in backticks is written above the matching test:
-`TaskRepository{RemoteChanges,OnlineChanges,OfflineChanges,Conflict,Concurrency}SyncTest` and `TaskListsViewModelAutoRefreshTest`. How local changes are kept and sent is in `PendingChangesSyncTest`, `LostResponseSyncTest`, `SetAsideChangesSyncTest` and `QuotaSyncTest`. What is fetched is in `ChangedTaskListsSyncTest`. Tokens are in `StoredTokenAuthProviderTest`.
+`TaskRepository{RemoteChanges,OnlineChanges,OfflineChanges,Conflict,Concurrency}SyncTest` and `TaskListsViewModelAutoRefreshTest`. How local changes are kept and sent is in `PendingChangesSyncTest`, `LostResponseSyncTest`, `SetAsideChangesSyncTest` and `QuotaSyncTest`. What is fetched is in `ChangedTaskListsSyncTest` and `ParallelFetchSyncTest`. Tokens are in `StoredTokenAuthProviderTest`.
 Tests of known bugs pass today: they expect the current wrong state (`currently = ...`) and fail once the bug is fixed, so that the marker gets removed.
 They use a fake backend (`InMemoryGoogleTasks`), **not** the real Google Tasks API.
 "Offline" means: sync, lose network, act, get network back, sync 3 times.
@@ -153,6 +153,8 @@ Each change is recorded in the `pending_change` table, then sent in order. Remot
 - [~] Signed out: remote calls are still attempted ([#157](https://github.com/opatry/taskfolio/issues/157))
 - [x] Request volume: every 30 s, only task lists are fetched, then tasks of the open list and of lists whose ETag changed. With 12 lists that's about 240 requests/hour instead of 4,700 (Google's default is 50,000/day for the whole project, all users included)
 - [x] Everything is fetched at startup, when coming back to the app (once a minute at most, a menu also counts as leaving it), and with pull to refresh (touch only, not with a mouse)
+- [x] Tasks of 4 lists at most are downloaded at once, those without any local task first. A 429 gives up the remaining ones and counts as a single failure (Google's limit on simultaneous requests is unknown)
+- [x] The refresh indicator ends once no list is missing its tasks, lists which already have some are then updated silently
 - [~] Title, notes or due date edited remotely in a list which isn't open: seen once the list is opened, changed otherwise, or at the next full sync (Google doesn't tell)
 
 ## Decisions
