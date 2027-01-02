@@ -24,9 +24,14 @@ package net.opatry.tasks.app.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import net.opatry.google.auth.GoogleAuthenticator
 import net.opatry.logging.Logger
@@ -34,6 +39,7 @@ import net.opatry.tasks.NowProvider
 import net.opatry.tasks.TokenCache
 import net.opatry.tasks.app.auth.AccountCredentialsStorage
 import net.opatry.tasks.app.auth.SignInExpiration
+import net.opatry.tasks.app.presentation.model.AccountUIModel
 import net.opatry.tasks.data.AccountConnector
 import net.opatry.tasks.data.TaskRepository
 import net.opatry.tasks.data.UserDao
@@ -61,28 +67,53 @@ class UserViewModel(
     private val signInExpiration: SignInExpiration,
 ) : ViewModel() {
 
-    /** These changes are lost when signing out. */
-    val hasUnsentChanges: Flow<Boolean>
-        get() = taskRepository.hasUnsentChanges
-
     private val _state = MutableStateFlow<UserState?>(null)
     val state = _state.asStateFlow()
 
+    /** Incremented when what isn't in the database might have changed. */
+    private val credentialsVersion = MutableStateFlow(0)
+
+    /** Accounts user signed in with, `null` until they are known. */
+    val accounts: StateFlow<List<AccountUIModel>?> = combine(
+        userDao.getAccountsAsFlow(),
+        taskRepository.accountIdsWithUnsentChanges,
+        credentialsVersion,
+    ) { users, accountIdsWithUnsentChanges, _ ->
+        users.map { user ->
+            AccountUIModel(
+                id = user.id,
+                name = user.name,
+                email = user.email,
+                avatarUrl = user.avatarUrl,
+                isActive = user.isActive,
+                isConnected = accountConnector.isConnected(user.id),
+                hasUnsentChanges = user.id in accountIdsWithUnsentChanges,
+            )
+        }
+    }.stateIn(viewModelScope, SharingStarted.Lazily, null)
+
+    private val _isAccountPending = MutableStateFlow(false)
+
+    /** User signed in with an account whose profile couldn't be loaded yet, it's tried again at each sync. */
+    val isAccountPending = _isAccountPending.asStateFlow()
+
     init {
         viewModelScope.launch {
-            // the account is remembered, unsent changes must not go to another one at next sign in
-            signInExpiration.events.collect { accountId ->
+            // the account is remembered, along with its unsent changes
+            signInExpiration.events.collect {
                 logger.logInfo("Sign in expired")
-                if (accountId == null || accountId == userDao.getActiveUser()?.id) {
-                    _state.value = UserState.Unsigned
-                }
+                onCredentialsChanged()
             }
         }
         viewModelScope.launch {
-            taskRepository.accountIdentifications.collect {
-                _state.value = getSignedInState() ?: UserState.Unsigned
-            }
+            taskRepository.accountIdentifications.collect { onCredentialsChanged() }
         }
+    }
+
+    private suspend fun onCredentialsChanged(unsignedState: UserState = UserState.Unsigned) {
+        _state.value = getSignedInState() ?: unsignedState
+        _isAccountPending.value = accountConnector.isIdentificationNeeded()
+        credentialsVersion.update { it + 1 }
     }
 
     /** @return `null` when user isn't signed in, or has to sign in again. */
@@ -97,9 +128,14 @@ class UserViewModel(
         }
     }
 
-    fun signIn(token: GoogleAuthenticator.OAuthToken) {
+    /**
+     * Adds an account, or reconnects it when it's already there, then makes it the active one.
+     *
+     * @return completed once done.
+     */
+    fun signIn(token: GoogleAuthenticator.OAuthToken): Job {
         val t0 = nowProvider.now()
-        viewModelScope.launch {
+        return viewModelScope.launch {
             var isIdentified = false
             taskRepository.changeAccount {
                 credentialsStorage.unidentified.store(
@@ -110,38 +146,33 @@ class UserViewModel(
                     )
                 )
                 isIdentified = accountConnector.identifyAccount()
-                // each account keeps its own changes
-                false
             }
 
             logger.logInfo(if (isIdentified) "Signed in" else "Signed in without user info")
-            _state.value = (if (isIdentified) getSignedInState() else null) ?: UserState.Unsigned
+            onCredentialsChanged()
         }
     }
 
-    fun signOut() {
+    /** Shows the task lists of another account. */
+    fun switchAccount(accountId: Long) {
         viewModelScope.launch {
-            taskRepository.changeAccount {
-                credentialsStorage.unidentified.store(TokenCache())
-                userDao.getActiveUser()?.let { user ->
-                    credentialsStorage.ofAccount(user.id).store(TokenCache())
-                    userDao.clearSignedInStatus(user.id)
-                }
-                // never send changes made with an account to another one
-                true
-            }
+            userDao.switchTo(accountId)
+            onCredentialsChanged()
+        }
+    }
 
+    /** Removes an account from the device, along with its data. Changes not sent yet are lost. */
+    fun signOut(accountId: Long) {
+        viewModelScope.launch {
+            taskRepository.signOut(accountId)
             logger.logInfo("Signed out")
-            _state.value = UserState.Unsigned
+            onCredentialsChanged()
         }
     }
 
     fun refreshUserState() {
         viewModelScope.launch {
-            _state.value = when {
-                userDao.getCurrentUser() == null -> UserState.Newcomer
-                else -> getSignedInState() ?: UserState.Unsigned
-            }
+            onCredentialsChanged(unsignedState = if (userDao.getCurrentUser() == null) UserState.Newcomer else UserState.Unsigned)
             // the state is updated again if it succeeds
             taskRepository.identifyAccount()
         }

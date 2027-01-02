@@ -47,11 +47,11 @@ interface PendingChangeDao {
     @Query("SELECT EXISTS(SELECT 1 FROM pending_change WHERE account_id = :accountId)")
     suspend fun hasAny(accountId: Long): Boolean
 
-    @Query("SELECT EXISTS(SELECT 1 FROM pending_change WHERE account_id = :accountId)")
-    fun hasAnyAsFlow(accountId: Long): Flow<Boolean>
-
     @Query("SELECT DISTINCT account_id FROM pending_change")
     suspend fun getAccountIds(): List<Long>
+
+    @Query("SELECT DISTINCT account_id FROM pending_change")
+    fun getAccountIdsAsFlow(): Flow<List<Long>>
 
     @Query("UPDATE pending_change SET is_attempted = false WHERE id = :id")
     suspend fun clearAttempt(id: Long)
@@ -61,9 +61,6 @@ interface PendingChangeDao {
 
     @Query("UPDATE pending_change SET failure_count = :failureCount, next_attempt_date = :nextAttemptDate WHERE id = :id")
     suspend fun setFailure(id: Long, failureCount: Int, nextAttemptDate: Instant?)
-
-    @Query("DELETE FROM pending_change WHERE account_id = :accountId")
-    suspend fun deleteAll(accountId: Long)
 
     @Query("DELETE FROM pending_change WHERE id IN (:ids)")
     suspend fun delete(ids: List<Long>)

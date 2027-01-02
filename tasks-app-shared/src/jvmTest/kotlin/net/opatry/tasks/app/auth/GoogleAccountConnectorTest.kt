@@ -191,4 +191,19 @@ class GoogleAccountConnectorTest {
 
         assertFalse(connector.isConnected(accountId))
     }
+
+    @Test
+    fun `signing out forgets the credentials and the data of the account only`() = runBlocking {
+        val aliceId = signIn("alice")
+        val bobId = signIn("bob")
+        taskListTitle(bobId)
+
+        connector.signOut(bobId)
+
+        assertFalse(connector.isConnected(bobId))
+        assertEquals(null, userDao.getById(bobId))
+        assertEquals(listOf(aliceId.toString()), File(folder.root, "credentials").list()?.toList())
+        assertEquals(aliceId, userDao.getActiveUser()?.id)
+        assertEquals("alice", taskListTitle(aliceId))
+    }
 }

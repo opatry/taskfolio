@@ -52,6 +52,7 @@ private object StoreAccountConnector : AccountConnector {
     override suspend fun isIdentificationNeeded() = false
     override suspend fun identifyAccount() = true
     override suspend fun isConnected(accountId: Long) = true
+    override suspend fun signOut(accountId: Long) = Unit
     override fun getTaskListsApi(accountId: Long) = unreachable<TaskListsApi>()
     override fun getTasksApi(accountId: Long) = unreachable<TasksApi>()
 }

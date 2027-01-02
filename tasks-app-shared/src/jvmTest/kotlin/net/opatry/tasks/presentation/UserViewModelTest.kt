@@ -27,6 +27,8 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -40,6 +42,7 @@ import net.opatry.tasks.app.auth.AccountCredentialsStorage
 import net.opatry.tasks.app.auth.SignInExpiration
 import net.opatry.tasks.app.presentation.UserState
 import net.opatry.tasks.app.presentation.UserViewModel
+import net.opatry.tasks.app.presentation.model.AccountUIModel
 import net.opatry.tasks.data.AccountConnector
 import net.opatry.tasks.data.TaskRepository
 import net.opatry.tasks.data.UserDao
@@ -78,9 +81,6 @@ class UserViewModelTest {
     private lateinit var unidentifiedCredentials: CredentialsStorage
 
     @Mock
-    private lateinit var accountCredentials: CredentialsStorage
-
-    @Mock
     private lateinit var accountConnector: AccountConnector
 
     @Mock
@@ -98,18 +98,19 @@ class UserViewModelTest {
 
     private val accountIdentifications = MutableSharedFlow<Unit>()
 
-    /** `null` when account wasn't changed. */
-    private var areUnsentChangesDiscarded: Boolean? = null
+    private val users = MutableStateFlow(emptyList<UserEntity>())
+    private val accountIdsWithUnsentChanges = MutableStateFlow(emptySet<Long>())
 
     @Before
     fun setUpAccountChange() {
         // not all tests change the account
         lenient().`when`(runBlocking { taskRepository.changeAccount(any()) }).doSuspendableAnswer {
-            areUnsentChangesDiscarded = it.getArgument<suspend () -> Boolean>(0).invoke()
+            it.getArgument<suspend () -> Unit>(0).invoke()
         }
+        given(userDao.getAccountsAsFlow()).willReturn(users)
+        given(taskRepository.accountIdsWithUnsentChanges).willReturn(accountIdsWithUnsentChanges)
         given(taskRepository.accountIdentifications).willReturn(accountIdentifications)
         lenient().`when`(credentialsStorage.unidentified).thenReturn(unidentifiedCredentials)
-        lenient().`when`(credentialsStorage.ofAccount(LOCAL_USER_ID)).thenReturn(accountCredentials)
         viewModel = UserViewModel(
             logger,
             userDao,
@@ -170,7 +171,6 @@ class UserViewModelTest {
             verify(accountConnector).identifyAccount()
         }
         assertEquals(UserState.SignedIn("name", "email", "avatarUrl"), viewModel.state.value)
-        assertEquals(false, areUnsentChangesDiscarded)
     }
 
     @Test
@@ -198,17 +198,78 @@ class UserViewModelTest {
     }
 
     @Test
-    fun `signOut clears token and signed in status of the active account and updates state to Unsigned`() = runTest {
-        given(userDao.getActiveUser()).willReturn(UserEntity(id = LOCAL_USER_ID, remoteId = "remoteId", name = "name"))
-
-        viewModel.signOut()
+    fun `signOut forgets the account and updates state to Unsigned when it was the last one`() = runTest {
+        viewModel.signOut(LOCAL_USER_ID)
         advanceUntilIdle()
 
-        verify(unidentifiedCredentials).store(TokenCache())
-        verify(accountCredentials).store(TokenCache())
-        verify(userDao).clearSignedInStatus(LOCAL_USER_ID)
-        assertEquals(true, areUnsentChangesDiscarded)
+        then(taskRepository).should().signOut(LOCAL_USER_ID)
         assertEquals(UserState.Unsigned, viewModel.state.value)
+    }
+
+    @Test
+    fun `user stays signed in with another account after signing out of one`() = runTest {
+        givenCurrentUser("remoteId")
+
+        viewModel.signOut(LOCAL_USER_ID + 1)
+        advanceUntilIdle()
+
+        then(taskRepository).should().signOut(LOCAL_USER_ID + 1)
+        assertEquals(UserState.SignedIn("name", "email", "avatarUrl"), viewModel.state.value)
+    }
+
+    @Test
+    fun `switchAccount shows the other account without waiting for ongoing requests`() = runTest {
+        givenCurrentUser("remoteId")
+
+        viewModel.switchAccount(LOCAL_USER_ID)
+        advanceUntilIdle()
+
+        then(userDao).should().switchTo(LOCAL_USER_ID)
+        then(taskRepository).should(never()).changeAccount(any())
+        assertEquals(UserState.SignedIn("name", "email", "avatarUrl"), viewModel.state.value)
+    }
+
+    @Test
+    fun `accounts tell which one is active, has to sign in again or has unsent changes`() = runTest {
+        users.value = listOf(
+            UserEntity(id = 1, remoteId = "alice", name = "alice", isSignedIn = true, isActive = true),
+            UserEntity(id = 2, remoteId = "bob", name = "bob", isSignedIn = true),
+        )
+        accountIdsWithUnsentChanges.value = setOf(2)
+        given(accountConnector.isConnected(1)).willReturn(true)
+        given(accountConnector.isConnected(2)).willReturn(true)
+        val collection = launch { viewModel.accounts.collect { } }
+        advanceUntilIdle()
+
+        val alice = AccountUIModel(id = 1, name = "alice", isActive = true)
+        assertEquals(listOf(alice, AccountUIModel(id = 2, name = "bob", hasUnsentChanges = true)), viewModel.accounts.value)
+
+        given(accountConnector.isConnected(2)).willReturn(false)
+        signInExpiration.notifyExpired(2)
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(alice, AccountUIModel(id = 2, name = "bob", isConnected = false, hasUnsentChanges = true)),
+            viewModel.accounts.value,
+        )
+        collection.cancel()
+    }
+
+    @Test
+    fun `account whose profile can't be loaded is pending and the previous one stays signed in`() = runTest {
+        givenCurrentUser("remoteId")
+        given(accountConnector.identifyAccount()).willReturn(false)
+        given(accountConnector.isIdentificationNeeded()).willReturn(true)
+
+        signIn()
+        advanceUntilIdle()
+        assertEquals(true, viewModel.isAccountPending.value)
+        assertEquals(UserState.SignedIn("name", "email", "avatarUrl"), viewModel.state.value)
+
+        given(accountConnector.isIdentificationNeeded()).willReturn(false)
+        accountIdentifications.emit(Unit)
+        advanceUntilIdle()
+        assertEquals(false, viewModel.isAccountPending.value)
     }
 
     @Test
@@ -259,28 +320,28 @@ class UserViewModelTest {
         assertEquals(UserState.Unsigned, viewModel.state.value)
     }
 
-    private suspend fun TestScope.expire(accountId: Long?) {
+    private suspend fun TestScope.expire(accountId: Long, isActive: Boolean) {
         givenCurrentUser("remoteId")
-        lenient().`when`(userDao.getActiveUser()).thenReturn(UserEntity(id = LOCAL_USER_ID, remoteId = "remoteId", name = "name"))
         viewModel.refreshUserState()
         advanceUntilIdle()
 
+        givenCurrentUser("remoteId", isConnected = !isActive)
         signInExpiration.notifyExpired(accountId)
         advanceUntilIdle()
     }
 
     @Test
     fun `user is Unsigned once credentials are refused but the account is remembered`() = runTest {
-        expire(LOCAL_USER_ID)
+        expire(LOCAL_USER_ID, isActive = true)
 
         assertEquals(UserState.Unsigned, viewModel.state.value)
-        // needed to not send its changes to another account
-        then(userDao).should(never()).clearSignedInStatus(any())
+        // needed to keep its unsent changes
+        then(taskRepository).should(never()).signOut(any())
     }
 
     @Test
     fun `user stays signed in when credentials of another account are refused`() = runTest {
-        expire(LOCAL_USER_ID + 1)
+        expire(LOCAL_USER_ID + 1, isActive = false)
 
         assertEquals(UserState.SignedIn("name", "email", "avatarUrl"), viewModel.state.value)
     }

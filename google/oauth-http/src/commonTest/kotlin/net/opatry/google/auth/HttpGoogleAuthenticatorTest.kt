@@ -26,6 +26,7 @@ import io.ktor.client.plugins.ResponseException
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
+import io.ktor.http.Url
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.request.receiveParameters
@@ -33,7 +34,12 @@ import io.ktor.server.request.uri
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import java.net.ServerSocket
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -130,5 +136,29 @@ class HttpGoogleAuthenticatorTest {
         },
     ) { authenticator ->
         assertEquals("token", authenticator.getToken(GoogleAuthenticator.Grant.RefreshToken(REFRESH_TOKEN)).accessToken)
+    }
+
+    @Test
+    fun `forcing the authorization lets the user choose the account and gives a refresh token`() = runBlocking {
+        val port = ServerSocket(0).use { it.localPort }
+        val config = HttpGoogleAuthenticator.ApplicationConfig(
+            redirectUrl = "http://localhost:$port",
+            clientId = "the-client-id",
+            clientSecret = CLIENT_SECRET,
+            authUri = "https://auth",
+            tokenUri = "https://token",
+        )
+        val requestedUrl = CompletableDeferred<Url>()
+        val authorization = launch(Dispatchers.IO) {
+            HttpGoogleAuthenticator(config).authorize(listOf(GoogleAuthenticator.Scope.Email), force = true) {
+                requestedUrl.complete(Url(it as String))
+            }
+        }
+
+        val parameters = requestedUrl.await().parameters
+        authorization.cancelAndJoin()
+
+        assertEquals("select_account consent", parameters["prompt"])
+        assertEquals("offline", parameters["access_type"])
     }
 }

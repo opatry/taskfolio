@@ -228,7 +228,10 @@ class TaskRepository(
     /** Something prevents a local change from being synced, although Google Tasks is reachable. */
     val syncIssues: Flow<SyncIssue> = taskSynchronizer.issues
 
-    val hasUnsentChanges: Flow<Boolean> = taskSynchronizer.hasPendingChanges
+    /** @see TaskSynchronizer.activeAccountId */
+    val activeAccountId: Flow<Long?> = taskSynchronizer.activeAccountId
+
+    val accountIdsWithUnsentChanges: Flow<Set<Long>> = taskSynchronizer.accountIdsWithPendingChanges
 
     /** @see TaskSynchronizer.hasFetchedAllTasks */
     val hasFetchedAllTasks: Flow<Boolean> = taskSynchronizer.hasFetchedAllTasks
@@ -240,7 +243,10 @@ class TaskRepository(
     suspend fun identifyAccount(): Boolean = taskSynchronizer.identifyAccount()
 
     /** @see TaskSynchronizer.changeAccount */
-    suspend fun changeAccount(change: suspend () -> Boolean) = taskSynchronizer.changeAccount(change)
+    suspend fun changeAccount(change: suspend () -> Unit) = taskSynchronizer.changeAccount(change)
+
+    /** @see TaskSynchronizer.signOut */
+    suspend fun signOut(accountId: Long) = taskSynchronizer.signOut(accountId)
 
     /** Applies a change locally and keeps track of it as a whole, then sends it if possible. */
     private suspend fun <R> applyChange(change: suspend (date: Instant) -> R): R {

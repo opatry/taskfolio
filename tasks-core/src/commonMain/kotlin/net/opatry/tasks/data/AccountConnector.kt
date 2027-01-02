@@ -40,6 +40,9 @@ interface AccountConnector {
     /** Whether requests can be made, which isn't the case of the local user nor of a signed out one. */
     suspend fun isConnected(accountId: Long): Boolean
 
+    /** Forgets an account and everything stored on its behalf, nothing changes remotely. */
+    suspend fun signOut(accountId: Long)
+
     fun getTaskListsApi(accountId: Long): TaskListsApi
 
     fun getTasksApi(accountId: Long): TasksApi

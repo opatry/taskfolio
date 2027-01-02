@@ -174,15 +174,6 @@ internal class AccountSynchronizer(
         }
     }
 
-    /** Forgets local changes not sent yet, including what was never created remotely. */
-    suspend fun discardPendingChanges() {
-        transactionRunner.runInTransaction {
-            pendingChangeDao.deleteAll(accountId)
-            taskDao.deleteLocalOnlyTasks(accountId)
-            taskListDao.deleteLocalOnlyTaskLists(accountId)
-        }
-    }
-
     private suspend fun processRequests(onFetchFailure: (Exception) -> Unit) {
         isSendRequested.value = true
         // requests are checked again once unlocked, one could have been made right before

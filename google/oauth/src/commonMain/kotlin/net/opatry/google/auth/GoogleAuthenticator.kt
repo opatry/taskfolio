@@ -92,7 +92,7 @@ interface GoogleAuthenticator {
 
     /**
      * @param scopes Scopes to request to the user.
-     * @param force To force user consent screen again (allowing to get a refresh token).
+     * @param force To let the user choose the account and give their consent again (allowing to get a refresh token).
      * @param requestUserAuthorization The data needed to request user authorization before redirection
      *
      * @return auth code

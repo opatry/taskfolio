@@ -128,6 +128,7 @@ class TaskListsViewModelTest {
     private val taskListsFlow = MutableSharedFlow<List<TaskListDataModel>>()
     private val syncIssuesFlow = MutableSharedFlow<SyncIssue>()
     private val hasFetchedAllTasks = MutableStateFlow(false)
+    private val activeAccountId = MutableStateFlow<Long?>(1)
 
     @Mock
     private lateinit var taskRepository: TaskRepository
@@ -142,6 +143,7 @@ class TaskListsViewModelTest {
         given(taskRepository.getTaskLists()).willReturn(taskListsFlow)
         given(taskRepository.syncIssues).willReturn(syncIssuesFlow)
         given(taskRepository.hasFetchedAllTasks).willReturn(hasFetchedAllTasks)
+        given(taskRepository.activeAccountId).willReturn(activeAccountId)
 
         // ViewModel must be created **AFTER** `taskRepository.getTaskLists()` is mocked
         viewModel = TaskListsViewModel(logger, taskRepository)
@@ -322,6 +324,33 @@ class TaskListsViewModelTest {
     fun `no task list should be selected by default`() = runTest {
         advanceUntilIdle()
         assertNull(viewModel.selectedTaskListId.value)
+    }
+
+    @Test
+    fun `open task list should be closed when switching to an account which doesn't have it`() = runTest {
+        viewModel.openTask(TaskListId(1), TaskId(7))
+        advanceUntilIdle()
+
+        activeAccountId.value = 2
+        advanceUntilIdle()
+        taskListsFlow.emit(emptyList())
+        advanceUntilIdle()
+
+        assertNull(viewModel.selectedTaskListId.value)
+        assertNull(viewModel.scrollToTaskId.value)
+    }
+
+    @Test
+    fun `open task list should stay open when it joins the first account`() = runTest {
+        viewModel.selectTaskList(TaskListId(1))
+        advanceUntilIdle()
+
+        activeAccountId.value = 2
+        advanceUntilIdle()
+        taskListsFlow.emit(listOf(taskList()))
+        advanceUntilIdle()
+
+        assertEquals(TaskListId(1), viewModel.selectedTaskListId.value)
     }
 
     @Test

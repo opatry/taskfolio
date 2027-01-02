@@ -22,7 +22,10 @@
 
 package net.opatry.tasks.data.util
 
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import net.opatry.tasks.data.AccountConnector
+import net.opatry.tasks.data.TaskRepository
 import net.opatry.tasks.data.UserDao
 import net.opatry.tasks.data.entity.UserEntity
 
@@ -31,6 +34,7 @@ internal class SingleAccountConnector(private val connection: InMemoryGoogleTask
     override suspend fun isIdentificationNeeded() = false
     override suspend fun identifyAccount() = true
     override suspend fun isConnected(accountId: Long) = true
+    override suspend fun signOut(accountId: Long) = error("There is a single account")
     override fun getTaskListsApi(accountId: Long) = connection.taskListsApi
     override fun getTasksApi(accountId: Long) = connection.tasksApi
 }
@@ -65,6 +69,21 @@ internal class InMemoryAccountConnector(private val userDao: UserDao) : AccountC
     }
 
     override suspend fun isConnected(accountId: Long) = accountId in connectedAccountIds
+
+    override suspend fun signOut(accountId: Long) {
+        disconnect(accountId)
+        userDao.removeAccount(accountId)
+    }
+
     override fun getTaskListsApi(accountId: Long) = connections.getValue(accountId).taskListsApi
     override fun getTasksApi(accountId: Long) = connections.getValue(accountId).tasksApi
+}
+
+/** Whether the active account has some. */
+internal val TaskRepository.hasUnsentChanges: Flow<Boolean>
+    get() = combine(activeAccountId, accountIdsWithUnsentChanges) { accountId, accountIds -> accountId in accountIds }
+
+/** The state left by versions which kept the data of an account after it signed out. */
+internal suspend fun UserDao.markSignedOut(userId: Long) {
+    upsert(checkNotNull(getById(userId)).copy(isSignedIn = false))
 }

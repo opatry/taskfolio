@@ -66,6 +66,8 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import net.opatry.google.auth.GoogleAuthenticator
+import net.opatry.logging.Logger
 import net.opatry.tasks.app.auth.SignInExpiration
 import net.opatry.tasks.app.presentation.TaskListsViewModel
 import net.opatry.tasks.app.presentation.ThemeMode
@@ -98,9 +100,14 @@ import net.opatry.tasks.resources.task_lists_screen_empty_list_title
 import net.opatry.test.MainDispatcherRule
 import org.jetbrains.compose.resources.getString
 import org.junit.Rule
+import org.koin.core.context.startKoin
+import org.koin.core.context.stopKoin
+import org.koin.dsl.module
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -152,15 +159,19 @@ class TasksAppNavigationTest {
     private val taskRepository = mock<TaskRepository> {
         on { getTaskLists() } doReturn taskLists
         on { syncIssues } doReturn emptyFlow()
-        on { hasUnsentChanges } doReturn flowOf(false)
+        on { activeAccountId } doReturn flowOf(1L)
+        on { accountIdsWithUnsentChanges } doReturn flowOf(emptySet())
         on { hasFetchedAllTasks } doReturn flowOf(true)
         on { accountIdentifications } doReturn emptyFlow()
     }
     private val userDao = mock<UserDao> {
-        onBlocking { getCurrentUser() } doReturn UserEntity(remoteId = "bob", name = USER_NAME, isSignedIn = true)
+        val user = UserEntity(id = 1, remoteId = "bob", name = USER_NAME, isSignedIn = true, isActive = true)
+        onBlocking { getCurrentUser() } doReturn user
+        on { getAccountsAsFlow() } doReturn flowOf(listOf(user))
     }
     private val accountConnector = mock<AccountConnector> {
         onBlocking { isConnected(any()) } doReturn true
+        onBlocking { isIdentificationNeeded() } doReturn false
     }
     private val userViewModel =
         UserViewModel(mock(), userDao, mock(), accountConnector, mock(), taskRepository, SignInExpiration())
@@ -175,6 +186,24 @@ class TasksAppNavigationTest {
 
     private var registry = SaveableStateRegistry(null) { true }
     private var isShown by mutableStateOf(true)
+
+    @BeforeTest
+    fun setUp() {
+        // needed by the account section to sign in
+        startKoin {
+            modules(
+                module {
+                    single<GoogleAuthenticator> { mock() }
+                    single<Logger> { mock() }
+                }
+            )
+        }
+    }
+
+    @AfterTest
+    fun tearDown() {
+        stopKoin()
+    }
 
     private fun ComposeUiTest.setTasksApp() {
         userViewModel.refreshUserState()

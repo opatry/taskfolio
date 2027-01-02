@@ -26,6 +26,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.plugins.ResponseException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.updateAndGet
 import net.opatry.google.profile.HttpUserInfoApi
 import net.opatry.google.profile.model.UserInfo
@@ -35,6 +36,7 @@ import net.opatry.google.tasks.TaskListsApi
 import net.opatry.google.tasks.TasksApi
 import net.opatry.logging.Logger
 import net.opatry.tasks.CredentialsStorage
+import net.opatry.tasks.TokenCache
 import net.opatry.tasks.data.AccountConnector
 import net.opatry.tasks.data.UserDao
 import net.opatry.tasks.data.entity.UserEntity
@@ -84,6 +86,17 @@ class GoogleAccountConnector(
         val userInfo = fetchUserInfo() ?: return false
         credentialsStorage.assignUnidentifiedTo(userDao.setSignedInUser(userInfo.asUserEntity()))
         return true
+    }
+
+    override suspend fun signOut(accountId: Long) {
+        // first, for the account to never be used again even if interrupted
+        credentialsStorage.ofAccount(accountId).store(TokenCache())
+        // responses are cached by the client
+        httpClients.getAndUpdate { it - accountId }[accountId]
+            ?.takeIf(Lazy<HttpClient>::isInitialized)
+            ?.value
+            ?.close()
+        userDao.removeAccount(accountId)
     }
 
     private suspend fun fetchUserInfo(): UserInfo? = try {

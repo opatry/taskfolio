@@ -61,8 +61,31 @@ interface UserDao {
     @Transaction
     suspend fun getCurrentUser(): UserEntity? = getActiveUser()?.takeIf(UserEntity::isSignedIn) ?: getLocalUser()
 
-    @Query("UPDATE user SET is_signed_in = false WHERE id = :id")
-    suspend fun clearSignedInStatus(id: Long)
+    /** Google accounts the user signed in with, in the order they were added. */
+    @Query("SELECT * FROM user WHERE remote_id IS NOT NULL AND is_signed_in = true ORDER BY id ASC")
+    fun getAccountsAsFlow(): Flow<List<UserEntity>>
+
+    @Query("SELECT id FROM user WHERE remote_id IS NOT NULL AND is_signed_in = true ORDER BY id ASC LIMIT 1")
+    suspend fun getFirstAccountId(): Long?
+
+    @Query("DELETE FROM user WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    /** Also deletes the ones whose task list doesn't exist anymore, unless another account still has to send changes about them. */
+    @Query(
+        """
+            DELETE FROM task
+            WHERE parent_list_local_id IN (SELECT local_id FROM task_list WHERE account_id = :id)
+               OR (
+                 parent_list_local_id NOT IN (SELECT local_id FROM task_list)
+                 AND parent_list_local_id NOT IN (SELECT task_list_local_id FROM pending_change WHERE account_id != :id)
+                 AND local_id NOT IN (
+                   SELECT task_local_id FROM pending_change WHERE account_id != :id AND task_local_id IS NOT NULL
+                 )
+               )
+        """
+    )
+    suspend fun deleteTasks(id: Long)
 
     @Query("UPDATE user SET is_active = (id = :id)")
     suspend fun setActive(id: Long)
@@ -85,6 +108,29 @@ interface UserDao {
             setActive(id)
         }
         return id
+    }
+
+    /** Shows the task lists of another account, does nothing if it was removed in the meantime. */
+    @Transaction
+    suspend fun switchTo(id: Long) {
+        if (getById(id) != null) {
+            setActive(id)
+        }
+    }
+
+    /**
+     * Forgets an account along with its task lists, its tasks and its changes not sent yet.
+     *
+     * When it was the active one, another account replaces it, or the local user if there is none.
+     */
+    @Transaction
+    suspend fun removeAccount(id: Long) {
+        // task lists and pending changes are deleted along with the user
+        deleteTasks(id)
+        delete(id)
+        if (getActiveUser() == null) {
+            setActive(getFirstAccountId() ?: addLocalUser())
+        }
     }
 
     /** Falls back to the local user when there is no active one yet. */

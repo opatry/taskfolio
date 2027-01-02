@@ -32,6 +32,8 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -69,7 +71,8 @@ class TaskSynchronizer(
     /** By account, kept for as long as the app runs. */
     private val synchronizers = MutableStateFlow(emptyMap<Long, AccountSynchronizer>())
 
-    private val activeAccountId = userDao.getActiveUserIdAsFlow().distinctUntilChanged()
+    /** The account whose task lists are shown, `null` until there is one. */
+    val activeAccountId: Flow<Long?> = userDao.getActiveUserIdAsFlow().distinctUntilChanged()
 
     private val _issues = MutableSharedFlow<SyncIssue>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     val issues = _issues.asSharedFlow()
@@ -79,11 +82,10 @@ class TaskSynchronizer(
     /** Tells when the account user signed in with is finally known, see [identifyAccount]. */
     val accountIdentifications = _accountIdentifications.asSharedFlow()
 
-    /** Whether the active account has some. */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    val hasPendingChanges: Flow<Boolean> = activeAccountId.flatMapLatest { accountId ->
-        accountId?.let(pendingChangeDao::hasAnyAsFlow) ?: flowOf(false)
-    }
+    /** Accounts which have some. */
+    val accountIdsWithPendingChanges: Flow<Set<Long>> = pendingChangeDao.getAccountIdsAsFlow()
+        .map(List<Long>::toSet)
+        .distinctUntilChanged()
 
     /** Whether a fetch got the tasks of every task list of the active account, before that local tasks may be missing. */
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -162,26 +164,25 @@ class TaskSynchronizer(
                     _accountIdentifications.tryEmit(Unit)
                 }
             }
-            false
         }
         return isIdentified
     }
 
     /**
-     * Changes the active account while nothing is being exchanged, so that a change is never sent to another account.
-     *
-     * @param change signs in or out, and tells if local changes of the initial account not sent yet must be forgotten,
-     * including what was never created remotely.
+     * Signs in or out while nothing is being exchanged, so that a change is never sent to another account.
+     * It isn't needed to only show another account.
      */
-    suspend fun changeAccount(change: suspend () -> Boolean) {
+    suspend fun changeAccount(change: suspend () -> Unit) {
         accountChangeMutex.withLock {
-            val initialSynchronizer = userDao.getActiveUser()?.let { getSynchronizer(it.id) }
-            resetAll(synchronizers.value.values.toList()) {
-                if (change()) {
-                    initialSynchronizer?.discardPendingChanges()
-                }
-            }
+            userDao.getActiveUser()?.let { getSynchronizer(it.id) }
+            resetAll(synchronizers.value.values.toList(), change)
         }
+    }
+
+    /** Forgets an account and all its local data, including its changes not sent yet. */
+    suspend fun signOut(accountId: Long) {
+        changeAccount { accountConnector.signOut(accountId) }
+        synchronizers.update { it - accountId }
     }
 
     private suspend fun resetAll(synchronizers: List<AccountSynchronizer>, block: suspend () -> Unit) {

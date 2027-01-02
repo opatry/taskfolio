@@ -83,6 +83,12 @@ class PlayServicesGoogleAuthenticator(
         val authorizationRequest = AuthorizationRequest.builder()
             .setRequestedScopes(scopes.map { Scope(it.value) })
             .requestOfflineAccess(config.clientId, force)
+            .apply {
+                if (force) {
+                    // otherwise, the last used account is taken without asking
+                    setPrompt(AuthorizationRequest.Prompt.SELECT_ACCOUNT)
+                }
+            }
             .build()
 
         return withTimeout(5.minutes) {

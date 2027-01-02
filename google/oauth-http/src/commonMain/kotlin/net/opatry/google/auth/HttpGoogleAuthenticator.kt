@@ -113,7 +113,8 @@ class HttpGoogleAuthenticator(private val config: ApplicationConfig) : GoogleAut
             put("state", uuid.toString())
             // to get a refresh token, need to request consent & offline access
             if (force) {
-                put("prompt", "consent")
+                // otherwise, the only account of the browser would be used without asking
+                put("prompt", URLEncoder.encode("select_account consent", Charsets.UTF_8.name()))
                 put("access_type", "offline")
             }
         }.entries.joinToString(prefix = "?", separator = "&") {

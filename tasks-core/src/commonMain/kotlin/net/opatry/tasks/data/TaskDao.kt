@@ -62,19 +62,6 @@ interface TaskDao {
     @Query("SELECT * FROM task WHERE parent_list_local_id = :taskListLocalId AND remote_id IS NULL ORDER BY position ASC")
     suspend fun getLocalOnlyTasks(taskListLocalId: Long): List<TaskEntity>
 
-    /** Also deletes the ones whose task list doesn't exist anymore, unless another account still has to send them. */
-    @Query(
-        """
-            DELETE FROM task
-            WHERE remote_id IS NULL
-              AND parent_list_local_id NOT IN (SELECT local_id FROM task_list WHERE account_id != :accountId)
-              AND local_id NOT IN (
-                SELECT task_local_id FROM pending_change WHERE account_id != :accountId AND task_local_id IS NOT NULL
-              )
-        """
-    )
-    suspend fun deleteLocalOnlyTasks(accountId: Long)
-
     // FIXME should be a pending deletion "flag" until sync is done
     @Query("DELETE FROM task WHERE local_id = :id")
     suspend fun deleteTask(id: Long)

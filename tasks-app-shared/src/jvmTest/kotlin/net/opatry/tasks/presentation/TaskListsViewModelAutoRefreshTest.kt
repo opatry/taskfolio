@@ -36,7 +36,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 import net.opatry.logging.Logger
 import net.opatry.tasks.app.presentation.TaskListsViewModel
 import net.opatry.tasks.app.presentation.model.TaskListId
+import net.opatry.tasks.data.util.InMemoryAccountConnector
 import net.opatry.tasks.data.util.InMemoryGoogleTasks
+import net.opatry.tasks.data.util.createTaskRepository
+import net.opatry.tasks.data.util.runDatabaseTest
 import net.opatry.tasks.data.util.runTaskRepositoryTest
 import net.opatry.test.MainDispatcherRule
 import org.junit.Rule
@@ -242,5 +245,31 @@ class TaskListsViewModelAutoRefreshTest {
             }
             assertEquals(emptyList(), connection.requests)
         }
+    }
+
+    @Test
+    fun `switching to another account refreshes it without waiting for next period`() = runDatabaseTest { db ->
+        val userDao = db.getUserDao()
+        val connector = InMemoryAccountConnector(userDao)
+        val repository = createTaskRepository(db, connector)
+        suspend fun signIn(name: String, connection: InMemoryGoogleTasks.Connection): Long {
+            connector.startSignIn(name, connection)
+            connector.identifyAccount()
+            return checkNotNull(userDao.getActiveUser()).id
+        }
+        val alice = InMemoryGoogleTasks(idPrefix = "alice-").seedTaskList("A").connect()
+        val bob = InMemoryGoogleTasks(idPrefix = "bob-").seedTaskList("B").connect()
+        val aliceId = signIn("alice", alice)
+        signIn("bob", bob)
+        val viewModel = TaskListsViewModel(mock<Logger>(), repository, 1.hours)
+        viewModel.enableAutoRefresh(true)
+        assertEquals(listOf("tasklists.list", "tasks.list"), bob.awaitRequests())
+        assertEquals(emptyList(), alice.requests)
+
+        userDao.switchTo(aliceId)
+
+        assertEquals(listOf("tasklists.list", "tasks.list"), alice.awaitRequests())
+        assertEquals(2, bob.requests.size)
+        viewModel.enableAutoRefresh(false)
     }
 }

@@ -40,12 +40,17 @@
     <string name="onboarding_screen_authorize_cta">Autoriser</string>
 
     <string name="account_no_email">Aucune information sur l'email</string>
+    <string name="account_add">Ajouter un compte</string>
+    <string name="account_expired">Connexion expirée, reconnectez-vous</string>
+    <string name="account_pending">Le compte choisi n'a pas encore pu être chargé. Il apparaîtra dès que Google sera joignable.</string>
     <string name="account_sign_explanation">Connectez-vous et autorisez l'accès à vos tâches Google pour activer la synchronisation.</string>
     <string name="account_sign_out">Déconnexion</string>
-    <string name="sign_out_confirm_dialog_title">Se déconnecter ?</string>
-    <string name="sign_out_confirm_dialog_message">Vos tâches restent sur cet appareil, mais elles ne seront plus synchronisées avec Google Tasks.</string>
-    <string name="sign_out_unsent_changes_dialog_title">Modifications non synchronisées</string>
-    <string name="sign_out_unsent_changes_dialog_message">Certaines modifications n'ont pas encore été envoyées à Google Tasks. Elles seront perdues si vous vous déconnectez maintenant.</string>
+    <string name="account_sign_out_of">Se déconnecter de %1$s</string>
+    <string name="sign_in_browser_dialog_title">Continuez dans votre navigateur</string>
+    <string name="sign_in_browser_dialog_message">Choisissez-y votre compte Google, puis revenez dans Taskfolio.</string>
+    <string name="sign_out_confirm_dialog_title">Se déconnecter de %1$s ?</string>
+    <string name="sign_out_confirm_dialog_message">Ses tâches sont supprimées de cet appareil et restent dans Google Tasks.</string>
+    <string name="sign_out_unsent_changes_dialog_message">Ses tâches sont supprimées de cet appareil. Certaines modifications n'ont pas encore été envoyées à Google Tasks, elles seront perdues si vous vous déconnectez maintenant.</string>
     <string name="sign_out_unsent_changes_dialog_confirm">Se déconnecter quand même</string>
 
     <string name="task_lists_screen_default_task_list_title">Mes tâches</string>

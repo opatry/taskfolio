@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
+import net.opatry.tasks.data.util.hasUnsentChanges
 import net.opatry.tasks.data.util.SyncTestScope
 import net.opatry.tasks.data.util.flatTasks
 import net.opatry.tasks.data.util.runSyncTest
@@ -304,23 +305,6 @@ class SetAsideChangesSyncTest {
         )
     }
 
-    @Test
-    fun discarded_changes_are_never_sent() = runSyncTest(tasksWithSubtasks) {
-        offline {
-            val taskListId = createTaskList("N")
-            createTask(taskListId, title = "n")
-            createTask(taskListId("A"), taskId("p"), "c")
-            updateTaskTitle(taskId("x"), "z")
-            deleteTask(taskId("b1"))
-        }
-        assertTrue(repository.hasUnsentChanges.first())
-
-        repository.changeAccount { true }
-
-        assertFalse(repository.hasUnsentChanges.first())
-        assertStateAfterSync("A[p, >c1, >c2, x] B[b1, b2]")
-    }
-
     private suspend fun SyncTestScope.issuesDuring(actions: suspend () -> Unit): List<SyncIssue> {
         val issues = mutableListOf<SyncIssue>()
         val collection = testScope.launch(Dispatchers.Unconfined) { repository.syncIssues.toList(issues) }
@@ -341,7 +325,6 @@ class SetAsideChangesSyncTest {
         testScope.launch {
             repository.changeAccount {
                 events += "account changed"
-                false
             }
         }.join()
         sync.join()

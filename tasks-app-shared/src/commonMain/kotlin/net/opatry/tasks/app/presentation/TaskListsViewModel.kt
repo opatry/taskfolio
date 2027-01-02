@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.merge
@@ -214,6 +215,9 @@ class TaskListsViewModel(
     @Volatile
     private var lastFullRefreshDate: Instant? = null
 
+    @Volatile
+    private var lastFullRefreshAccountId: Long? = null
+
     private val _isRefreshing = MutableStateFlow(false)
 
     /** A refresh was explicitly asked by the user, or tasks are fetched for the first time and local ones may be incomplete. */
@@ -229,6 +233,18 @@ class TaskListsViewModel(
                     }
                 )
             }
+        }
+        viewModelScope.launch {
+            taskRepository.activeAccountId.drop(1).collect { closeMissingTaskList() }
+        }
+    }
+
+    /** The open task list belongs to the previous account, unless it was made without account and joined the first one. */
+    private suspend fun closeMissingTaskList() {
+        val selectedId = _selectedTaskListId.value ?: return
+        if (taskRepository.getTaskLists().first().none { it.id == selectedId.value }) {
+            _selectedTaskListId.compareAndSet(expect = selectedId, update = null)
+            _scrollToTaskId.value = null
         }
     }
 
@@ -248,9 +264,11 @@ class TaskListsViewModel(
             val isBack = !autoRefreshIsEnabled.value
             autoRefreshIsEnabled.first { isEnabled -> isEnabled }
             val openTaskListId = _selectedTaskListId.value
+            val accountId = taskRepository.activeAccountId.first()
+            val isAccountChanged = accountId != lastFullRefreshAccountId
             try {
                 val lastFullRefreshDate = lastFullRefreshDate
-                if (lastFullRefreshDate == null || (isBack && clock.now() - lastFullRefreshDate >= FullRefreshMinPeriod)) {
+                if (lastFullRefreshDate == null || isAccountChanged || (isBack && clock.now() - lastFullRefreshDate >= FullRefreshMinPeriod)) {
                     syncAll()
                 } else if (isBack) {
                     // might be another account
@@ -269,13 +287,15 @@ class TaskListsViewModel(
             withTimeoutOrNull(autoRefreshPeriod) {
                 val isPaused = autoRefreshIsEnabled.filter { isEnabled -> !isEnabled }
                 val isTaskListOpened = _selectedTaskListId.filter { it != null && it != openTaskListId }
-                merge(isPaused, isTaskListOpened).first()
+                val isAccountSwitched = taskRepository.activeAccountId.filter { it != accountId }
+                merge(isPaused, isTaskListOpened, isAccountSwitched).first()
             }
         }
     }
 
     private suspend fun syncAll() {
         lastFullRefreshDate = clock.now()
+        lastFullRefreshAccountId = taskRepository.activeAccountId.first()
         showFirstFetch(taskRepository::sync)
     }
 
@@ -444,12 +464,17 @@ class TaskListsViewModel(
      * in case the UI never does (e.g. left before the undo snackbar is dismissed).
      */
     fun deleteTask(taskId: TaskId) {
-        _pendingTaskDeletion.value?.let(::confirmTaskDeletion)
+        confirmPendingTaskDeletion()
         _pendingTaskDeletion.update { taskId }
         pendingTaskDeletionJob = viewModelScope.launch {
             delay(undoTaskDeletionDelay)
             confirmTaskDeletion(taskId)
         }
+    }
+
+    /** To call when the deletion can't be undone anymore, if there is any. */
+    fun confirmPendingTaskDeletion() {
+        _pendingTaskDeletion.value?.let(::confirmTaskDeletion)
     }
 
     /** Sends the deletion to the repository, does nothing if [taskId] is no longer pending. */

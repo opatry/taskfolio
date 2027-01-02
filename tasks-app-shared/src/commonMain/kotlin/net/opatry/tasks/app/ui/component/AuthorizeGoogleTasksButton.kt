@@ -22,21 +22,75 @@
 
 package net.opatry.tasks.app.ui.component
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import net.opatry.google.auth.GoogleAuthenticator
-import net.opatry.google.tasks.TasksScopes
+import net.opatry.tasks.app.ui.tooling.TaskfolioThemedPreview
+import net.opatry.tasks.resources.Res
+import net.opatry.tasks.resources.onboarding_screen_authorize_cta
+import org.jetbrains.compose.resources.stringResource
 
-
-/** What the user is asked to share at sign in, on every platform. */
-internal val SignInScopes = listOf(
-    GoogleAuthenticator.Scope.Profile,
-    GoogleAuthenticator.Scope.Email,
-    GoogleAuthenticator.Scope(TasksScopes.Tasks),
-)
 
 @Composable
-expect fun AuthorizeGoogleTasksButton(
+fun AuthorizeGoogleTasksButton(
     modifier: Modifier = Modifier,
-    onSuccess: (GoogleAuthenticator.OAuthToken) -> Unit
-)
+    onSuccess: suspend (GoogleAuthenticator.OAuthToken) -> Unit,
+) {
+    AuthorizeButton(rememberGoogleSignIn(onSuccess), modifier)
+}
+
+@Composable
+internal fun AuthorizeButton(signIn: GoogleSignIn, modifier: Modifier = Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = signIn.start, enabled = !signIn.isOngoing) {
+            Box(contentAlignment = Alignment.Center) {
+                AnimatedContent(signIn.isOngoing, label = "authorize_button_content") { ongoing ->
+                    when {
+                        ongoing -> LoadingIndicator(Modifier.size(24.dp))
+                        else -> Text(stringResource(Res.string.onboarding_screen_authorize_cta))
+                    }
+                }
+            }
+        }
+
+        AnimatedContent(signIn.error, label = "authorize_error_message") { message ->
+            Text(message ?: "", color = MaterialTheme.colorScheme.error)
+        }
+    }
+}
+
+@Preview
+@Composable
+private fun AuthorizeButtonPreview() {
+    TaskfolioThemedPreview {
+        AuthorizeButton(GoogleSignIn(isOngoing = false, error = null, start = {}), Modifier.padding(16.dp))
+    }
+}
+
+@Preview
+@Composable
+private fun AuthorizeButtonErrorPreview() {
+    TaskfolioThemedPreview {
+        AuthorizeButton(GoogleSignIn(isOngoing = false, error = "Something went wrong", start = {}), Modifier.padding(16.dp))
+    }
+}
+
+@Preview
+@Composable
+private fun AuthorizeButtonLoadingPreview() {
+    TaskfolioThemedPreview {
+        AuthorizeButton(GoogleSignIn(isOngoing = true, error = null, start = {}), Modifier.padding(16.dp))
+    }
+}
