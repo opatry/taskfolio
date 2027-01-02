@@ -33,10 +33,12 @@ and scalable Android apps.
 This project is not intended as a comprehensive task manager for public use.
 I do not aim to implement advanced features beyond what is supported by the Google Tasks REST API.
 
+Some features exist in the official Google Tasks apps but are not exposed by the REST API. They most likely rely on internal APIs, so they are out of reach for this project.
+
 - no task list reordering
 - no starred task
 - no task priority
-- only due date, no custom time support
+- dates only, no time of day
 - no task recurrence
 - limited hierarchy (2 levels)
 
@@ -47,12 +49,14 @@ I do not aim to implement advanced features beyond what is supported by the Goog
   - Web is not planned any time soon (contribution are welcome 🤝)
 - [Kotlin coroutines](https://kotlinlang.org/docs/reference/coroutines/coroutines-guide.html)
 - [Ktor client](https://ktor.io/) (+ [Kotlinx serialization](https://kotlinlang.org/docs/serialization.html))
+- [Ktor server](https://ktor.io/) for the [Google OAuth2](https://developers.google.com/identity/protocols/oauth2) sign-in redirect on desktop
 - [Room](https://developer.android.com/training/data-storage/room) for local persistence
 - [Koin](https://insert-koin.io/) for dependency injection
 - [Material Design 3 Components](https://developer.android.com/develop/ui/compose/designsystems/material3)
 - [Jetpack Compose](https://developer.android.com/jetpack/compose), [Multiplatform (aka CMP)](https://www.jetbrains.com/compose-multiplatform/)
 - Kinda follows [Google architecture guidelines](https://developer.android.com/topic/architecture)
 - [Coil](https://coil-kt.github.io/coil/)
+- [Lucide Icons](https://lucide.dev/icons/) for Compose
 - [GitHub Actions](https://docs.github.com/en/actions) for CI
   - build Android & Desktop apps
   - run tests
