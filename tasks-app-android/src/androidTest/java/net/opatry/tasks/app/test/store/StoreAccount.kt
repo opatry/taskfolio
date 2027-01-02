@@ -27,8 +27,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
 import net.opatry.google.tasks.TaskListsApi
 import net.opatry.google.tasks.TasksApi
-import net.opatry.tasks.CredentialsStorage
-import net.opatry.tasks.TokenCache
+import net.opatry.tasks.data.AccountConnector
 import net.opatry.tasks.data.TaskRepository
 import net.opatry.tasks.data.TaskSynchronizer
 import net.opatry.tasks.data.UserDao
@@ -42,11 +41,6 @@ import java.lang.reflect.Proxy
 
 private const val AVATAR_ASSET = "store/avatar.png"
 
-private object SignedInCredentials : CredentialsStorage {
-    override suspend fun load() = TokenCache(accessToken = "store-capture")
-    override suspend fun store(tokenCache: TokenCache) = Unit
-}
-
 /** Fails every call, as without network: the app then keeps its local data, and shows no error. */
 private inline fun <reified T : Any> unreachable(): T = T::class.java.cast(
     Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, _ ->
@@ -54,14 +48,20 @@ private inline fun <reified T : Any> unreachable(): T = T::class.java.cast(
     }
 )!!
 
-/** Signs in the account of the store listing, without Google: no request leaves the device. */
-internal fun signInStoreAccount() {
+private object StoreAccountConnector : AccountConnector {
+    override suspend fun isIdentificationNeeded() = false
+    override suspend fun identifyAccount() = true
+    override suspend fun isConnected(accountId: Long) = true
+    override fun getTaskListsApi(accountId: Long) = unreachable<TaskListsApi>()
+    override fun getTasksApi(accountId: Long) = unreachable<TasksApi>()
+}
+
+/** Signs in the account of the store listing, without Google: no request leaves the device. Returns its id. */
+internal fun signInStoreAccount(): Long {
     loadKoinModules(
         module {
-            single<CredentialsStorage> { SignedInCredentials }
-            single<TaskListsApi> { unreachable() }
-            single<TasksApi> { unreachable() }
-            // already created with the real APIs when the app started
+            single<AccountConnector> { StoreAccountConnector }
+            // already created with the real one when the app started
             singleOf(::TaskSynchronizer)
             singleOf(::TaskRepository)
         }
@@ -72,7 +72,7 @@ internal fun signInStoreAccount() {
     instrumentation.context.assets.open(AVATAR_ASSET).use { input ->
         avatar.outputStream().use(input::copyTo)
     }
-    runBlocking {
+    return runBlocking {
         KoinPlatform.getKoin().get<UserDao>().setSignedInUser(
             UserEntity(
                 remoteId = "store-capture",

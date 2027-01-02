@@ -24,22 +24,19 @@ package net.opatry.tasks.app.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import io.ktor.client.plugins.ResponseException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import net.opatry.google.auth.GoogleAuthenticator
-import net.opatry.google.profile.UserInfoApi
-import net.opatry.google.profile.model.UserInfo
 import net.opatry.logging.Logger
-import net.opatry.tasks.CredentialsStorage
 import net.opatry.tasks.NowProvider
 import net.opatry.tasks.TokenCache
+import net.opatry.tasks.app.auth.AccountCredentialsStorage
 import net.opatry.tasks.app.auth.SignInExpiration
+import net.opatry.tasks.data.AccountConnector
 import net.opatry.tasks.data.TaskRepository
 import net.opatry.tasks.data.UserDao
-import net.opatry.tasks.data.entity.UserEntity
 import kotlin.time.Duration.Companion.seconds
 
 
@@ -54,21 +51,11 @@ sealed interface UserState {
     data object Unsigned : UserState
 }
 
-private fun UserInfo.asUserEntity(isSignedIn: Boolean): UserEntity {
-    return UserEntity(
-        remoteId = id,
-        name = name,
-        email = email,
-        avatarUrl = picture,
-        isSignedIn = isSignedIn,
-    )
-}
-
 class UserViewModel(
     private val logger: Logger,
     private val userDao: UserDao,
-    private val credentialsStorage: CredentialsStorage,
-    private val userInfoApi: UserInfoApi,
+    private val credentialsStorage: AccountCredentialsStorage,
+    private val accountConnector: AccountConnector,
     private val nowProvider: NowProvider,
     private val taskRepository: TaskRepository,
     private val signInExpiration: SignInExpiration,
@@ -84,34 +71,28 @@ class UserViewModel(
     init {
         viewModelScope.launch {
             // the account is remembered, unsent changes must not go to another one at next sign in
-            signInExpiration.events.collect {
+            signInExpiration.events.collect { accountId ->
                 logger.logInfo("Sign in expired")
-                _state.value = UserState.Unsigned
+                if (accountId == null || accountId == userDao.getActiveUser()?.id) {
+                    _state.value = UserState.Unsigned
+                }
+            }
+        }
+        viewModelScope.launch {
+            taskRepository.accountIdentifications.collect {
+                _state.value = getSignedInState() ?: UserState.Unsigned
             }
         }
     }
 
-    private suspend fun hasCredentials(): Boolean =
-        credentialsStorage.load()?.let { !it.accessToken.isNullOrEmpty() || !it.refreshToken.isNullOrEmpty() } == true
-
-    private suspend fun fetchUserInfo(): UserInfo? {
-        return try {
-            userInfoApi.getUserInfo()
-        } catch (e: ResponseException) {
-            // don't assume we can read response accurately (see https://github.com/opatry/taskfolio/issues/262)
-            // API is poorly documented and 401 & 400 do not return the same data for sure
-            logger.logError("Web Service error while fetching user info", e)
-            null
-        } catch (e: Exception) {
-            // most likely no network
-            logger.logError("Error while fetching user info", e)
-            null
-        }
-    }
+    /** @return `null` when user isn't signed in, or has to sign in again. */
+    private suspend fun getSignedInState(): UserState.SignedIn? = userDao.getCurrentUser()
+        ?.takeIf { it.remoteId != null && accountConnector.isConnected(it.id) }
+        ?.let { UserState.SignedIn(it.name, it.email, it.avatarUrl) }
 
     fun skipSignIn() {
         viewModelScope.launch {
-            userDao.insert(UserEntity(remoteId = null, name = "", isSignedIn = false))
+            userDao.addLocalUser()
             _state.value = UserState.Unsigned
         }
     }
@@ -119,52 +100,50 @@ class UserViewModel(
     fun signIn(token: GoogleAuthenticator.OAuthToken) {
         val t0 = nowProvider.now()
         viewModelScope.launch {
-            var userInfo: UserInfo? = null
+            var isIdentified = false
             taskRepository.changeAccount {
-                credentialsStorage.storeForNewSignIn(
+                credentialsStorage.unidentified.store(
                     TokenCache(
                         token.accessToken,
                         token.refreshToken,
                         (t0 + token.expiresIn.seconds).toEpochMilliseconds()
                     )
                 )
-                userInfo = fetchUserInfo()
-                val previousUserId = userDao.getCurrentUser()?.remoteId
-                // never send changes made with an account to another one
-                previousUserId != null && userInfo?.let { it.id != previousUserId } == true
+                isIdentified = accountConnector.identifyAccount()
+                // each account keeps its own changes
+                false
             }
 
-            logger.logInfo(if (userInfo != null) "Signed in" else "Signed in without user info")
-            _state.value = userInfo?.let {
-                val userEntity = it.asUserEntity(isSignedIn = true)
-                credentialsStorage.assignTo(userDao.setSignedInUser(userEntity))
-                UserState.SignedIn(userEntity.name, userEntity.email, userEntity.avatarUrl)
-            } ?: UserState.Unsigned
+            logger.logInfo(if (isIdentified) "Signed in" else "Signed in without user info")
+            _state.value = (if (isIdentified) getSignedInState() else null) ?: UserState.Unsigned
         }
     }
 
     fun signOut() {
         viewModelScope.launch {
             taskRepository.changeAccount {
-                credentialsStorage.store(TokenCache())
+                credentialsStorage.unidentified.store(TokenCache())
+                userDao.getActiveUser()?.let { user ->
+                    credentialsStorage.ofAccount(user.id).store(TokenCache())
+                    userDao.clearSignedInStatus(user.id)
+                }
                 // never send changes made with an account to another one
                 true
             }
 
             logger.logInfo("Signed out")
-            userDao.clearAllSignedInStatus()
             _state.value = UserState.Unsigned
         }
     }
 
     fun refreshUserState() {
         viewModelScope.launch {
-            val currentUser = userDao.getCurrentUser()
             _state.value = when {
-                currentUser == null -> UserState.Newcomer
-                currentUser.remoteId == null || !hasCredentials() -> UserState.Unsigned
-                else -> UserState.SignedIn(currentUser.name, currentUser.email, currentUser.avatarUrl)
+                userDao.getCurrentUser() == null -> UserState.Newcomer
+                else -> getSignedInState() ?: UserState.Unsigned
             }
+            // the state is updated again if it succeeds
+            taskRepository.identifyAccount()
         }
     }
 }

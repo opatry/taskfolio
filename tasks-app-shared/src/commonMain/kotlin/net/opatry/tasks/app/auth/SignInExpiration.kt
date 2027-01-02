@@ -25,12 +25,15 @@ package net.opatry.tasks.app.auth
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 
-/** Tells when Google doesn't accept stored credentials anymore (access revoked for instance), the user has to sign in again. */
+/**
+ * Tells when Google doesn't accept the credentials of an account anymore (access revoked for instance), the user has to
+ * sign in again. It's identified by the local id of its user, `null` when it's still unknown.
+ */
 class SignInExpiration {
-    private val _events = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val _events = MutableSharedFlow<Long?>(extraBufferCapacity = 1)
     val events = _events.asSharedFlow()
 
-    fun notifyExpired() {
-        _events.tryEmit(Unit)
+    fun notifyExpired(accountId: Long?) {
+        _events.tryEmit(accountId)
     }
 }

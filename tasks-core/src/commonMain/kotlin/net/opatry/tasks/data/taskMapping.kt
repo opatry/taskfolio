@@ -27,9 +27,10 @@ import net.opatry.google.tasks.model.TaskList
 import net.opatry.tasks.data.entity.TaskEntity
 import net.opatry.tasks.data.entity.TaskListEntity
 
-internal fun TaskList.asTaskListEntity(localId: Long?, sorting: TaskListEntity.Sorting): TaskListEntity {
+internal fun TaskList.asTaskListEntity(accountId: Long, localId: Long?, sorting: TaskListEntity.Sorting): TaskListEntity {
     return TaskListEntity(
         id = localId ?: 0,
+        accountId = accountId,
         remoteId = id,
         etag = etag,
         title = title,

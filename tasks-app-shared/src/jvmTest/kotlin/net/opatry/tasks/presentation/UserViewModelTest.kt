@@ -22,21 +22,25 @@
 
 package net.opatry.tasks.presentation
 
-import io.ktor.client.plugins.ResponseException
+import kotlin.test.assertEquals
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import net.opatry.google.auth.GoogleAuthenticator
-import net.opatry.google.profile.UserInfoApi
-import net.opatry.google.profile.model.UserInfo
 import net.opatry.logging.Logger
 import net.opatry.tasks.CredentialsStorage
 import net.opatry.tasks.NowProvider
 import net.opatry.tasks.TokenCache
+import net.opatry.tasks.app.auth.AccountCredentialsStorage
 import net.opatry.tasks.app.auth.SignInExpiration
 import net.opatry.tasks.app.presentation.UserState
 import net.opatry.tasks.app.presentation.UserViewModel
+import net.opatry.tasks.data.AccountConnector
 import net.opatry.tasks.data.TaskRepository
 import net.opatry.tasks.data.UserDao
 import net.opatry.tasks.data.entity.UserEntity
@@ -47,19 +51,14 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.BDDMockito.given
 import org.mockito.BDDMockito.then
-import org.mockito.InjectMocks
 import org.mockito.Mock
 import org.mockito.Mockito.lenient
-import org.mockito.Mockito.mock
-import org.mockito.Mockito.verify
-import org.mockito.Spy
 import org.mockito.junit.MockitoJUnitRunner
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doSuspendableAnswer
-import kotlin.test.assertEquals
-import kotlin.time.Duration.Companion.seconds
-import kotlin.time.Instant
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
 
 private const val LOCAL_USER_ID = 42L
 
@@ -73,10 +72,16 @@ class UserViewModelTest {
     private lateinit var userDao: UserDao
 
     @Mock
-    private lateinit var credentialsStorage: CredentialsStorage
+    private lateinit var credentialsStorage: AccountCredentialsStorage
 
     @Mock
-    private lateinit var userInfoApi: UserInfoApi
+    private lateinit var unidentifiedCredentials: CredentialsStorage
+
+    @Mock
+    private lateinit var accountCredentials: CredentialsStorage
+
+    @Mock
+    private lateinit var accountConnector: AccountConnector
 
     @Mock
     private lateinit var nowProvider: NowProvider
@@ -87,11 +92,11 @@ class UserViewModelTest {
     @Mock
     private lateinit var taskRepository: TaskRepository
 
-    @Spy
-    private var signInExpiration = SignInExpiration()
+    private val signInExpiration = SignInExpiration()
 
-    @InjectMocks
     private lateinit var viewModel: UserViewModel
+
+    private val accountIdentifications = MutableSharedFlow<Unit>()
 
     /** `null` when account wasn't changed. */
     private var areUnsentChangesDiscarded: Boolean? = null
@@ -102,172 +107,107 @@ class UserViewModelTest {
         lenient().`when`(runBlocking { taskRepository.changeAccount(any()) }).doSuspendableAnswer {
             areUnsentChangesDiscarded = it.getArgument<suspend () -> Boolean>(0).invoke()
         }
-        lenient().`when`(runBlocking { userDao.setSignedInUser(any()) }).thenReturn(LOCAL_USER_ID)
+        given(taskRepository.accountIdentifications).willReturn(accountIdentifications)
+        lenient().`when`(credentialsStorage.unidentified).thenReturn(unidentifiedCredentials)
+        lenient().`when`(credentialsStorage.ofAccount(LOCAL_USER_ID)).thenReturn(accountCredentials)
+        viewModel = UserViewModel(
+            logger,
+            userDao,
+            credentialsStorage,
+            accountConnector,
+            nowProvider,
+            taskRepository,
+            signInExpiration,
+        )
+    }
+
+    private suspend fun givenCurrentUser(remoteId: String?, isConnected: Boolean = true) {
+        given(userDao.getCurrentUser()).willReturn(
+            UserEntity(id = LOCAL_USER_ID, remoteId = remoteId, name = "name", email = "email", avatarUrl = "avatarUrl")
+        )
+        lenient().`when`(accountConnector.isConnected(LOCAL_USER_ID)).thenReturn(isConnected)
+    }
+
+    private fun signIn() {
+        given(nowProvider.now()).willReturn(Instant.fromEpochMilliseconds(42L))
+        viewModel.signIn(
+            GoogleAuthenticator.OAuthToken(
+                accessToken = "accessToken",
+                expiresIn = 10L,
+                idToken = "idToken",
+                refreshToken = "refreshToken",
+                scope = "scope",
+                tokenType = GoogleAuthenticator.OAuthToken.TokenType.Bearer,
+            )
+        )
     }
 
     @Test
-    fun `skipSignIn updates state to Unsigned and inserts unsigned user`() = runTest {
+    fun `skipSignIn updates state to Unsigned and adds the local user`() = runTest {
         viewModel.skipSignIn()
         advanceUntilIdle()
 
-        then(userDao).should().insert(
-            UserEntity(
-                remoteId = null,
-                name = "",
-                isSignedIn = false,
-            )
-        )
+        then(userDao).should().addLocalUser()
         assertEquals(UserState.Unsigned, viewModel.state.value)
     }
 
     @Test
-    fun `signIn stores token and updates state on successful user info fetch`() = runTest {
-        given(nowProvider.now())
-            .willReturn(Instant.fromEpochMilliseconds(42L))
-        given(userInfoApi.getUserInfo()).willReturn(
-            UserInfo(
-                id = "remoteId",
-                name = "name",
-                email = "email",
-                picture = "avatarUrl",
-            )
-        )
+    fun `signIn stores token before identifying the account then updates state`() = runTest {
+        given(accountConnector.identifyAccount()).willReturn(true)
+        givenCurrentUser("remoteId")
 
-        viewModel.signIn(
-            GoogleAuthenticator.OAuthToken(
-                accessToken = "accessToken",
-                expiresIn = 10L,
-                idToken = "idToken",
-                refreshToken = "refreshToken",
-                scope = "scope",
-                tokenType = GoogleAuthenticator.OAuthToken.TokenType.Bearer,
-            )
-        )
+        signIn()
         advanceUntilIdle()
 
-        then(credentialsStorage).should().storeForNewSignIn(
-            TokenCache(
-                accessToken = "accessToken",
-                refreshToken = "refreshToken",
-                expirationTimeMillis = 42L + 10L.seconds.inWholeMilliseconds,
+        inOrder(unidentifiedCredentials, accountConnector) {
+            verify(unidentifiedCredentials).store(
+                TokenCache(
+                    accessToken = "accessToken",
+                    refreshToken = "refreshToken",
+                    expirationTimeMillis = 42L + 10L.seconds.inWholeMilliseconds,
+                )
             )
-        )
-        then(userDao).should().setSignedInUser(
-            UserEntity(
-                remoteId = "remoteId",
-                name = "name",
-                email = "email",
-                avatarUrl = "avatarUrl",
-                isSignedIn = true,
-            )
-        )
-        then(credentialsStorage).should().assignTo(LOCAL_USER_ID)
-        assertEquals(
-            UserState.SignedIn(
-                name = "name",
-                email = "email",
-                avatarUrl = "avatarUrl",
-            ),
-            viewModel.state.value
-        )
+            verify(accountConnector).identifyAccount()
+        }
+        assertEquals(UserState.SignedIn("name", "email", "avatarUrl"), viewModel.state.value)
+        assertEquals(false, areUnsentChangesDiscarded)
     }
 
     @Test
-    fun `signIn stores token but updates state to Unsigned on failed user info fetch`() = runTest {
-        given(nowProvider.now())
-            .willReturn(Instant.fromEpochMilliseconds(42L))
-        given(userInfoApi.getUserInfo()).willThrow(RuntimeException("Network error"))
+    fun `signIn updates state to Unsigned when the account can't be identified`() = runTest {
+        given(accountConnector.identifyAccount()).willReturn(false)
 
-        viewModel.signIn(
-            GoogleAuthenticator.OAuthToken(
-                accessToken = "accessToken",
-                expiresIn = 10L,
-                idToken = "idToken",
-                refreshToken = "refreshToken",
-                scope = "scope",
-                tokenType = GoogleAuthenticator.OAuthToken.TokenType.Bearer,
-            )
-        )
+        signIn()
         advanceUntilIdle()
 
-        then(credentialsStorage).should().storeForNewSignIn(
-            TokenCache(
-                accessToken = "accessToken",
-                refreshToken = "refreshToken",
-                expirationTimeMillis = 42L + 10L.seconds.inWholeMilliseconds,
-            )
-        )
+        verify(unidentifiedCredentials).store(any())
         assertEquals(UserState.Unsigned, viewModel.state.value)
     }
 
     @Test
-    fun `signIn stores token but updates state to Unsigned on WS failure when fetching user info`() = runTest {
-        given(nowProvider.now())
-            .willReturn(Instant.fromEpochMilliseconds(42L))
-        val exception = mock<ResponseException>()
-        given(userInfoApi.getUserInfo()).willThrow(exception)
-
-        viewModel.signIn(
-            GoogleAuthenticator.OAuthToken(
-                accessToken = "accessToken",
-                expiresIn = 10L,
-                idToken = "idToken",
-                refreshToken = "refreshToken",
-                scope = "scope",
-                tokenType = GoogleAuthenticator.OAuthToken.TokenType.Bearer,
-            )
-        )
+    fun `user is signed in once the account is finally identified`() = runTest {
+        given(accountConnector.identifyAccount()).willReturn(false)
+        signIn()
         advanceUntilIdle()
 
-        verify(credentialsStorage).storeForNewSignIn(
-            TokenCache(
-                accessToken = "accessToken",
-                refreshToken = "refreshToken",
-                expirationTimeMillis = 42L + 10L.seconds.inWholeMilliseconds,
-            )
-        )
-        verify(logger).logError("Web Service error while fetching user info", exception)
-        assertEquals(UserState.Unsigned, viewModel.state.value)
+        givenCurrentUser("remoteId")
+        accountIdentifications.emit(Unit)
+        advanceUntilIdle()
+
+        assertEquals(UserState.SignedIn("name", "email", "avatarUrl"), viewModel.state.value)
     }
 
     @Test
-    fun `signIn stores token but updates state to Unsigned on unknown failure when fetching user info`() = runTest {
-        given(nowProvider.now())
-            .willReturn(Instant.fromEpochMilliseconds(42L))
-        val exception = mock<RuntimeException>()
-        given(userInfoApi.getUserInfo()).willThrow(exception)
+    fun `signOut clears token and signed in status of the active account and updates state to Unsigned`() = runTest {
+        given(userDao.getActiveUser()).willReturn(UserEntity(id = LOCAL_USER_ID, remoteId = "remoteId", name = "name"))
 
-        viewModel.signIn(
-            GoogleAuthenticator.OAuthToken(
-                accessToken = "accessToken",
-                expiresIn = 10L,
-                idToken = "idToken",
-                refreshToken = "refreshToken",
-                scope = "scope",
-                tokenType = GoogleAuthenticator.OAuthToken.TokenType.Bearer,
-            )
-        )
-        advanceUntilIdle()
-
-        verify(credentialsStorage).storeForNewSignIn(
-            TokenCache(
-                accessToken = "accessToken",
-                refreshToken = "refreshToken",
-                expirationTimeMillis = 42L + 10L.seconds.inWholeMilliseconds,
-            )
-        )
-        verify(logger).logError("Error while fetching user info", exception)
-        assertEquals(UserState.Unsigned, viewModel.state.value)
-    }
-
-    @Test
-    fun `signOut clears token clears signed in status and updates state to Unsigned`() = runTest {
         viewModel.signOut()
         advanceUntilIdle()
 
-        verify(credentialsStorage).store(TokenCache())
+        verify(unidentifiedCredentials).store(TokenCache())
+        verify(accountCredentials).store(TokenCache())
+        verify(userDao).clearSignedInStatus(LOCAL_USER_ID)
         assertEquals(true, areUnsentChangesDiscarded)
-        verify(userDao).clearAllSignedInStatus()
         assertEquals(UserState.Unsigned, viewModel.state.value)
     }
 
@@ -282,13 +222,16 @@ class UserViewModelTest {
     }
 
     @Test
+    fun `refreshUserState identifies the account when it couldn't be before`() = runTest {
+        viewModel.refreshUserState()
+        advanceUntilIdle()
+
+        then(taskRepository).should().identifyAccount()
+    }
+
+    @Test
     fun `refreshUserState updates state to Unsigned when current user has no remote ID`() = runTest {
-        given(userDao.getCurrentUser()).willReturn(
-            UserEntity(
-                remoteId = null,
-                name = "name",
-            )
-        )
+        givenCurrentUser(remoteId = null)
 
         viewModel.refreshUserState()
         advanceUntilIdle()
@@ -298,84 +241,47 @@ class UserViewModelTest {
 
     @Test
     fun `refreshUserState updates state to SignedIn when current user has a remote ID`() = runTest {
-        given(credentialsStorage.load()).willReturn(TokenCache("accessToken", "refreshToken"))
-        given(userDao.getCurrentUser()).willReturn(
-            UserEntity(
-                remoteId = "remoteId",
-                name = "name",
-            )
-        )
+        givenCurrentUser("remoteId")
 
         viewModel.refreshUserState()
         advanceUntilIdle()
 
-        assertEquals(UserState.SignedIn("name"), viewModel.state.value)
+        assertEquals(UserState.SignedIn("name", "email", "avatarUrl"), viewModel.state.value)
     }
 
     @Test
     fun `refreshUserState updates state to Unsigned when credentials were refused`() = runTest {
-        given(credentialsStorage.load()).willReturn(TokenCache())
-        given(userDao.getCurrentUser()).willReturn(UserEntity(remoteId = "remoteId", name = "name"))
+        givenCurrentUser("remoteId", isConnected = false)
 
         viewModel.refreshUserState()
         advanceUntilIdle()
 
         assertEquals(UserState.Unsigned, viewModel.state.value)
+    }
+
+    private suspend fun TestScope.expire(accountId: Long?) {
+        givenCurrentUser("remoteId")
+        lenient().`when`(userDao.getActiveUser()).thenReturn(UserEntity(id = LOCAL_USER_ID, remoteId = "remoteId", name = "name"))
+        viewModel.refreshUserState()
+        advanceUntilIdle()
+
+        signInExpiration.notifyExpired(accountId)
+        advanceUntilIdle()
     }
 
     @Test
     fun `user is Unsigned once credentials are refused but the account is remembered`() = runTest {
-        given(credentialsStorage.load()).willReturn(TokenCache("accessToken", "refreshToken"))
-        given(userDao.getCurrentUser()).willReturn(UserEntity(remoteId = "remoteId", name = "name"))
-        viewModel.refreshUserState()
-        advanceUntilIdle()
-
-        signInExpiration.notifyExpired()
-        advanceUntilIdle()
+        expire(LOCAL_USER_ID)
 
         assertEquals(UserState.Unsigned, viewModel.state.value)
         // needed to not send its changes to another account
-        then(userDao).should(never()).clearAllSignedInStatus()
-    }
-
-    private suspend fun signInAfter(previousUserId: String?) {
-        given(nowProvider.now()).willReturn(Instant.fromEpochSeconds(0))
-        given(userDao.getCurrentUser()).willReturn(previousUserId?.let { UserEntity(remoteId = it, name = "name") })
-        given(userInfoApi.getUserInfo()).willReturn(UserInfo(id = "id", name = "name"))
-
-        viewModel.signIn(
-            GoogleAuthenticator.OAuthToken(
-                accessToken = "accessToken",
-                expiresIn = 10L,
-                idToken = "idToken",
-                refreshToken = "refreshToken",
-                scope = "scope",
-                tokenType = GoogleAuthenticator.OAuthToken.TokenType.Bearer,
-            )
-        )
+        then(userDao).should(never()).clearSignedInStatus(any())
     }
 
     @Test
-    fun `signIn with another account discards unsent changes`() = runTest {
-        signInAfter(previousUserId = "otherId")
-        advanceUntilIdle()
+    fun `user stays signed in when credentials of another account are refused`() = runTest {
+        expire(LOCAL_USER_ID + 1)
 
-        assertEquals(true, areUnsentChangesDiscarded)
-    }
-
-    @Test
-    fun `signIn again with the same account keeps unsent changes`() = runTest {
-        signInAfter(previousUserId = "id")
-        advanceUntilIdle()
-
-        assertEquals(false, areUnsentChangesDiscarded)
-    }
-
-    @Test
-    fun `signIn for the first time keeps unsent changes`() = runTest {
-        signInAfter(previousUserId = null)
-        advanceUntilIdle()
-
-        assertEquals(false, areUnsentChangesDiscarded)
+        assertEquals(UserState.SignedIn("name", "email", "avatarUrl"), viewModel.state.value)
     }
 }

@@ -25,14 +25,12 @@ package net.opatry.tasks.app.di
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.HttpClientEngine
-import net.opatry.google.profile.UserInfoApi
-import net.opatry.google.tasks.TaskListsApi
-import net.opatry.google.tasks.TasksApi
 import net.opatry.logging.Logger
 import net.opatry.logging.PrintLogger
-import net.opatry.tasks.CredentialsStorage
 import net.opatry.tasks.NowProvider
 import net.opatry.tasks.app.auth.AccountCredentialsStorage
+import net.opatry.tasks.app.auth.GoogleAccountConnector
+import net.opatry.tasks.app.auth.GoogleHttpClientFactory
 import net.opatry.tasks.app.auth.LegacyCredentialsFile
 import net.opatry.tasks.app.auth.SecretStore
 import net.opatry.tasks.app.presentation.TaskListsViewModel
@@ -79,7 +77,7 @@ class DesktopDITest {
                 definition<HttpClient>(HttpClientEngine::class, HttpClientConfig::class),
                 definition<TaskListsViewModel>(Duration::class),
                 definition<File>(URI::class),
-                definition<UserViewModel>(UserDao::class, CredentialsStorage::class, UserInfoApi::class),
+                definition<UserViewModel>(UserDao::class),
             )
         )
     }
@@ -126,22 +124,22 @@ class DesktopDITest {
         tasksAppModule.verify(
             injections = injectedParameters(
                 definition<AccountCredentialsStorage>(SecretStore::class, LegacyCredentialsFile::class, UserDao::class, Logger::class),
+                definition<GoogleAccountConnector>(Logger::class, UserDao::class, GoogleHttpClientFactory::class),
                 definition<PendingChangeRecorder>(TaskListDao::class, TaskDao::class, PendingChangeDao::class),
                 definition<ThemeViewModel>(ThemeModeStorage::class),
                 definition<LanguageViewModel>(AppLanguageRepository::class),
-                definition<TaskRepository>(TaskListDao::class, TaskDao::class, TransactionRunner::class, NowProvider::class),
+                definition<TaskRepository>(UserDao::class, TaskListDao::class, TaskDao::class, TransactionRunner::class, NowProvider::class),
                 definition<TaskSynchronizer>(
                     Logger::class,
+                    UserDao::class,
                     TaskListDao::class,
                     TaskDao::class,
                     PendingChangeDao::class,
                     TransactionRunner::class,
-                    TaskListsApi::class,
-                    TasksApi::class,
                     NowProvider::class,
                 ),
                 definition<TaskListsViewModel>(Duration::class, Logger::class),
-                definition<UserViewModel>(Logger::class, UserDao::class, CredentialsStorage::class, UserInfoApi::class, NowProvider::class),
+                definition<UserViewModel>(Logger::class, UserDao::class, NowProvider::class),
             )
         )
     }

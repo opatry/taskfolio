@@ -229,7 +229,7 @@ internal enum class StoreContent(val locale: String, val taskLists: List<StoreTa
 
 /** Writes straight to the local database: nothing goes through the network. Returns the id of each list. */
 @OptIn(ExperimentalTime::class)
-internal suspend fun StoreContent.insertInto(taskListDao: TaskListDao, taskDao: TaskDao): Map<StoreList, Long> {
+internal suspend fun StoreContent.insertInto(accountId: Long, taskListDao: TaskListDao, taskDao: TaskDao): Map<StoreList, Long> {
     val now = Clock.System.now()
     // the app compares due dates with the UTC day
     val today = Clock.System.todayIn(TimeZone.UTC)
@@ -254,7 +254,7 @@ internal suspend fun StoreContent.insertInto(taskListDao: TaskListDao, taskDao: 
 
     return taskLists.associate { taskList ->
         val listId = taskListDao.insert(
-            TaskListEntity(title = taskList.title, lastUpdateDate = now, sorting = taskList.sorting)
+            TaskListEntity(accountId = accountId, title = taskList.title, lastUpdateDate = now, sorting = taskList.sorting)
         )
         taskList.tasks.forEachIndexed { index, task -> insertTask(listId, null, index, task) }
         taskList.key to listId

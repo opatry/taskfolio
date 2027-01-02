@@ -27,7 +27,12 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
-
+/**
+ * A Google account, or the local one used without signing in, which has no [remoteId].
+ *
+ * @property isSignedIn Until user signs out, even if Google doesn't accept its credentials anymore.
+ * @property isActive Whose task lists are shown. There is at most one, which might be signed out.
+ */
 @Entity(
     tableName = "user",
     indices = [Index(value = ["remote_id"], unique = true)],
@@ -46,4 +51,6 @@ data class UserEntity(
     val avatarUrl: String? = null,
     @ColumnInfo(name = "is_signed_in")
     val isSignedIn: Boolean = false,
+    @ColumnInfo(name = "is_active", defaultValue = "0")
+    val isActive: Boolean = false,
 )

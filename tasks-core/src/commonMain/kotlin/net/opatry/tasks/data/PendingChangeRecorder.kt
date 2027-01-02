@@ -53,15 +53,15 @@ class PendingChangeRecorder(
     }
 
     suspend fun recordTaskCreation(task: TaskEntity, date: Instant) {
-        pendingChangeDao.insert(
-            task.change(Type.CreateTask, date).copy(
+        task.recordChange(Type.CreateTask, date) {
+            copy(
                 parentTaskLocalId = task.parentTaskLocalId,
                 parentTaskRemoteId = task.parentTaskLocalId?.let { taskDao.getById(it) }?.remoteId,
                 title = task.title,
                 notes = task.notes,
                 dueDate = task.dueDate,
             )
-        )
+        }
     }
 
     suspend fun recordTaskEdition(initialTask: TaskEntity, editedTask: TaskEntity, date: Instant) {
@@ -69,8 +69,8 @@ class PendingChangeRecorder(
                 && initialTask.notes == editedTask.notes
                 && initialTask.dueDate == editedTask.dueDate
         if (isUnchanged) return
-        pendingChangeDao.insert(
-            initialTask.change(Type.EditTask, date).copy(
+        initialTask.recordChange(Type.EditTask, date) {
+            copy(
                 title = editedTask.title,
                 notes = editedTask.notes,
                 dueDate = editedTask.dueDate,
@@ -78,11 +78,11 @@ class PendingChangeRecorder(
                 baseNotes = initialTask.notes,
                 baseDueDate = initialTask.dueDate,
             )
-        )
+        }
     }
 
     suspend fun recordTaskCompletion(task: TaskEntity, isCompleted: Boolean, date: Instant) {
-        pendingChangeDao.insert(task.change(Type.SetTaskCompletion, date).copy(isCompleted = isCompleted))
+        task.recordChange(Type.SetTaskCompletion, date) { copy(isCompleted = isCompleted) }
     }
 
     /** @param initialTask The task as it was before the move. */
@@ -93,8 +93,8 @@ class PendingChangeRecorder(
         destinationTaskList: TaskListEntity?,
         date: Instant,
     ) {
-        pendingChangeDao.insert(
-            initialTask.change(Type.MoveTask, date).copy(
+        initialTask.recordChange(Type.MoveTask, date) {
+            copy(
                 parentTaskLocalId = parentTask?.id,
                 parentTaskRemoteId = parentTask?.remoteId,
                 previousTaskLocalId = previousTask?.id,
@@ -102,24 +102,24 @@ class PendingChangeRecorder(
                 destinationTaskListLocalId = destinationTaskList?.id,
                 destinationTaskListRemoteId = destinationTaskList?.remoteId,
             )
-        )
+        }
     }
 
     suspend fun recordTaskDeletion(task: TaskEntity, date: Instant) {
-        pendingChangeDao.insert(task.change(Type.DeleteTask, date))
+        task.recordChange(Type.DeleteTask, date)
     }
 
     /** Records the creation of what only exists locally without being tracked, such as data prior to pending changes. */
-    suspend fun recordMissingCreations() {
-        val pendingCreations = pendingChangeDao.getAll()
+    suspend fun recordMissingCreations(accountId: Long) {
+        val pendingCreations = pendingChangeDao.getAll(accountId)
         val pendingTaskListIds = pendingCreations.filter { it.type == Type.CreateTaskList }.map { it.taskListLocalId }.toSet()
         val pendingTaskIds = pendingCreations.filter { it.type == Type.CreateTask }.map { it.taskLocalId }.toSet()
 
-        taskListDao.getLocalOnlyTaskLists()
+        taskListDao.getLocalOnlyTaskLists(accountId)
             .filterNot { it.id in pendingTaskListIds }
             .forEach { recordTaskListCreation(it, it.lastUpdateDate) }
 
-        val missingTasks = taskListDao.getAll()
+        val missingTasks = taskListDao.getAll(accountId)
             .flatMap { taskDao.getLocalOnlyTasks(it.id) }
             .filterNot { it.id in pendingTaskIds }
         val missingTaskIds = missingTasks.map(TaskEntity::id).toSet()
@@ -141,20 +141,23 @@ class PendingChangeRecorder(
     }
 
     private fun TaskListEntity.change(type: Type, date: Instant) = PendingChangeEntity(
+        accountId = accountId,
         type = type,
         date = date,
         taskListLocalId = id,
         taskListRemoteId = remoteId,
     )
 
-    private suspend fun TaskEntity.change(type: Type, date: Instant) = PendingChangeEntity(
-        type = type,
-        date = date,
-        taskListLocalId = parentListLocalId,
-        taskListRemoteId = taskListDao.getById(parentListLocalId)?.remoteId,
-        taskLocalId = id,
-        taskRemoteId = remoteId,
-    )
+    /** Keeps track of nothing when the task list doesn't exist anymore, there is no way to tell Google Tasks about the task. */
+    private suspend fun TaskEntity.recordChange(
+        type: Type,
+        date: Instant,
+        complete: suspend PendingChangeEntity.() -> PendingChangeEntity = { this },
+    ) {
+        val taskList = taskListDao.getById(parentListLocalId) ?: return
+        val change = taskList.change(type, date).copy(taskLocalId = id, taskRemoteId = remoteId)
+        pendingChangeDao.insert(change.complete())
+    }
 }
 
 /** Changes which don't need to be sent because the task is deleted afterward. */

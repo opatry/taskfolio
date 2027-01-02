@@ -34,7 +34,7 @@ import net.opatry.tasks.data.UserDao
 
 private const val UNIDENTIFIED_ACCOUNT = "unidentified"
 
-private val TokenCache.isEmpty: Boolean
+internal val TokenCache.isEmpty: Boolean
     get() = accessToken.isNullOrEmpty() && refreshToken.isNullOrEmpty()
 
 /** Stores credentials of each account on their own. */
@@ -43,37 +43,36 @@ class AccountCredentialsStorage(
     private val legacyFile: LegacyCredentialsFile,
     private val userDao: UserDao,
     private val logger: Logger,
-) : CredentialsStorage {
+) {
     private val mutex = Mutex()
     private var isLegacyFileHandled = false
 
-    override suspend fun load(): TokenCache? = withStore {
-        // it's the latest sign in
-        read(UNIDENTIFIED_ACCOUNT) ?: getSignedInAccount()?.let { read(it) }
-    }
+    /** Credentials of the latest sign in, until [assignUnidentifiedTo] tells whose they are. */
+    val unidentified: CredentialsStorage = SingleAccountStorage(UNIDENTIFIED_ACCOUNT)
 
-    override suspend fun store(tokenCache: TokenCache) = withStore {
-        val signedInAccount = getSignedInAccount()
-        if (tokenCache.isEmpty) {
-            secretStore.delete(UNIDENTIFIED_ACCOUNT)
-            signedInAccount?.let { secretStore.delete(it) }
-            // in case it couldn't be moved
-            legacyFile.delete()
-        } else {
-            val isUnidentified = signedInAccount == null || read(UNIDENTIFIED_ACCOUNT) != null
-            write(if (isUnidentified) UNIDENTIFIED_ACCOUNT else signedInAccount, tokenCache)
-        }
-    }
+    /** @param userId local id of the user. */
+    fun ofAccount(userId: Long): CredentialsStorage = SingleAccountStorage(userId.toString())
 
-    override suspend fun storeForNewSignIn(tokenCache: TokenCache) = withStore {
-        write(UNIDENTIFIED_ACCOUNT, tokenCache)
-    }
-
-    override suspend fun assignTo(userId: Long) = withStore {
+    /** Gives [unidentified] credentials to a user, in place of previous ones if any. */
+    suspend fun assignUnidentifiedTo(userId: Long) = withStore {
         val tokenCache = read(UNIDENTIFIED_ACCOUNT)
         if (tokenCache != null) {
             write(userId.toString(), tokenCache)
             secretStore.delete(UNIDENTIFIED_ACCOUNT)
+        }
+    }
+
+    private inner class SingleAccountStorage(private val account: String) : CredentialsStorage {
+        override suspend fun load(): TokenCache? = withStore { read(account) }
+
+        override suspend fun store(tokenCache: TokenCache) = withStore {
+            if (tokenCache.isEmpty) {
+                secretStore.delete(account)
+                // in case it couldn't be moved
+                legacyFile.delete()
+            } else {
+                write(account, tokenCache)
+            }
         }
     }
 

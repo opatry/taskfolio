@@ -74,7 +74,7 @@ internal fun runSyncTest(
     val app = account.connect()
     runDatabaseTest { db ->
         val logger = RecordingLogger()
-        val repository = createTaskRepository(db, app, clock, logger)
+        val repository = createTaskRepository(db, SingleAccountConnector(app), clock, logger)
         repository.sync()
         SyncTestScope(this, db, clock, logger, repository, app, OtherDevice(account.connect())).test()
     }
@@ -94,8 +94,10 @@ internal class SyncTestScope(
 
     /** Same database, but nothing left in memory. */
     fun restartApp() {
-        repository = createTaskRepository(database, app, clock, logger)
+        repository = createTaskRepository(database, SingleAccountConnector(app), clock, logger)
     }
+
+    suspend fun activeAccountId(): Long = checkNotNull(database.getUserDao().getActiveUser()).id
 
     suspend fun taskListId(title: String): Long =
         repository.getTaskLists().first().first { it.title == title }.id

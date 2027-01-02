@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import net.opatry.tasks.data.entity.TaskEntity
 import net.opatry.tasks.data.entity.TaskListEntity
+import net.opatry.tasks.data.entity.UserEntity
 import net.opatry.tasks.data.util.inMemoryTasksAppDatabaseBuilder
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -36,6 +37,9 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.time.Clock
 import kotlin.time.Instant
+
+private const val ACCOUNT_ID = 1L
+private const val OTHER_ACCOUNT_ID = 2L
 
 class TaskListDaoTest {
 
@@ -47,12 +51,14 @@ class TaskListDaoTest {
     private lateinit var taskDao: TaskDao
 
     @BeforeTest
-    fun createDb() {
+    fun createDb() = runTest {
         db = inMemoryTasksAppDatabaseBuilder()
             .setDriver(BundledSQLiteDriver())
             .build()
         taskListDao = db.getTaskListDao()
         taskDao = db.getTaskDao()
+        db.getUserDao().insert(UserEntity(id = ACCOUNT_ID, remoteId = "account", name = "account"))
+        db.getUserDao().insert(UserEntity(id = OTHER_ACCOUNT_ID, remoteId = "other", name = "other"))
     }
 
     @AfterTest
@@ -62,6 +68,7 @@ class TaskListDaoTest {
     fun when_insert_then_GetById_should_return_the_created_task_list() = runTest {
         val entity = TaskListEntity(
             id = 1L,
+            accountId = ACCOUNT_ID,
             title = "Test",
             lastUpdateDate = now,
         )
@@ -78,11 +85,13 @@ class TaskListDaoTest {
         val items = listOf(
             TaskListEntity(
                 id = 1L,
+                accountId = ACCOUNT_ID,
                 title = "One",
                 lastUpdateDate = now,
             ),
             TaskListEntity(
                 id = 2L,
+                accountId = ACCOUNT_ID,
                 title = "Two",
                 lastUpdateDate = now,
             )
@@ -90,7 +99,7 @@ class TaskListDaoTest {
 
         taskListDao.insertAll(items)
 
-        val result = taskListDao.getLocalOnlyTaskLists()
+        val result = taskListDao.getLocalOnlyTaskLists(ACCOUNT_ID)
         assertEquals(2, result.size)
         assertEquals("One", result[0].title)
         assertEquals("Two", result[1].title)
@@ -100,6 +109,7 @@ class TaskListDaoTest {
     fun when_upsert_with_updated_title_then_getById_should_return_updated_task_list() = runTest {
         val original = TaskListEntity(
             id = 1L,
+            accountId = ACCOUNT_ID,
             title = "Old",
             lastUpdateDate = now,
         )
@@ -116,6 +126,7 @@ class TaskListDaoTest {
     fun when_upsert_with_new_task_list_then_getById_should_return_created_task_list() = runTest {
         val entity = TaskListEntity(
             id = 1L,
+            accountId = ACCOUNT_ID,
             title = "List",
             lastUpdateDate = now,
         )
@@ -132,11 +143,13 @@ class TaskListDaoTest {
         val items = listOf(
             TaskListEntity(
                 id = 1L,
+                accountId = ACCOUNT_ID,
                 title = "One",
                 lastUpdateDate = now,
             ),
             TaskListEntity(
                 id = 2L,
+                accountId = ACCOUNT_ID,
                 title = "Two",
                 lastUpdateDate = now,
             )
@@ -148,7 +161,7 @@ class TaskListDaoTest {
         }
         taskListDao.upsertAll(updatedTasks)
 
-        val result = taskListDao.getLocalOnlyTaskLists()
+        val result = taskListDao.getLocalOnlyTaskLists(ACCOUNT_ID)
         assertEquals(2, result.size)
         assertEquals("One 2", result[0].title)
         assertEquals("Two 2", result[1].title)
@@ -158,6 +171,7 @@ class TaskListDaoTest {
     fun when_deleteTaskList_then_getById_should_return_null() = runTest {
         val entity = TaskListEntity(
             id = 1L,
+            accountId = ACCOUNT_ID,
             title = "ToDelete",
             lastUpdateDate = now,
         )
@@ -175,12 +189,14 @@ class TaskListDaoTest {
             listOf(
                 TaskListEntity(
                     id = 1L,
+                    accountId = ACCOUNT_ID,
                     remoteId = "valid1",
                     title = "Keep",
                     lastUpdateDate = now,
                 ),
                 TaskListEntity(
                     id = 2L,
+                    accountId = ACCOUNT_ID,
                     remoteId = "stale",
                     title = "Remove",
                     lastUpdateDate = now,
@@ -188,11 +204,11 @@ class TaskListDaoTest {
             )
         )
 
-        taskListDao.deleteStaleTaskLists(listOf("valid1"))
+        taskListDao.deleteStaleTaskLists(ACCOUNT_ID, listOf("valid1"))
 
-        val valid = taskListDao.getByRemoteId("valid1")
+        val valid = taskListDao.getByRemoteId(ACCOUNT_ID, "valid1")
         assertNotNull(valid)
-        val stale = taskListDao.getByRemoteId("stale")
+        val stale = taskListDao.getByRemoteId(ACCOUNT_ID, "stale")
         assertNull(stale)
     }
 
@@ -200,6 +216,7 @@ class TaskListDaoTest {
     fun when_sortTasksBy_DueDate_then_sorting_should_be_updated_to_DueDate() = runTest {
         val entity = TaskListEntity(
             id = 1L,
+            accountId = ACCOUNT_ID,
             title = "Sortable",
             lastUpdateDate = now,
             sorting = TaskListEntity.Sorting.UserDefined
@@ -217,6 +234,7 @@ class TaskListDaoTest {
     fun when_sortTasksBy_UserDefined_then_sorting_should_be_updated_to_UserDefined() = runTest {
         val entity = TaskListEntity(
             id = 1L,
+            accountId = ACCOUNT_ID,
             title = "Sortable",
             lastUpdateDate = now,
             sorting = TaskListEntity.Sorting.DueDate
@@ -234,12 +252,13 @@ class TaskListDaoTest {
     fun when_getAllAsFlow_then_should_emit_value_for_new_task_lists_when_collecting() = runTest {
         val entity = TaskListEntity(
             id = 1L,
+            accountId = ACCOUNT_ID,
             title = "List",
             lastUpdateDate = now,
         )
         taskListDao.insert(entity)
 
-        val result = taskListDao.getAllAsFlow().first()
+        val result = taskListDao.getAllAsFlow(ACCOUNT_ID).first()
         assertEquals(1, result.size)
         assertEquals("List", result[0].title)
     }
@@ -248,11 +267,13 @@ class TaskListDaoTest {
     fun when_getAllTaskListsWithTasksAsFlow_then_should_return_task_lists_with_tasks_in_order() = runTest {
         val taskList1 = TaskListEntity(
             id = 1L,
+            accountId = ACCOUNT_ID,
             title = "List 1",
             lastUpdateDate = now
         )
         val taskList2 = TaskListEntity(
             id = 2L,
+            accountId = ACCOUNT_ID,
             title = "List 2",
             lastUpdateDate = now
         )
@@ -273,7 +294,7 @@ class TaskListDaoTest {
         taskListDao.insertAll(listOf(taskList1, taskList2))
         taskDao.insertAll(listOf(task1, task2))
 
-        val result = taskListDao.getAllTaskListsWithTasksAsFlow().first()
+        val result = taskListDao.getAllTaskListsWithTasksAsFlow(ACCOUNT_ID).first()
 
         assertEquals(2, result.size)
         val tasks1 = result[taskList1]
@@ -283,5 +304,16 @@ class TaskListDaoTest {
         val tasks2 = result[taskList2]
         assertNotNull(tasks2)
         assertEquals(emptyList(), tasks2)
+    }
+
+    @Test
+    fun when_deleteStaleTaskLists_then_should_keep_task_lists_of_other_accounts() = runTest {
+        val taskList = TaskListEntity(accountId = ACCOUNT_ID, remoteId = "remote", title = "List", lastUpdateDate = now)
+        taskListDao.insertAll(listOf(taskList, taskList.copy(accountId = OTHER_ACCOUNT_ID)))
+
+        taskListDao.deleteStaleTaskLists(ACCOUNT_ID, emptyList())
+
+        assertNull(taskListDao.getByRemoteId(ACCOUNT_ID, "remote"))
+        assertNotNull(taskListDao.getByRemoteId(OTHER_ACCOUNT_ID, "remote"))
     }
 }

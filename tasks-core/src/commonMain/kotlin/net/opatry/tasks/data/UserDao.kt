@@ -28,6 +28,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
 import net.opatry.tasks.data.entity.UserEntity
 
 
@@ -46,33 +47,69 @@ interface UserDao {
     @Query("SELECT * FROM user WHERE id = :id")
     suspend fun getById(id: Long): UserEntity?
 
-    @Query(
-        """
-        SELECT * FROM user WHERE is_signed_in = true
-        UNION ALL
-        SELECT * FROM user WHERE remote_id IS NULL
-            AND NOT EXISTS (SELECT 1 FROM user WHERE is_signed_in = true)
-        LIMIT 1
-        """
-    )
-    suspend fun getCurrentUser(): UserEntity?
+    /** The account whose task lists are shown, it might be signed out. */
+    @Query("SELECT * FROM user WHERE is_active = true LIMIT 1")
+    suspend fun getActiveUser(): UserEntity?
 
-    @Query("UPDATE user SET is_signed_in = false")
-    suspend fun clearAllSignedInStatus()
+    @Query("SELECT id FROM user WHERE is_active = true LIMIT 1")
+    fun getActiveUserIdAsFlow(): Flow<Long?>
+
+    @Query("SELECT * FROM user WHERE remote_id IS NULL LIMIT 1")
+    suspend fun getLocalUser(): UserEntity?
+
+    /** The active account when it's signed in, or the local one if any. */
+    @Transaction
+    suspend fun getCurrentUser(): UserEntity? = getActiveUser()?.takeIf(UserEntity::isSignedIn) ?: getLocalUser()
 
     @Query("UPDATE user SET is_signed_in = false WHERE id = :id")
     suspend fun clearSignedInStatus(id: Long)
 
+    @Query("UPDATE user SET is_active = (id = :id)")
+    suspend fun setActive(id: Long)
+
+    @Query("UPDATE OR REPLACE task_list SET account_id = :toAccountId WHERE account_id = :fromAccountId")
+    suspend fun moveTaskLists(fromAccountId: Long, toAccountId: Long)
+
+    @Query("UPDATE pending_change SET account_id = :toAccountId WHERE account_id = :fromAccountId")
+    suspend fun movePendingChanges(fromAccountId: Long, toAccountId: Long)
+
     /**
-     * An account already known keeps its id, whatever the one of [userEntity].
+     * Allows to use the app without signing in. What a signed out account left remains shown, if any.
+     *
+     * @return the id of the local user.
+     */
+    @Transaction
+    suspend fun addLocalUser(): Long {
+        val id = getLocalUser()?.id ?: insert(UserEntity(name = ""))
+        if (getActiveUser() == null) {
+            setActive(id)
+        }
+        return id
+    }
+
+    /** Falls back to the local user when there is no active one yet. */
+    @Transaction
+    suspend fun getOrCreateActiveUserId(): Long = getActiveUser()?.id ?: addLocalUser()
+
+    /**
+     * Signs in an account and makes it the active one. An account already known keeps its id, whatever the one of [userEntity].
+     *
+     * It gets the data of the account it replaces when this one is the local user, or is signed out.
+     * Otherwise, each account keeps its own data.
      *
      * @return the id of the user.
      */
     @Transaction
     suspend fun setSignedInUser(userEntity: UserEntity): Long {
-        clearAllSignedInStatus()
-        val id = userEntity.remoteId?.let { getByRemoteId(it) }?.id ?: userEntity.id
-        val insertedId = upsert(userEntity.copy(id = id, isSignedIn = true))
-        return if (insertedId == -1L) id else insertedId
+        val previousUser = getActiveUser()
+        val knownId = userEntity.remoteId?.let { getByRemoteId(it) }?.id ?: userEntity.id
+        val insertedId = upsert(userEntity.copy(id = knownId, isSignedIn = true))
+        val id = if (insertedId == -1L) knownId else insertedId
+        setActive(id)
+        if (previousUser != null && previousUser.id != id && !previousUser.isSignedIn) {
+            moveTaskLists(fromAccountId = previousUser.id, toAccountId = id)
+            movePendingChanges(fromAccountId = previousUser.id, toAccountId = id)
+        }
+        return id
     }
 }

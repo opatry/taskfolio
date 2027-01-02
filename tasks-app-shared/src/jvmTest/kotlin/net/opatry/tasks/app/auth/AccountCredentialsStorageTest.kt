@@ -70,42 +70,37 @@ class AccountCredentialsStorageTest {
         userDao.setSignedInUser(UserEntity(remoteId = remoteId, name = remoteId))
 
     private suspend fun AccountCredentialsStorage.signIn(remoteId: String, tokenCache: TokenCache): Long {
-        storeForNewSignIn(tokenCache)
-        return signInUser(remoteId).also { assignTo(it) }
+        unidentified.store(tokenCache)
+        return signInUser(remoteId).also { assignUnidentifiedTo(it) }
     }
+
+    private suspend fun AccountCredentialsStorage.load(remoteId: String): TokenCache? =
+        ofAccount(checkNotNull(userDao.getByRemoteId(remoteId)).id).load()
 
     @Test
     fun `there are no credentials before signing in`() = runBlocking {
-        assertNull(createStorage().load())
+        val userId = signInUser("a")
+
+        assertNull(createStorage().unidentified.load())
+        assertNull(createStorage().ofAccount(userId).load())
     }
 
     @Test
     fun `credentials are kept after a restart`() = runBlocking {
         createStorage().signIn("a", TokenA)
 
-        assertEquals(TokenA, createStorage().load())
+        assertEquals(TokenA, createStorage().load("a"))
+        assertNull(createStorage().unidentified.load())
     }
 
     @Test
-    fun `credentials of a new sign in are used before the account is identified`() = runBlocking {
-        signInUser("a")
-        val storage = createStorage()
+    fun `credentials of a new sign in aren't the ones of the signed in account until it's identified`() = runBlocking {
+        createStorage().signIn("a", TokenA)
 
-        storage.storeForNewSignIn(TokenB)
+        createStorage().unidentified.store(TokenB)
 
-        assertEquals(TokenB, storage.load())
-        assertEquals(TokenB, createStorage().load())
-    }
-
-    @Test
-    fun `credentials refreshed before the account is identified are the ones assigned to it`() = runBlocking {
-        val storage = createStorage()
-        storage.storeForNewSignIn(TokenA)
-        storage.store(TokenB)
-
-        storage.assignTo(signInUser("a"))
-
-        assertEquals(TokenB, storage.load())
+        assertEquals(TokenA, createStorage().load("a"))
+        assertEquals(TokenB, createStorage().unidentified.load())
     }
 
     @Test
@@ -113,22 +108,22 @@ class AccountCredentialsStorageTest {
         val storage = createStorage()
         storage.signIn("a", TokenA)
         storage.signIn("b", TokenB)
-        assertEquals(TokenB, storage.load())
 
-        signInUser("a")
-
-        assertEquals(TokenA, storage.load())
+        assertEquals(TokenA, storage.load("a"))
+        assertEquals(TokenB, storage.load("b"))
     }
 
     @Test
-    fun `nothing is left on disk once signed out`() = runBlocking {
+    fun `signing out leaves other accounts alone`() = runBlocking {
         val storage = createStorage()
-        storage.signIn("a", TokenA)
+        val userId = storage.signIn("a", TokenA)
+        storage.signIn("b", TokenB)
 
-        storage.store(TokenCache())
+        storage.ofAccount(userId).store(TokenCache())
 
-        assertNull(storage.load())
-        assertEquals(emptyList(), directory.listFiles().orEmpty().toList())
+        assertNull(storage.load("a"))
+        assertEquals(TokenB, storage.load("b"))
+        assertEquals(1, directory.listFiles().orEmpty().size)
     }
 
     @Test
@@ -136,7 +131,7 @@ class AccountCredentialsStorageTest {
         legacyFile.writeText(LEGACY_TOKEN_A)
         val userId = signInUser("a")
 
-        assertEquals(TokenA, createStorage().load())
+        assertEquals(TokenA, createStorage().load("a"))
 
         assertFalse(legacyFile.exists())
         assertTrue(File(directory, userId.toString()).isFile)
@@ -146,17 +141,17 @@ class AccountCredentialsStorageTest {
     fun `legacy credentials are still used when their account is unknown`() = runBlocking {
         legacyFile.writeText(LEGACY_TOKEN_A)
 
-        assertEquals(TokenA, createStorage().load())
+        assertEquals(TokenA, createStorage().unidentified.load())
 
         assertFalse(legacyFile.exists())
-        assertEquals(TokenA, createStorage().load())
+        assertEquals(TokenA, createStorage().unidentified.load())
     }
 
     @Test
     fun `legacy file of a signed out user is removed`() = runBlocking {
         legacyFile.writeText("""{}""")
 
-        assertNull(createStorage().load())
+        assertNull(createStorage().unidentified.load())
 
         assertFalse(legacyFile.exists())
     }
@@ -165,7 +160,7 @@ class AccountCredentialsStorageTest {
     fun `unreadable legacy file is removed`() = runBlocking {
         legacyFile.writeText("""{"access_token": "acc""")
 
-        assertNull(createStorage().load())
+        assertNull(createStorage().unidentified.load())
 
         assertFalse(legacyFile.exists())
     }
@@ -179,10 +174,10 @@ class AccountCredentialsStorageTest {
         legacyFile.writeText(LEGACY_TOKEN_A)
         signInUser("a")
 
-        assertNull(createStorage(FailingSecretStore()).load())
+        assertNull(createStorage(FailingSecretStore()).load("a"))
         assertTrue(legacyFile.exists())
 
-        assertEquals(TokenA, createStorage().load())
+        assertEquals(TokenA, createStorage().load("a"))
         assertFalse(legacyFile.exists())
     }
 
@@ -191,7 +186,7 @@ class AccountCredentialsStorageTest {
         createStorage().signIn("a", TokenB)
         legacyFile.writeText(LEGACY_TOKEN_A)
 
-        assertEquals(TokenB, createStorage().load())
+        assertEquals(TokenB, createStorage().load("a"))
         assertFalse(legacyFile.exists())
     }
 
@@ -199,8 +194,8 @@ class AccountCredentialsStorageTest {
     fun `signing out removes legacy credentials which couldn't be moved`() = runBlocking {
         legacyFile.writeText(LEGACY_TOKEN_A)
 
-        createStorage(FailingSecretStore()).store(TokenCache())
+        createStorage(FailingSecretStore()).unidentified.store(TokenCache())
 
-        assertNull(createStorage().load())
+        assertNull(createStorage().unidentified.load())
     }
 }
