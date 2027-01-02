@@ -25,6 +25,7 @@ package net.opatry.tasks.app.ui.screen
 import CircleCheck
 import CloudOff
 import LucideIcons
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -62,8 +63,11 @@ import net.opatry.tasks.app.ui.component.RowsInset
 
 /** The building blocks of the app, as they look with the current theme. Debug builds only, not translated. */
 @Composable
-internal fun DesignSystemContent(modifier: Modifier = Modifier) {
-    Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal = RowsInset, vertical = 8.dp)) {
+internal fun DesignSystemContent(
+    modifier: Modifier = Modifier,
+    scrollState: ScrollState = rememberScrollState(),
+) {
+    Column(modifier.verticalScroll(scrollState).padding(horizontal = RowsInset, vertical = 8.dp)) {
         Section {
             Colors()
             Typography()

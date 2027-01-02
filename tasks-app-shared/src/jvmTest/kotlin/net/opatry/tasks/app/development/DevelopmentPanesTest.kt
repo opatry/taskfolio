@@ -22,6 +22,23 @@
 
 package net.opatry.tasks.app.development
 
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import kotlinx.coroutines.flow.flowOf
+import net.opatry.tasks.app.ui.component.BannerTestTag
+import net.opatry.tasks.app.ui.component.LiftOnScrollTestTag
+import net.opatry.tasks.app.ui.screen.DevelopmentTools
+import net.opatry.tasks.app.ui.screen.SettingsApp
+import net.opatry.tasks.app.ui.screen.SettingsScreen
+import net.opatry.tasks.app.ui.screen.SettingsScreenTestTag
+import net.opatry.tasks.data.TaskRepository
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertLeftPositionInRootIsEqualTo
@@ -44,9 +61,49 @@ class DevelopmentPanesTest {
         onNode(hasText(text) and hasClickAction()).assertLeftPositionInRootIsEqualTo(8.dp)
     }
 
+    private fun viewModel(errors: FakeRemoteErrors = FakeRemoteErrors()): DevelopmentViewModel {
+        val repository = mock<TaskRepository> { on { getTaskLists() } doReturn flowOf(emptyList()) }
+        return DevelopmentViewModel(mock(), mock(), repository, errors)
+    }
+
+    private fun ComposeUiTest.openFromSettings(entryTag: String, viewModel: DevelopmentViewModel) {
+        val settingsApp = SettingsApp("Taskfolio", "1.0", development = DevelopmentTools(viewModel) {}) { "" }
+        setContent { SettingsScreen(settingsApp, onClose = {}, accountSection = {}) }
+        onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasTestTag(entryTag))
+        onNodeWithTag(entryTag).performClick()
+    }
+
+    @Test
+    fun `top bar of the design system lifts once scrolled`() = runComposeUiTest {
+        openFromSettings(SettingsScreenTestTag.DESIGN_SYSTEM, viewModel())
+
+        onNodeWithText("Progress").performScrollTo()
+
+        // the one of the settings list is lifted too
+        onAllNodesWithTag(LiftOnScrollTestTag.LIFTED_HEADER).assertCountEquals(2)
+    }
+
+    @Test
+    fun `top bar of the tools lifts once scrolled`() = runComposeUiTest {
+        openFromSettings(SettingsScreenTestTag.DEVELOPMENT_TOOLS, viewModel())
+
+        onNodeWithText("Endpoints it applies to").performScrollTo()
+
+        onAllNodesWithTag(LiftOnScrollTestTag.LIFTED_HEADER).assertCountEquals(2)
+    }
+
+    @Test
+    fun `faked errors are not warned about in the settings`() = runComposeUiTest {
+        val errors = FakeRemoteErrors().apply { toggle(FakeRemoteError.Offline) }
+
+        openFromSettings(SettingsScreenTestTag.DEVELOPMENT_TOOLS, viewModel(errors))
+
+        onNodeWithTag(BannerTestTag.BANNER).assertDoesNotExist()
+    }
+
     @Test
     fun `rows of the tools are inset`() = runComposeUiTest {
-        val viewModel = DevelopmentViewModel(mock(), mock(), mock { on { getTaskLists() } doReturn kotlinx.coroutines.flow.flowOf(emptyList()) }, FakeRemoteErrors())
+        val viewModel = viewModel()
         setContent { DevelopmentToolsContent(viewModel) }
 
         assertRowIsInset("Empty list")

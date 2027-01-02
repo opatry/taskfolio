@@ -23,11 +23,16 @@
 package net.opatry.tasks.app.ui.screen
 
 import ChevronDown
-import ChevronUp
 import CircleFadingPlus
 import LucideIcons
 import RefreshCw
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,7 +48,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
@@ -60,6 +64,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -80,14 +85,15 @@ private val indentDepths = listOf(2, 3, 5)
 // debug builds only, not translated
 
 @Composable
-internal fun DevelopmentToolsContent(viewModel: DevelopmentViewModel, modifier: Modifier = Modifier) {
+internal fun DevelopmentToolsContent(
+    viewModel: DevelopmentViewModel,
+    modifier: Modifier = Modifier,
+    scrollState: ScrollState = rememberScrollState(),
+) {
     val isBusy by viewModel.isBusy.collectAsStateWithLifecycle()
     val taskLists by viewModel.taskLists.collectAsStateWithLifecycle(emptyList())
 
-    Column(modifier.verticalScroll(rememberScrollState()).padding(start = RowsInset, end = RowsInset, bottom = 16.dp)) {
-        if (isBusy) {
-            LinearProgressIndicator(Modifier.fillMaxWidth())
-        }
+    Column(modifier.verticalScroll(scrollState).padding(start = RowsInset, end = RowsInset, bottom = 16.dp)) {
         Hint("Generated lists are prefixed with $DEV_LIST_PREFIX. They sync to the signed in account like any list.")
 
         OverIndentedList(taskLists, enabled = !isBusy, onGenerate = viewModel::generateOverIndentedList)
@@ -241,10 +247,16 @@ private fun EndpointFamily(
         else -> ToggleableState.Indeterminate
     }
 
+    val chevronRotation by animateFloatAsState(if (isExpanded) 180f else 0f)
+
     AppListItem(
         onClick = { isExpanded = !isExpanded },
         leadingContent = {
-            Icon(if (isExpanded) LucideIcons.ChevronUp else LucideIcons.ChevronDown, if (isExpanded) "Collapse" else "Expand")
+            Icon(
+                imageVector = LucideIcons.ChevronDown,
+                contentDescription = if (isExpanded) "Collapse" else "Expand",
+                modifier = Modifier.graphicsLayer { rotationZ = chevronRotation },
+            )
         },
         headlineContent = { Text(family.label) },
         supportingContent = { Text("$count of ${endpoints.size} endpoints") },
@@ -252,7 +264,11 @@ private fun EndpointFamily(
             TriStateCheckbox(state = familyState, onClick = { onChange(endpoints, familyState != ToggleableState.On) })
         },
     )
-    AnimatedVisibility(isExpanded) {
+    AnimatedVisibility(
+        visible = isExpanded,
+        enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+        exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
+    ) {
         Column {
             endpoints.forEach { endpoint ->
                 val isFailing = endpoint in failing

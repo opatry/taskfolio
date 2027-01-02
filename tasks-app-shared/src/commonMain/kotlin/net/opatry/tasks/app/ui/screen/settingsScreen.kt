@@ -45,11 +45,14 @@ import Smartphone
 import SquareArrowOutUpRight
 import Star
 import Sun
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.rememberScrollState
 import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -105,7 +108,6 @@ import kotlinx.coroutines.launch
 import net.opatry.tasks.app.presentation.AppLanguage
 import net.opatry.tasks.app.presentation.CreditsGroup
 import net.opatry.tasks.app.presentation.DevelopmentViewModel
-import net.opatry.tasks.app.ui.component.FakeRemoteErrorsBanner
 import net.opatry.tasks.app.ui.component.RowsInset
 import net.opatry.tasks.app.presentation.ThemeMode
 import net.opatry.tasks.app.ui.component.AppAnimatedContent
@@ -229,10 +231,7 @@ fun SettingsScreen(
                     Scaffold(
                         modifier = Modifier.weight(1f),
                         topBar = {
-                            Column {
-                                LiftOnScroll(listState) { SettingsScreenTopAppBar(onClose) }
-                                settingsApp.development?.let { FakeRemoteErrorsBanner(it.viewModel.fakeRemoteErrors) }
-                            }
+                            LiftOnScroll(listState) { SettingsScreenTopAppBar(onClose) }
                         },
                         snackbarHost = { SnackbarHost(snackbarHostState) },
                     ) { innerPadding ->
@@ -275,14 +274,21 @@ fun SettingsScreen(
                     when (currentDetail) {
                         null -> Box(Modifier.fillMaxSize())
 
-                        SettingsScreenDetail.DesignSystem -> Scaffold(
-                            topBar = { DetailTopAppBar("Design system", navigateBack) },
-                        ) { innerPadding ->
-                            DesignSystemContent(Modifier.padding(innerPadding))
+                        SettingsScreenDetail.DesignSystem -> {
+                            val scrollState = rememberScrollState()
+                            Scaffold(
+                                topBar = {
+                                    LiftOnScroll(scrollState) { DetailTopAppBar("Design system", navigateBack) }
+                                },
+                            ) { innerPadding ->
+                                DesignSystemContent(Modifier.padding(innerPadding), scrollState)
+                            }
                         }
 
                         SettingsScreenDetail.DevelopmentTools -> settingsApp.development?.let { development ->
                             val snackbarHostState = remember { SnackbarHostState() }
+                            val scrollState = rememberScrollState()
+                            val isBusy by development.viewModel.isBusy.collectAsStateWithLifecycle()
                             LaunchedEffect(development) {
                                 development.viewModel.messages.collect { message ->
                                     launch { snackbarHostState.showSnackbar(message) }
@@ -290,17 +296,19 @@ fun SettingsScreen(
                             }
                             Scaffold(
                                 topBar = {
-                                    Column {
-                                        DetailTopAppBar("Tools", navigateBack)
-                                        // already beside
-                                        if (!navigator.isSideBySide) {
-                                            FakeRemoteErrorsBanner(development.viewModel.fakeRemoteErrors)
+                                    LiftOnScroll(scrollState) {
+                                        Box {
+                                            DetailTopAppBar("Tools", navigateBack)
+                                            // over the bar, for the content not to move
+                                            if (isBusy) {
+                                                LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.BottomCenter))
+                                            }
                                         }
                                     }
                                 },
                                 snackbarHost = { SnackbarHost(snackbarHostState) },
                             ) { innerPadding ->
-                                DevelopmentToolsContent(development.viewModel, Modifier.padding(innerPadding))
+                                DevelopmentToolsContent(development.viewModel, Modifier.padding(innerPadding), scrollState)
                             }
                         }
 
