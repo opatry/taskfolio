@@ -10,11 +10,11 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, 
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { flavors, paper, smallCheckPath, svgPaths, symbol } from "./drawing.mjs";
+import { palettes, paper, smallCheckPath, svgPaths, symbol } from "./drawing.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const chrome = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
-const { main } = flavors;
+const { main } = palettes;
 
 const steps = { android, shared, store, desktop, web, idea, google, ios };
 const wanted = process.argv.slice(2);
@@ -27,10 +27,10 @@ try {
   rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }
 
-/** The adaptive icon of each flavor. Its foreground is also the themed icon: Android only keeps its shape. */
+/** The adaptive icon of the released app and of debug builds. Its foreground is also the themed icon: Android only keeps its shape. */
 function android() {
-  for (const [flavor, colors] of Object.entries(flavors)) {
-    const res = `tasks-app-android/src/${flavor}/res`;
+  for (const [sourceSet, colors] of [["main", palettes.main], ["debug", palettes.dev]]) {
+    const res = `tasks-app-android/src/${sourceSet}/res`;
     write(`${res}/drawable/ic_launcher_background.xml`, vectorDrawable(paper(colors)));
     write(`${res}/drawable/ic_launcher_foreground.xml`, vectorDrawable(symbol(colors)));
   }
@@ -44,7 +44,7 @@ function shared() {
 /** Google Play rounds the corners by itself. */
 function store() {
   const [icon] = draw([square(main, 512)]);
-  save(icon, "fastlane/metadata/store/en-US/images/icon.png", { opaque: true });
+  save(icon, "fastlane/metadata/android/en-US/images/icon.png", { opaque: true });
 }
 
 function desktop() {
@@ -100,8 +100,8 @@ function google() {
 function ios() {
   const assets = "tasks-app-ios/Taskfolio/Assets.xcassets";
   if (!existsSync(join(root, assets))) return console.warn(`ios skipped: no ${assets} on this branch`);
-  for (const [flavor, colors] of Object.entries(flavors)) {
-    const folder = `${assets}/${flavor === "main" ? "AppIcon" : `AppIcon.${flavor}`}.appiconset`;
+  for (const [name, colors] of Object.entries(palettes)) {
+    const folder = `${assets}/${name === "main" ? "AppIcon" : `AppIcon.${name}`}.appiconset`;
     mkdirSync(join(root, folder), { recursive: true });
     for (const old of readdirSync(join(root, folder))) if (old.endsWith(".png")) rmSync(join(root, folder, old));
 

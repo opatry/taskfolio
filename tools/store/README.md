@@ -4,7 +4,7 @@ Draws the Google Play screenshots and feature graphic, in English and French, fr
 
 ```sh
 tools/store/capture.sh            # save the app screens in both languages
-node tools/store/generate.mjs     # draw every picture into fastlane/metadata/store
+node tools/store/generate.mjs     # draw every picture into fastlane/metadata/android
 ```
 
 The capture is only needed when the app screens change. Review `tools/store/build/overview.html` before publishing: it
@@ -32,7 +32,7 @@ another `seed` in `generate.mjs` gives another arrangement.
 ## Good to know
 
 - `capture.sh` runs in apksim, without any device. With `ANDROID_SERIAL=<serial>` it uses a device or an emulator, which
-  must be unlocked. An installed Taskfolio is never touched: the capture uses the `dev` flavor, a separate app.
+  must be unlocked. An installed Taskfolio is never touched: the capture uses a debug build, a separate app.
 - The tasks are made up and written straight to the local database, signed out: no account and no sync.
 - The status bar is left out of the captures, and drawn by the template.
 - The app writes dates other than yesterday, today and tomorrow in English, even in French: keep them out of the content.

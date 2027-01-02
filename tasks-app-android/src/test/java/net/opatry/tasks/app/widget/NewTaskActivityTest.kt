@@ -111,8 +111,8 @@ class NewTaskActivityTest {
     }
 
     @Test
-    fun `the shortcut targets this activity, in the application of the flavor`() {
-        // the target package is written in the file of each flavor
+    fun `the shortcut targets this activity, in the application of the build type`() {
+        // the target package is written in the file of each build type
         val parser = context.resources.getXml(R.xml.shortcuts)
         while (parser.name != "intent" && parser.eventType != XmlPullParser.END_DOCUMENT) parser.next()
 

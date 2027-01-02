@@ -9,13 +9,13 @@ apksim runs an APK natively on macOS arm64 or Linux x86_64, as one process (API 
 experimental: check its behavior before relying on a result.
 
 Always prefix with `ANDROID_CLI_APKSIM=1` and give each run its own `--instance`: the default is the package name, shared
-by every build. Use the `dev` flavor (`net.opatry.tasks.app.dev`).
+by every build. Use a debug build (`net.opatry.tasks.app.dev`).
 
 ## Run the app
 
 ```bash
-./gradlew :tasks-app-android:assembleDevDebug
-ANDROID_CLI_APKSIM=1 android apksim -- tasks-app-android/build/outputs/apk/dev/debug/tasks-app-android-dev-debug.apk --headless --instance <name> --timeout 60
+./gradlew :tasks-app-android:assembleDebug
+ANDROID_CLI_APKSIM=1 android apksim -- tasks-app-android/build/outputs/apk/debug/tasks-app-android-debug.apk --headless --instance <name> --timeout 60
 ```
 
 It stays in the foreground: run it in the background. `--fresh` wipes the data first. Then, from another shell:

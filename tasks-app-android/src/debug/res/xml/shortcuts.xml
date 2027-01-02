@@ -20,7 +20,7 @@
   OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
   -->
 
-<!-- Same as `main`, for the application id of the `dev` flavor. -->
+<!-- Same as `main`, for the application id of the `debug` build type. -->
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <shortcut
         android:icon="@drawable/ic_shortcut_new_task"

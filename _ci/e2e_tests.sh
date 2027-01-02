@@ -30,5 +30,5 @@ terminate_crashpad_handler() {
 trap terminate_crashpad_handler EXIT
 
 ./gradlew --no-daemon --parallel \
-  :tasks-app-android:connectedStoreDebugAndroidTest \
+  :tasks-app-android:connectedDebugAndroidTest \
   -Pandroid.testInstrumentationRunnerArguments.class=net.opatry.tasks.app.test.e2e.TaskfolioE2ETest

@@ -72,7 +72,7 @@ import net.opatry.tasks.app.widget.OPEN_TASK_LIST_ID_EXTRA
 import org.koin.android.ext.android.inject
 import org.koin.compose.viewmodel.koinViewModel
 
-// not the current application id, the `dev` flavor isn't on Google Play
+// not the current application id, debug builds aren't on Google Play
 private const val PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=net.opatry.tasks.app"
 
 class MainActivity : AppCompatActivity() {

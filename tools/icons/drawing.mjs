@@ -7,8 +7,8 @@ const DIAGONAL = Math.SQRT1_2;
 const round = (value) => +value.toFixed(2);
 const outline = (points) => `M${points.map((point) => point.map(round).join(",")).join("L")}Z`;
 
-/** Colours of the released app, and of the dev flavor, a separate app on the device. `tile` and `mark`: small icons. */
-export const flavors = {
+/** Colours of the released app, and of debug builds, a separate app on the device. `tile` and `mark`: small icons. */
+export const palettes = {
   main: { ring: "#81FFDE", check: "#E2FFF7", paper: "#045249", light: "#81FFDE", shade: "#000000", tile: "#023232", mark: "#81FFDE" },
   dev: { ring: "#04594C", check: "#012B2B", paper: "#81FFDE", light: "#FFFFFF", shade: "#023232", tile: "#81FFDE", mark: "#012B2B" },
 };

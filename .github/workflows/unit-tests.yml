@@ -13,7 +13,7 @@ jobs:
     - name: Prepare google-services.json
       run: |
         jq '(.client[0].client_info.android_client_info.package_name) = "net.opatry.tasks.app"' \
-          tasks-app-android/src/dev/google-services.json > tasks-app-android/google-services.json
+          tasks-app-android/src/debug/google-services.json > tasks-app-android/google-services.json
 
     # `test` to trigger as much Jvm tests as possible
     # `testAndroidHostTest` to execute Android host tests of KMP modules

@@ -15,7 +15,7 @@ mkdir -p "${origin}/../tasks-app-shared/src/jvmMain/composeResources/files"
                "${origin}/../tasks-app-shared/src/jvmMain/composeResources/files/client_secret_191682949161-esokhlfh7uugqptqnu3su9vgqmvltv95.apps.googleusercontent.com.json"
 
 # for now Android & desktop apps use the same GCP Web app credentials, kept split/duplicated in their own source set to ease changing strategy
-# it's the same for `store` & `dev` flavors for now, keep in `src/main/assets` but could be dup again in `src/store/assets` & `src/dev/assets` respectively
+# it's the same for `release` & `debug` build types for now, keep in `src/main/assets` but could be dup again in `src/release/assets` & `src/debug/assets` respectively
 mkdir -p "${origin}/../tasks-app-android/src/main/assets"
 cp "${origin}/../tasks-app-shared/src/jvmMain/composeResources/files/client_secret_191682949161-esokhlfh7uugqptqnu3su9vgqmvltv95.apps.googleusercontent.com.json" \
    "${origin}/../tasks-app-android/src/main/assets"
