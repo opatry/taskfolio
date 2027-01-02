@@ -94,6 +94,11 @@ fun <T> ListDetailScaffold(
         onBackCompleted = navigateBack,
     )
 
+    // the panes don't follow a resize of the window on their own
+    LaunchedEffect(navigator.scaffoldValue) {
+        navigator.seekBack(fraction = 0f)
+    }
+
     ListDetailPaneScaffold(
         // a divider separates the panes, each one fills its side up to it
         directive = navigator.scaffoldDirective.copy(horizontalPartitionSpacerSize = 0.dp),
