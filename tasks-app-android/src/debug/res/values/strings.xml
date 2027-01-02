@@ -22,4 +22,6 @@
 
 <resources>
     <string name="app_name" translatable="false">T4skf0l10 d3v</string>
+    <!-- Replaces the name of Ktor Monitor in the recent apps. -->
+    <string name="ktor_activity_name" translatable="false">T4skf0l10 d3v logs</string>
 </resources>
