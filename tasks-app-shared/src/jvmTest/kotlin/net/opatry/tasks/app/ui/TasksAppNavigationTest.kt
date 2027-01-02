@@ -22,6 +22,7 @@
 
 package net.opatry.tasks.app.ui
 
+import net.opatry.tasks.app.presentation.InMemoryTaskCleanupSnoozeStorage
 import androidx.compose.material3.DividerDefaults
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -175,7 +176,7 @@ class TasksAppNavigationTest {
     }
     private val userViewModel =
         UserViewModel(mock(), userDao, mock(), accountConnector, mock(), taskRepository, SignInExpiration())
-    private val tasksViewModel = TaskListsViewModel(mock(), taskRepository)
+    private val tasksViewModel = TaskListsViewModel(mock(), taskRepository, InMemoryTaskCleanupSnoozeStorage())
 
     private var settingsApp by mutableStateOf(SettingsApp("Settings app name", "1.0") { CREDITS_JSON })
 

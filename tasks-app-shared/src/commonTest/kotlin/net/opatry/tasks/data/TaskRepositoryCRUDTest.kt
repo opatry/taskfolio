@@ -908,4 +908,23 @@ class TaskRepositoryCRUDTest {
             repository.unindentTask(task.id)
         }
     }
+
+    @Test
+    fun undoing_a_bulk_completion_reopens_only_the_tasks_it_completed() = runTaskRepositoryTest { repository ->
+        val taskList = repository.createAndGetTaskList("My tasks")
+        val parentId = repository.createTask(taskList.id, null, "parent")
+        val doneSubtaskId = repository.createTask(taskList.id, parentId, "done subtask")
+        val subtaskId = repository.createTask(taskList.id, parentId, "subtask")
+        repository.completeTask(doneSubtaskId)
+
+        val completedIds = repository.completeTasks(listOf(parentId, subtaskId, 42L))
+
+        assertEquals(setOf(parentId, subtaskId), completedIds.toSet())
+        assertTrue(repository.findTaskListById(taskList.id)!!.tasks.all(TaskDataModel::isCompleted))
+
+        repository.reopenTasks(completedIds + 42L)
+
+        val tasks = repository.findTaskListById(taskList.id)!!.tasks
+        assertEquals(listOf(doneSubtaskId), tasks.filter(TaskDataModel::isCompleted).map(TaskDataModel::id))
+    }
 }

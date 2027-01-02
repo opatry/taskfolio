@@ -30,6 +30,8 @@ import net.opatry.tasks.app.auth.PrivateFileSecretStore
 import net.opatry.tasks.app.auth.SecretStore
 import net.opatry.tasks.app.presentation.AppLanguageRepository
 import net.opatry.tasks.app.presentation.PreferencesAppLanguageRepository
+import net.opatry.tasks.app.presentation.PreferencesTaskCleanupSnoozeStorage
+import net.opatry.tasks.app.presentation.TaskCleanupSnoozeStorage
 import net.opatry.tasks.app.presentation.PreferencesThemeModeStorage
 import net.opatry.tasks.app.presentation.ThemeModeStorage
 import net.opatry.tasks.data.TasksAppDatabase
@@ -52,6 +54,10 @@ actual fun platformModule(target: String): Module = module {
 
     single<ThemeModeStorage> {
         PreferencesThemeModeStorage(Preferences.userRoot().node(profile.preferencesNode))
+    }
+
+    single<TaskCleanupSnoozeStorage> {
+        PreferencesTaskCleanupSnoozeStorage(Preferences.userRoot().node(profile.preferencesNode))
     }
 
     single(named("app_root_dir")) {

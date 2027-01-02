@@ -73,6 +73,8 @@ fun TaskListScaffold(
     scrollToTaskId: TaskId? = null,
     onScrolledToTask: () -> Unit = {},
     onBack: (() -> Unit)? = null,
+    onCleanUp: () -> Unit = {},
+    onSnoozeCleanUp: () -> Unit = {},
 ) {
     val listState = rememberLazyListState()
     Scaffold(
@@ -120,6 +122,8 @@ fun TaskListScaffold(
                 onScrolledToTask = onScrolledToTask,
                 bottomPadding = FabHeight + FabMargin,
                 listState = listState,
+                onCleanUp = onCleanUp,
+                onSnoozeCleanUp = onSnoozeCleanUp,
             )
         }
     }

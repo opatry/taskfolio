@@ -36,6 +36,8 @@ data class TaskDataModel(
     val position: String,
     val indent: Int,
     val isParentTask: Boolean,
+    /** Set whatever the sorting, unlike [indent] which is only meaningful with the user defined one. */
+    val parentTaskId: Long? = null,
 ) {
     init {
         when {

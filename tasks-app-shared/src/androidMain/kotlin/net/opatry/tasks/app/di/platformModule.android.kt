@@ -36,7 +36,9 @@ import net.opatry.tasks.app.auth.SecretStore
 import net.opatry.tasks.app.auth.getOrCreateKeystoreKey
 import net.opatry.tasks.app.presentation.AppCompatLanguageRepository
 import net.opatry.tasks.app.presentation.AppLanguageRepository
+import net.opatry.tasks.app.presentation.DataStoreTaskCleanupSnoozeStorage
 import net.opatry.tasks.app.presentation.DataStoreThemeModeStorage
+import net.opatry.tasks.app.presentation.TaskCleanupSnoozeStorage
 import net.opatry.tasks.app.presentation.ThemeModeStorage
 import net.opatry.tasks.data.TasksAppDatabase
 import org.koin.core.module.Module
@@ -44,6 +46,7 @@ import org.koin.dsl.module
 import java.io.File
 
 private const val THEME_DATA_STORE = "theme"
+private const val TASK_CLEANUP_DATA_STORE = "task_cleanup"
 
 actual fun platformModule(target: String): Module = module {
     single<HttpClientEngineFactory<*>> {
@@ -61,6 +64,15 @@ actual fun platformModule(target: String): Module = module {
             get<Context>().preferencesDataStoreFile(THEME_DATA_STORE)
         }
         DataStoreThemeModeStorage(dataStore)
+    }
+
+    single<TaskCleanupSnoozeStorage> {
+        val dataStore = PreferenceDataStoreFactory.create(
+            corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+        ) {
+            get<Context>().preferencesDataStoreFile(TASK_CLEANUP_DATA_STORE)
+        }
+        DataStoreTaskCleanupSnoozeStorage(dataStore)
     }
 
     single {
