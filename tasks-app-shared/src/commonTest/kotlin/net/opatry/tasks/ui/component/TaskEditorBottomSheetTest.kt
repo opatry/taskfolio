@@ -36,13 +36,12 @@ import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.text.TextRange
 import kotlinx.datetime.DateTimeUnit
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.plus
-import kotlinx.datetime.todayIn
 import net.opatry.tasks.app.presentation.model.TaskId
 import net.opatry.tasks.app.presentation.model.TaskListId
 import net.opatry.tasks.app.presentation.model.TaskListUIModel
 import net.opatry.tasks.app.presentation.model.TaskUIModel
+import net.opatry.tasks.app.presentation.model.currentDay
 import net.opatry.tasks.app.ui.component.TaskEditMode
 import net.opatry.tasks.app.ui.component.TaskEditorBottomSheet
 import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.CANCEL_BUTTON
@@ -63,7 +62,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlin.time.Clock
 
 @OptIn(ExperimentalTestApi::class, ExperimentalMaterial3Api::class)
 class TaskEditorBottomSheetTest {
@@ -78,7 +76,6 @@ class TaskEditorBottomSheetTest {
                 allTaskLists = emptyList(),
                 selectedTaskList = TaskListUIModel(id = TaskListId(100), "Tasks"),
                 onDismiss = {},
-                onEditDueDate = {},
                 onValidate = { _, _, _, _ ->},
             )
         }
@@ -114,7 +111,6 @@ class TaskEditorBottomSheetTest {
                 allTaskLists = emptyList(),
                 selectedTaskList = TaskListUIModel(id = TaskListId(100), "Tasks"),
                 onDismiss = {},
-                onEditDueDate = {},
                 onValidate = { _, _, _, _ -> },
             )
         }
@@ -146,7 +142,6 @@ class TaskEditorBottomSheetTest {
                 allTaskLists = emptyList(),
                 selectedTaskList = TaskListUIModel(id = TaskListId(100), "Tasks"),
                 onDismiss = {},
-                onEditDueDate = {},
                 onValidate = { _, _, _, _ -> },
             )
         }
@@ -162,7 +157,7 @@ class TaskEditorBottomSheetTest {
             id = TaskId(1L),
             title = "Task title",
             notes = "Task notes",
-            dueDate = Clock.System.todayIn(TimeZone.UTC).plus(1, DateTimeUnit.DAY),
+            dueDate = currentDay().plus(1, DateTimeUnit.DAY),
         )
         lateinit var tomorrowStr: String
         setContent {
@@ -173,7 +168,6 @@ class TaskEditorBottomSheetTest {
                 allTaskLists = emptyList(),
                 selectedTaskList = TaskListUIModel(id = TaskListId(100), "Tasks"),
                 onDismiss = {},
-                onEditDueDate = {},
                 onValidate = { _, _, _, _ -> },
             )
         }
@@ -204,7 +198,6 @@ class TaskEditorBottomSheetTest {
                 allTaskLists = emptyList(),
                 selectedTaskList = TaskListUIModel(id = TaskListId(100), "Tasks"),
                 onDismiss = {},
-                onEditDueDate = {},
                 onValidate = { _, _, _, _ -> },
             )
         }
@@ -235,7 +228,6 @@ class TaskEditorBottomSheetTest {
                 allTaskLists = emptyList(),
                 selectedTaskList = TaskListUIModel(id = TaskListId(100), "Tasks"),
                 onDismiss = {},
-                onEditDueDate = {},
                 onValidate = { _, title, notes, _ ->
                     newTitle = title
                     newNotes = notes
@@ -278,7 +270,6 @@ class TaskEditorBottomSheetTest {
                 onDismiss = {
                     isDismissed = true
                 },
-                onEditDueDate = {},
                 onValidate = { _, _, _, _ ->
                     validatedCalled = true
                 },
@@ -303,7 +294,6 @@ class TaskEditorBottomSheetTest {
                 selectedTaskList = TaskListUIModel(id = TaskListId(100), "Groceries"),
                 showTaskListTitle = true,
                 onDismiss = {},
-                onEditDueDate = {},
                 onValidate = { _, _, _, _ -> },
             )
         }
@@ -321,7 +311,6 @@ class TaskEditorBottomSheetTest {
                 allTaskLists = emptyList(),
                 selectedTaskList = TaskListUIModel(id = TaskListId(100), "Groceries"),
                 onDismiss = {},
-                onEditDueDate = {},
                 onValidate = { _, _, _, _ -> },
             )
         }

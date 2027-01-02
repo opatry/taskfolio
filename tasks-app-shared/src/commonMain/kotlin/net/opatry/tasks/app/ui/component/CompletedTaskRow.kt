@@ -44,14 +44,9 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.format.DayOfWeekNames
-import kotlinx.datetime.format.MonthNames
-import kotlinx.datetime.format.Padding
-import kotlinx.datetime.format.char
-import kotlinx.datetime.todayIn
 import net.opatry.tasks.app.presentation.model.TaskId
 import net.opatry.tasks.app.presentation.model.TaskUIModel
+import net.opatry.tasks.app.presentation.model.currentDay
 import net.opatry.tasks.app.ui.component.CompletedTaskRowTestTag.COMPLETED_TASK_COMPLETION_DATE
 import net.opatry.tasks.app.ui.component.CompletedTaskRowTestTag.COMPLETED_TASK_DELETE_ICON
 import net.opatry.tasks.app.ui.component.CompletedTaskRowTestTag.COMPLETED_TASK_ICON
@@ -62,7 +57,6 @@ import net.opatry.tasks.resources.Res
 import net.opatry.tasks.resources.task_list_pane_completed_date_label
 import net.opatry.tasks.resources.task_list_pane_delete_task_icon_content_desc
 import org.jetbrains.compose.resources.stringResource
-import kotlin.time.Clock
 
 @VisibleForTesting
 object CompletedTaskRowTestTag {
@@ -71,31 +65,6 @@ object CompletedTaskRowTestTag {
     const val COMPLETED_TASK_NOTES = "COMPLETED_TASK_NOTES"
     const val COMPLETED_TASK_COMPLETION_DATE = "COMPLETED_TASK_COMPLETION_DATE"
     const val COMPLETED_TASK_DELETE_ICON = "COMPLETED_TASK_DELETE_ICON"
-}
-
-private fun LocalDate.toLabel(): String {
-    // TODO localize names & format
-    return if (year == Clock.System.todayIn(TimeZone.UTC).year) {
-        LocalDate.Format {
-            // FIXME doesn't work with more than 2 dd or MM
-            //  byUnicodePattern("ddd', 'MMM' 'yyyy")
-            dayOfWeek(DayOfWeekNames.ENGLISH_ABBREVIATED) // TODO translation
-            chars(", ")
-            monthName(MonthNames.ENGLISH_ABBREVIATED) // TODO translation
-            char(' ')
-            day(Padding.NONE)
-        }.format(this)
-    } else {
-        LocalDate.Format {
-            // FIXME doesn't work with more than 2 MM
-            //  byUnicodePattern("MMMM' 'dd', 'yyyy")
-            monthName(MonthNames.ENGLISH_FULL) // TODO translation
-            char(' ')
-            day(Padding.NONE)
-            chars(", ")
-            year()
-        }.format(this)
-    }
 }
 
 @Composable
@@ -155,13 +124,13 @@ private class CompletedTaskRowPreviewDataProvider :
         TaskUIModel.Done(
             id = TaskId(0),
             title = "Completed with this year completion date",
-            completionDate = Clock.System.todayIn(TimeZone.UTC),
+            completionDate = currentDay(),
         ),
         TaskUIModel.Done(
             id = TaskId(0),
             title = "Completed with notes",
             notes = "• This is a \n• multiline note",
-            completionDate = Clock.System.todayIn(TimeZone.UTC),
+            completionDate = currentDay(),
         ),
         TaskUIModel.Done(
             id = TaskId(0),

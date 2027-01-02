@@ -23,25 +23,30 @@
 package net.opatry.tasks.app.ui.component
 
 import CalendarDays
+import CalendarPlus
 import ListPlus
 import LucideIcons
 import NotepadText
+import X
 import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -61,27 +66,46 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberStandardBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSerializable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
+import kotlinx.serialization.builtins.nullable
 import net.opatry.tasks.TodoTaskPosition
 import net.opatry.tasks.app.presentation.model.TaskId
 import net.opatry.tasks.app.presentation.model.TaskListId
 import net.opatry.tasks.app.presentation.model.TaskListUIModel
 import net.opatry.tasks.app.presentation.model.TaskUIModel
+import net.opatry.tasks.app.presentation.model.currentDay
+import net.opatry.tasks.app.presentation.model.toDateRange
 import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.CANCEL_BUTTON
 import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.DUE_DATE_CHIP
 import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.NOTES_FIELD
+import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.RESET_DUE_DATE_BUTTON
+import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.SET_DUE_DATE_CHIP
+import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.SET_DUE_DATE_TODAY_CHIP
+import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.SET_DUE_DATE_TOMORROW_CHIP
 import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.SHEET_TITLE
 import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.TASK_LIST_TITLE
 import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.TITLE_FIELD
@@ -90,11 +114,14 @@ import net.opatry.tasks.app.ui.component.TaskEditorBottomSheetTestTag.VALIDATE_B
 import net.opatry.tasks.app.ui.tooling.TaskfolioThemedPreview
 import net.opatry.tasks.resources.Res
 import net.opatry.tasks.resources.dialog_cancel
+import net.opatry.tasks.resources.task_due_date_label_today
+import net.opatry.tasks.resources.task_due_date_label_tomorrow
+import net.opatry.tasks.resources.task_due_date_reset
+import net.opatry.tasks.resources.task_due_date_set
 import net.opatry.tasks.resources.task_editor_sheet_edit_title
 import net.opatry.tasks.resources.task_editor_sheet_list_dropdown_label
 import net.opatry.tasks.resources.task_editor_sheet_new_subtask_title
 import net.opatry.tasks.resources.task_editor_sheet_new_task_title
-import net.opatry.tasks.resources.task_editor_sheet_no_due_date_fallback
 import net.opatry.tasks.resources.task_editor_sheet_notes_field_label
 import net.opatry.tasks.resources.task_editor_sheet_notes_field_placeholder
 import net.opatry.tasks.resources.task_editor_sheet_title_field_empty_error
@@ -102,9 +129,6 @@ import net.opatry.tasks.resources.task_editor_sheet_title_field_label
 import net.opatry.tasks.resources.task_editor_sheet_title_field_placeholder
 import net.opatry.tasks.resources.task_editor_sheet_validate
 import org.jetbrains.compose.resources.stringResource
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.tooling.preview.PreviewParameter
-import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 
 @VisibleForTesting
 object TaskEditorBottomSheetTestTag {
@@ -114,9 +138,16 @@ object TaskEditorBottomSheetTestTag {
     const val TITLE_FIELD_ERROR_MESSAGE = "TASK_EDITOR_TITLE_FIELD_ERROR_MESSAGE"
     const val NOTES_FIELD = "TASK_EDITOR_NOTES_FIELD"
     const val DUE_DATE_CHIP = "TASK_EDITOR_DUE_DATE_CHIP"
+    const val RESET_DUE_DATE_BUTTON = "TASK_EDITOR_RESET_DUE_DATE_BUTTON"
+    const val SET_DUE_DATE_TODAY_CHIP = "TASK_EDITOR_SET_DUE_DATE_TODAY_CHIP"
+    const val SET_DUE_DATE_TOMORROW_CHIP = "TASK_EDITOR_SET_DUE_DATE_TOMORROW_CHIP"
+    const val SET_DUE_DATE_CHIP = "TASK_EDITOR_SET_DUE_DATE_CHIP"
     const val CANCEL_BUTTON = "TASK_EDITOR_CANCEL_BUTTON"
     const val VALIDATE_BUTTON = "TASK_EDITOR_VALIDATE_BUTTON"
 }
+
+/** Whether a sheet gives the focus to its first field when it opens. Off for pictures, without cursor nor keyboard. */
+val LocalFocusOnOpen = staticCompositionLocalOf { true }
 
 enum class TaskEditMode {
     Edit,
@@ -135,9 +166,20 @@ fun TaskEditorBottomSheet(
     showTaskListTitle: Boolean = false,
     sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     onDismiss: () -> Unit,
-    onEditDueDate: () -> Unit,
     onValidate: (TaskListUIModel, String, String, LocalDate?) -> Unit,
 ) {
+    val initialTitle = task?.title.orEmpty()
+    // all of it is saved, and kept from what the task was when the sheet opened
+    var newTitle by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(initialTitle, selection = TextRange(initialTitle.length)))
+    }
+    // avoid displaying an error message when user didn't even started to write content
+    var alreadyHadSomeContent by rememberSaveable { mutableStateOf(initialTitle.isNotBlank()) }
+    val titleHasError = newTitle.text.isBlank()
+    var newNotes by rememberSaveable { mutableStateOf(task?.notes.orEmpty()) }
+    var newDueDate by rememberSerializable(stateSerializer = LocalDate.serializer().nullable) { mutableStateOf(task?.dueDate) }
+    var showDueDatePicker by rememberSaveable { mutableStateOf(false) }
+
     ModalBottomSheet(
         sheetState = sheetState,
         onDismissRequest = onDismiss
@@ -147,21 +189,19 @@ fun TaskEditorBottomSheet(
             TaskEditMode.NewSubTask -> Res.string.task_editor_sheet_new_subtask_title
             TaskEditMode.NewTask -> Res.string.task_editor_sheet_new_task_title
         }
-        // FIXME remembers from 1 dialog to the other
-        val initialTitle = task?.title.takeUnless { editMode == TaskEditMode.NewSubTask }.orEmpty()
-        var newTitle by remember { mutableStateOf(initialTitle) }
-        // avoid displaying an error message when user didn't even started to write content
-        var alreadyHadSomeContent by remember { mutableStateOf(initialTitle.isNotBlank()) }
-        val titleHasError by remember {
-            derivedStateOf {
-                newTitle.isBlank()
-            }
-        }
-        // FIXME remembers from 1 dialog to the other
-        val initialNotes = task?.notes?.takeUnless { editMode == TaskEditMode.NewSubTask }.orEmpty()
-        var newNotes by remember { mutableStateOf(initialNotes) }
         var expandTaskListsDropDown by remember { mutableStateOf(false) }
         var targetList by remember { mutableStateOf(selectedTaskList) }
+
+        val titleFocusRequester = remember { FocusRequester() }
+        // once, not to take the focus back from another field when the screen is recreated
+        var shouldFocusTitle by rememberSaveable { mutableStateOf(true) }
+        val isFocusedOnOpen = LocalFocusOnOpen.current
+        LaunchedEffect(Unit) {
+            if (shouldFocusTitle && isFocusedOnOpen) {
+                titleFocusRequester.requestFocus()
+            }
+            shouldFocusTitle = false
+        }
 
         // FIXME doesn't work as expected BottomSheetDefaults.windowInsets.asPaddingValues()
         Column(
@@ -195,11 +235,12 @@ fun TaskEditorBottomSheet(
             OutlinedTextField(
                 newTitle,
                 onValueChange = {
-                    alreadyHadSomeContent = alreadyHadSomeContent || it.isNotBlank()
+                    alreadyHadSomeContent = alreadyHadSomeContent || it.text.isNotBlank()
                     newTitle = it
                 },
                 modifier = Modifier
                     .fillMaxWidth()
+                    .focusRequester(titleFocusRequester)
                     .testTag(TITLE_FIELD),
                 label = { Text(stringResource(Res.string.task_editor_sheet_title_field_label)) },
                 placeholder = { Text(stringResource(Res.string.task_editor_sheet_title_field_placeholder)) },
@@ -233,22 +274,13 @@ fun TaskEditorBottomSheet(
                 maxLines = 4,
             )
 
-            // TODO one of top of the other or side by side Date|TaskList
-            //  if one on top of the other, need to revise expansion height to display all content
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                // TODO Add shortcuts for Today, Tomorrow, Next Week
-                // FIXME when dialog is dismissed, current state is reset but shouldn't need to extract date picker dialog use
-                val dueDateLabel = task?.dateRange?.toLabel()?.takeUnless(String::isBlank)
-                    ?: stringResource(Res.string.task_editor_sheet_no_due_date_fallback)
-                AssistChip(
-                    onClick = onEditDueDate,
-                    modifier = Modifier.testTag(DUE_DATE_CHIP),
-                    enabled = false, // TODO not supported for now, super imposed dialogs breaks the flow
-                    shape = MaterialTheme.shapes.large,
-                    leadingIcon = { Icon(LucideIcons.CalendarDays, null) },
-                    label = { Text(dueDateLabel, color = task?.dateRange.toColor()) },
-                )
+            DueDateField(
+                dueDate = newDueDate,
+                onDueDateChange = { newDueDate = it },
+                onPickDueDate = { showDueDatePicker = true },
+            )
 
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val enableAdvancedTaskEdit = false // TODO implement advanced task edit
                 if (enableAdvancedTaskEdit && editMode == TaskEditMode.Edit) {
                     Box {
@@ -306,13 +338,83 @@ fun TaskEditorBottomSheet(
                 }
                 Button(
                     onClick = {
-                        onValidate(targetList, newTitle, newNotes, task?.dueDate)
+                        onValidate(targetList, newTitle.text, newNotes, newDueDate)
                     },
                     modifier = Modifier.testTag(VALIDATE_BUTTON),
-                    enabled = newTitle.isNotBlank()
+                    enabled = !titleHasError
                 ) {
                     Text(stringResource(Res.string.task_editor_sheet_validate))
                 }
+            }
+        }
+    }
+
+    // after the sheet, to open above it
+    if (showDueDatePicker) {
+        DueDatePickerDialog(
+            initialDueDate = newDueDate,
+            onDismissRequest = { showDueDatePicker = false },
+            onDueDateChange = {
+                newDueDate = it
+                showDueDatePicker = false
+            },
+        )
+    }
+}
+
+/** The date with a way to remove it, or shortcuts to set one. */
+@Composable
+private fun DueDateField(
+    dueDate: LocalDate?,
+    onDueDateChange: (LocalDate?) -> Unit,
+    onPickDueDate: () -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            LucideIcons.CalendarDays,
+            null,
+            Modifier.padding(end = 12.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (dueDate != null) {
+            val dateRange = dueDate.toDateRange()
+            AssistChip(
+                onClick = onPickDueDate,
+                label = { Text(dateRange.toLabel()) },
+                modifier = Modifier.testTag(DUE_DATE_CHIP),
+                shape = MaterialTheme.shapes.large,
+                colors = AssistChipDefaults.assistChipColors(labelColor = dateRange.toColor()),
+            )
+            IconButton(onClick = { onDueDateChange(null) }, Modifier.testTag(RESET_DUE_DATE_BUTTON)) {
+                Icon(LucideIcons.X, stringResource(Res.string.task_due_date_reset), Modifier.size(18.dp))
+            }
+        } else {
+            val colors = AssistChipDefaults.assistChipColors(
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                labelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AssistChip(
+                    onClick = { onDueDateChange(currentDay()) },
+                    label = { Text(stringResource(Res.string.task_due_date_label_today)) },
+                    modifier = Modifier.testTag(SET_DUE_DATE_TODAY_CHIP),
+                    shape = MaterialTheme.shapes.large,
+                    colors = colors,
+                )
+                AssistChip(
+                    onClick = { onDueDateChange(currentDay().plus(1, DateTimeUnit.DAY)) },
+                    label = { Text(stringResource(Res.string.task_due_date_label_tomorrow)) },
+                    modifier = Modifier.testTag(SET_DUE_DATE_TOMORROW_CHIP),
+                    shape = MaterialTheme.shapes.large,
+                    colors = colors,
+                )
+                AssistChip(
+                    onClick = onPickDueDate,
+                    label = { Icon(LucideIcons.CalendarPlus, stringResource(Res.string.task_due_date_set), Modifier.size(16.dp)) },
+                    modifier = Modifier.testTag(SET_DUE_DATE_CHIP),
+                    shape = MaterialTheme.shapes.large,
+                    colors = colors,
+                )
             }
         }
     }
@@ -402,7 +504,6 @@ private fun TaskEditorBottomSheetPreview(
                     sheetState = sheetState,
                     selectedTaskList = previewData.taskList,
                     onDismiss = {},
-                    onEditDueDate = {},
                     onValidate = { _, _, _, _ -> },
                 )
             }

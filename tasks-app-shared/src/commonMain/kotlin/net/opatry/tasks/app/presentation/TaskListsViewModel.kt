@@ -49,6 +49,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
@@ -150,7 +151,7 @@ internal fun TaskDataModel.asTaskUIModel(): TaskUIModel {
             title = title,
             notes = notes,
             dueDate = dueDate,
-            completionDate = requireNotNull(completionDate).toLocalDateTime(TimeZone.UTC).date,
+            completionDate = requireNotNull(completionDate).toLocalDateTime(TimeZoneContext.System.currentTimeZone()).date,
             position = DoneTaskPosition.fromPosition(position),
         )
     } else {

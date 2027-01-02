@@ -43,7 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -154,7 +154,7 @@ fun AccountSection(
 
 @Composable
 private fun AccountRow(account: AccountUIModel, onClick: (() -> Unit)?, onSignOut: () -> Unit) {
-    var showSignOutConfirmation by remember { mutableStateOf(false) }
+    var showSignOutConfirmation by rememberSaveable { mutableStateOf(false) }
 
     AppListItem(
         modifier = Modifier.testTag(AccountSectionTestTag.account(account.id)),

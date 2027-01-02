@@ -34,6 +34,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
@@ -77,8 +78,8 @@ private fun Context.planNextDay(policy: ExistingWorkPolicy) {
     WorkManager.getInstance(this).enqueueUniqueWork(NEW_DAY_WORK, policy, request)
 }
 
-/** Due dates are compared to the current day in UTC, everywhere in the app. The minute is a safety margin. */
-internal fun delayUntilNextDay(now: Instant): Duration {
-    val tomorrow = now.toLocalDateTime(TimeZone.UTC).date.plus(DatePeriod(days = 1))
-    return tomorrow.atStartOfDayIn(TimeZone.UTC) - now + 1.minutes
+/** Due dates are compared to the current day of the user. The minute is a safety margin. */
+internal fun delayUntilNextDay(now: Instant, timeZone: TimeZone = TimeZoneContext.System.currentTimeZone()): Duration {
+    val tomorrow = now.toLocalDateTime(timeZone).date.plus(DatePeriod(days = 1))
+    return tomorrow.atStartOfDayIn(timeZone) - now + 1.minutes
 }
