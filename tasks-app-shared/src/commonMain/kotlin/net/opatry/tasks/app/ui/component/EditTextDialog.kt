@@ -27,7 +27,9 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.Button
@@ -136,17 +138,21 @@ fun EditTextDialog(
                         .testTag(TEXT_FIELD),
                     label = { Text(stringResource(Res.string.edit_text_dialog_title)) },
                     maxLines = 1,
-                    supportingText = if (allowBlank) null else {
-                        {
-                            AnimatedVisibility(visible = hasError && alreadyHadSomeContent) {
-                                Text(
-                                    text = stringResource(Res.string.edit_text_dialog_empty_title_error),
-                                    modifier = Modifier.testTag(ERROR_MESSAGE)
-                                )
+                    supportingText = {
+                        Row(Modifier.fillMaxWidth()) {
+                            if (!allowBlank) {
+                                AnimatedVisibility(visible = hasError && alreadyHadSomeContent) {
+                                    Text(
+                                        text = stringResource(Res.string.edit_text_dialog_empty_title_error),
+                                        modifier = Modifier.testTag(ERROR_MESSAGE)
+                                    )
+                                }
                             }
+                            Spacer(Modifier.weight(1f))
+                            LengthCounter(titleFieldState.text.length, maxLength)
                         }
                     },
-                    isError = hasError && alreadyHadSomeContent,
+                    isError = (hasError && alreadyHadSomeContent) || titleFieldState.text.length >= maxLength,
                 )
                 Row(
                     Modifier.align(Alignment.End),

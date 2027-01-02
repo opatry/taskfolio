@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -271,18 +272,23 @@ fun TaskEditorBottomSheet(
                 placeholder = { Text(stringResource(Res.string.task_editor_sheet_title_field_placeholder)) },
                 maxLines = 1,
                 supportingText = {
-                    AnimatedVisibility(visible = titleHasError && alreadyHadSomeContent) {
-                        Text(
-                            text = stringResource(Res.string.task_editor_sheet_title_field_empty_error),
-                            modifier = Modifier.testTag(TITLE_FIELD_ERROR_MESSAGE),
-                        )
+                    Row(Modifier.fillMaxWidth()) {
+                        AnimatedVisibility(visible = titleHasError && alreadyHadSomeContent) {
+                            Text(
+                                text = stringResource(Res.string.task_editor_sheet_title_field_empty_error),
+                                modifier = Modifier.testTag(TITLE_FIELD_ERROR_MESSAGE),
+                            )
+                        }
+                        Spacer(Modifier.weight(1f))
+                        LengthCounter(newTitle.text.length, GoogleTasksLimits.TITLE_MAX_LENGTH)
                     }
                 },
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Text,
                     imeAction = ImeAction.Next,
                 ),
-                isError = titleHasError && alreadyHadSomeContent,
+                isError = (titleHasError && alreadyHadSomeContent) ||
+                    newTitle.text.length >= GoogleTasksLimits.TITLE_MAX_LENGTH,
             )
 
             OutlinedTextField(
@@ -294,6 +300,13 @@ fun TaskEditorBottomSheet(
                 label = { Text(stringResource(Res.string.task_editor_sheet_notes_field_label)) },
                 placeholder = { Text(stringResource(Res.string.task_editor_sheet_notes_field_placeholder)) },
                 leadingIcon = { Icon(LucideIcons.NotepadText, null) },
+                supportingText = {
+                    Row(Modifier.fillMaxWidth()) {
+                        Spacer(Modifier.weight(1f))
+                        LengthCounter(newNotes.length, GoogleTasksLimits.NOTES_MAX_LENGTH)
+                    }
+                },
+                isError = newNotes.length >= GoogleTasksLimits.NOTES_MAX_LENGTH,
                 singleLine = false,
                 minLines = 2,
                 maxLines = 4,

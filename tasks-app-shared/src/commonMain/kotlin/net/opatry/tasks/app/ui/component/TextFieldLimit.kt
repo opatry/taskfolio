@@ -22,8 +22,17 @@
 
 package net.opatry.tasks.app.ui.component
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+
+
+internal const val LENGTH_COUNTER_TAG = "LENGTH_COUNTER"
 
 /** Keeps at most [maxLength] characters, so pasted or typed text beyond the limit is cut instead of refused. */
 internal fun TextFieldValue.truncatedTo(maxLength: Int): TextFieldValue {
@@ -35,4 +44,20 @@ internal fun TextFieldValue.truncatedTo(maxLength: Int): TextFieldValue {
             selection.end.coerceAtMost(maxLength),
         ),
     )
+}
+
+/** The counter shows once the text fills at least 95% of the limit. */
+internal fun isNearLimit(length: Int, maxLength: Int): Boolean = length * 100 >= maxLength * 95
+
+/** Shows "length/max" near the limit, in the error color once the limit is reached. */
+@Composable
+internal fun LengthCounter(length: Int, maxLength: Int, modifier: Modifier = Modifier) {
+    AnimatedVisibility(visible = isNearLimit(length, maxLength), modifier = modifier) {
+        Text(
+            text = "$length/$maxLength",
+            color = if (length >= maxLength) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.testTag(LENGTH_COUNTER_TAG),
+        )
+    }
 }

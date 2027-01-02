@@ -27,11 +27,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -39,6 +41,7 @@ import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runComposeUiTest
 import net.opatry.tasks.app.ui.component.EditTextDialog
+import net.opatry.tasks.app.ui.component.LENGTH_COUNTER_TAG
 import net.opatry.tasks.app.ui.component.EditTextDialogTestTag.CANCEL_BUTTON
 import net.opatry.tasks.app.ui.component.EditTextDialogTestTag.DIALOG_TITLE
 import net.opatry.tasks.app.ui.component.EditTextDialogTestTag.ERROR_MESSAGE
@@ -83,6 +86,42 @@ class EditTextDialogTest {
 
         onNodeWithTag(TEXT_FIELD, useUnmergedTree = true)
             .assertTextEquals("abcde")
+    }
+
+    @Test
+    fun when_text_is_below_95_percent_of_max_length_then_length_counter_should_not_be_shown() = runComposeUiTest {
+        setContent {
+            EditTextDialog(
+                onDismissRequest = {},
+                validateLabel = "Validate",
+                onValidate = {},
+                maxLength = 100,
+            )
+        }
+
+        onNodeWithTag(TEXT_FIELD)
+            .performTextInput("a".repeat(94))
+
+        onAllNodesWithTag(LENGTH_COUNTER_TAG, useUnmergedTree = true)
+            .assertCountEquals(0)
+    }
+
+    @Test
+    fun when_text_reaches_95_percent_of_max_length_then_length_counter_should_show_length_and_max() = runComposeUiTest {
+        setContent {
+            EditTextDialog(
+                onDismissRequest = {},
+                validateLabel = "Validate",
+                onValidate = {},
+                maxLength = 100,
+            )
+        }
+
+        onNodeWithTag(TEXT_FIELD)
+            .performTextInput("a".repeat(95))
+
+        onNodeWithTag(LENGTH_COUNTER_TAG, useUnmergedTree = true)
+            .assertTextEquals("95/100")
     }
 
     @Test
