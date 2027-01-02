@@ -42,7 +42,6 @@ I do not aim to implement advanced features beyond what is supported by the Goog
 
 ## 🚧 Known Limitations
 
-- Authentication flow isn't 100% reliable yet ([#34](https://github.com/opatry/taskfolio/issues/34)).
 - Task deadlines aren't supported ([#285](https://github.com/opatry/taskfolio/issues/285)).
 
 ## 🛠️ Tech stack
