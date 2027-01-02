@@ -34,6 +34,9 @@ import net.opatry.logging.Logger
 import net.opatry.logging.PrintLogger
 import net.opatry.tasks.CredentialsStorage
 import net.opatry.tasks.NowProvider
+import net.opatry.tasks.app.auth.AccountCredentialsStorage
+import net.opatry.tasks.app.auth.LegacyCredentialsFile
+import net.opatry.tasks.app.auth.SecretStore
 import net.opatry.tasks.app.presentation.ReviewViewModel
 import net.opatry.tasks.app.presentation.TaskListsViewModel
 import net.opatry.tasks.app.presentation.AppLanguageRepository
@@ -121,6 +124,7 @@ class AndroidDITest {
     fun `verify app module`() {
         tasksAppModule.verify(
             injections = injectedParameters(
+                definition<AccountCredentialsStorage>(SecretStore::class, LegacyCredentialsFile::class, UserDao::class, Logger::class),
                 definition<PendingChangeRecorder>(TaskListDao::class, TaskDao::class, PendingChangeDao::class),
                 definition<ThemeViewModel>(ThemeModeStorage::class),
                 definition<LanguageViewModel>(AppLanguageRepository::class),

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Olivier Patry
+ * Copyright (c) 2027 Olivier Patry
  *
  * Permission is hereby granted, free of charge, to any person obtaining
  * a copy of this software and associated documentation files (the "Software"),
@@ -20,32 +20,30 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package net.opatry.tasks
+package net.opatry.tasks.app.auth
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
-import java.io.File
+import kotlinx.io.buffered
+import kotlinx.io.files.Path
+import kotlinx.io.files.SystemFileSystem
+import kotlinx.io.readString
 
+/** Where the credentials of the only account were stored, unprotected, before each account had its own. */
+class LegacyCredentialsFile(filepath: String) {
+    private val path = Path(filepath)
 
-actual class FileCredentialsStorage actual constructor(filepath: String) : CredentialsStorage {
-    private val file: File = File(filepath)
-
-    actual override suspend fun load(): TokenCache? {
-        return withContext(Dispatchers.IO) {
-            if (file.isFile) {
-                file.readText().let(Json::decodeFromString)
-            } else {
-                null
-            }
+    /** @return `null` if there is none. */
+    suspend fun read(): String? = withContext(Dispatchers.IO) {
+        if (SystemFileSystem.exists(path)) {
+            SystemFileSystem.source(path).buffered().use { it.readString() }
+        } else {
+            null
         }
     }
 
-    actual override suspend fun store(tokenCache: TokenCache) {
-        val json = Json { prettyPrint = true }
-        withContext(Dispatchers.IO) {
-            file.parentFile?.mkdirs()
-            file.writeText(json.encodeToString(tokenCache))
-        }
+    suspend fun delete() = withContext(Dispatchers.IO) {
+        SystemFileSystem.delete(path, mustExist = false)
     }
 }

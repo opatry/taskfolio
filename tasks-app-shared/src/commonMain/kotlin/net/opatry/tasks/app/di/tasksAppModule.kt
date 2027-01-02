@@ -24,6 +24,8 @@ package net.opatry.tasks.app.di
 
 import net.opatry.google.profile.HttpUserInfoApi
 import net.opatry.google.profile.UserInfoApi
+import net.opatry.tasks.CredentialsStorage
+import net.opatry.tasks.app.auth.AccountCredentialsStorage
 import net.opatry.tasks.app.auth.SignInExpiration
 import net.opatry.tasks.app.presentation.TaskListsViewModel
 import net.opatry.tasks.app.presentation.ThemeViewModel
@@ -36,11 +38,13 @@ import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.core.qualifier.named
+import org.koin.dsl.bind
 import org.koin.dsl.module
 
 
 val tasksAppModule = module {
     singleOf(::SignInExpiration)
+    singleOf(::AccountCredentialsStorage) bind CredentialsStorage::class
     singleOf(::PendingChangeRecorder)
     singleOf(::TaskSynchronizer)
     singleOf(::TaskRepository)

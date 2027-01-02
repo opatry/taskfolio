@@ -121,7 +121,7 @@ class UserViewModel(
         viewModelScope.launch {
             var userInfo: UserInfo? = null
             taskRepository.changeAccount {
-                credentialsStorage.store(
+                credentialsStorage.storeForNewSignIn(
                     TokenCache(
                         token.accessToken,
                         token.refreshToken,
@@ -137,7 +137,7 @@ class UserViewModel(
             logger.logInfo(if (userInfo != null) "Signed in" else "Signed in without user info")
             _state.value = userInfo?.let {
                 val userEntity = it.asUserEntity(isSignedIn = true)
-                userDao.setSignedInUser(userEntity)
+                credentialsStorage.assignTo(userDao.setSignedInUser(userEntity))
                 UserState.SignedIn(userEntity.name, userEntity.email, userEntity.avatarUrl)
             } ?: UserState.Unsigned
         }

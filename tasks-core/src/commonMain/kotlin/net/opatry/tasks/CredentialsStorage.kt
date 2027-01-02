@@ -40,7 +40,16 @@ data class TokenCache(
 )
 
 
+/** Credentials of the account in use. */
 interface CredentialsStorage {
     suspend fun load(): TokenCache?
+
+    /** Removes what is stored when [tokenCache] is empty. */
     suspend fun store(tokenCache: TokenCache)
+
+    /** Stores credentials of an account which isn't identified yet, they are used until [assignTo] tells whose they are. */
+    suspend fun storeForNewSignIn(tokenCache: TokenCache) = store(tokenCache)
+
+    /** Tells that credentials given to [storeForNewSignIn] are the ones of a user, identified by its local id. */
+    suspend fun assignTo(userId: Long) = Unit
 }

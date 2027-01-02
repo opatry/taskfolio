@@ -61,6 +61,8 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import org.mockito.kotlin.never
 
+private const val LOCAL_USER_ID = 42L
+
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(MockitoJUnitRunner::class)
 class UserViewModelTest {
@@ -100,6 +102,7 @@ class UserViewModelTest {
         lenient().`when`(runBlocking { taskRepository.changeAccount(any()) }).doSuspendableAnswer {
             areUnsentChangesDiscarded = it.getArgument<suspend () -> Boolean>(0).invoke()
         }
+        lenient().`when`(runBlocking { userDao.setSignedInUser(any()) }).thenReturn(LOCAL_USER_ID)
     }
 
     @Test
@@ -142,7 +145,7 @@ class UserViewModelTest {
         )
         advanceUntilIdle()
 
-        then(credentialsStorage).should().store(
+        then(credentialsStorage).should().storeForNewSignIn(
             TokenCache(
                 accessToken = "accessToken",
                 refreshToken = "refreshToken",
@@ -158,6 +161,7 @@ class UserViewModelTest {
                 isSignedIn = true,
             )
         )
+        then(credentialsStorage).should().assignTo(LOCAL_USER_ID)
         assertEquals(
             UserState.SignedIn(
                 name = "name",
@@ -186,7 +190,7 @@ class UserViewModelTest {
         )
         advanceUntilIdle()
 
-        then(credentialsStorage).should().store(
+        then(credentialsStorage).should().storeForNewSignIn(
             TokenCache(
                 accessToken = "accessToken",
                 refreshToken = "refreshToken",
@@ -215,7 +219,7 @@ class UserViewModelTest {
         )
         advanceUntilIdle()
 
-        verify(credentialsStorage).store(
+        verify(credentialsStorage).storeForNewSignIn(
             TokenCache(
                 accessToken = "accessToken",
                 refreshToken = "refreshToken",
@@ -245,7 +249,7 @@ class UserViewModelTest {
         )
         advanceUntilIdle()
 
-        verify(credentialsStorage).store(
+        verify(credentialsStorage).storeForNewSignIn(
             TokenCache(
                 accessToken = "accessToken",
                 refreshToken = "refreshToken",

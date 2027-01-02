@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Olivier Patry
+ * Copyright (c) 2027 Olivier Patry
  *
  * Permission is hereby granted, free of charge, to any person obtaining
  * a copy of this software and associated documentation files (the "Software"),
@@ -20,14 +20,27 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package net.opatry.tasks
+package net.opatry.tasks.app.auth
 
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import java.security.KeyStore
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
 
-/**
- * ⚠️ Convenience implementation for development, totally unsecure way to store OAuth credentials.
- */
-expect class FileCredentialsStorage(filepath: String) : CredentialsStorage {
-    // K2 requires override here (wasn't required in K1)
-    override suspend fun load(): TokenCache?
-    override suspend fun store(tokenCache: TokenCache)
+private const val KEYSTORE = "AndroidKeyStore"
+
+/** The key can't be read, even by the app: it's only usable on this device. It's created at first use. */
+internal fun getOrCreateKeystoreKey(alias: String): SecretKey {
+    val keyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
+    (keyStore.getKey(alias, null) as? SecretKey)?.let { return it }
+
+    val spec = KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+        .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+        .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+        .setKeySize(256)
+        .build()
+    return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE)
+        .apply { init(spec) }
+        .generateKey()
 }

@@ -30,8 +30,10 @@ import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
 import io.ktor.client.engine.HttpClientEngineFactory
 import io.ktor.client.engine.cio.CIO
-import net.opatry.tasks.CredentialsStorage
-import net.opatry.tasks.FileCredentialsStorage
+import net.opatry.tasks.app.auth.EncryptedFileSecretStore
+import net.opatry.tasks.app.auth.LegacyCredentialsFile
+import net.opatry.tasks.app.auth.SecretStore
+import net.opatry.tasks.app.auth.getOrCreateKeystoreKey
 import net.opatry.tasks.app.presentation.AppCompatLanguageRepository
 import net.opatry.tasks.app.presentation.AppLanguageRepository
 import net.opatry.tasks.app.presentation.DataStoreThemeModeStorage
@@ -73,10 +75,17 @@ actual fun platformModule(target: String): Module = module {
         Room.databaseBuilder<TasksAppDatabase>(appContext, dbFile.absolutePath)
     }
 
-    single<CredentialsStorage> {
-        // TODO store in database
-        val context = get<Context>()
-        val credentialsFile = File(context.cacheDir, "google_auth_token_cache.json")
-        FileCredentialsStorage(credentialsFile.absolutePath)
+    single<SecretStore> {
+        // as for the database, tests have their own credentials
+        val directory = File(get<Context>().noBackupFilesDir, if (target == "test") "credentials_test" else "credentials")
+        if (target == "test") {
+            directory.deleteRecursively()
+        }
+        EncryptedFileSecretStore(directory, get()) { getOrCreateKeystoreKey("credentials") }
+    }
+
+    single {
+        val filename = if (target == "test") "google_auth_token_cache_test.json" else "google_auth_token_cache.json"
+        LegacyCredentialsFile(File(get<Context>().cacheDir, filename).absolutePath)
     }
 }

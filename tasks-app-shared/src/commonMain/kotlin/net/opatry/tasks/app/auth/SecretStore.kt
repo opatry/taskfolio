@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Olivier Patry
+ * Copyright (c) 2027 Olivier Patry
  *
  * Permission is hereby granted, free of charge, to any person obtaining
  * a copy of this software and associated documentation files (the "Software"),
@@ -20,32 +20,12 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package net.opatry.tasks
+package net.opatry.tasks.app.auth
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
-import java.io.File
-
-
-actual class FileCredentialsStorage actual constructor(filepath: String) : CredentialsStorage {
-    private val file: File = File(filepath)
-
-    actual override suspend fun load(): TokenCache? {
-        return withContext(Dispatchers.IO) {
-            if (file.isFile) {
-                file.readText().let(Json::decodeFromString)
-            } else {
-                null
-            }
-        }
-    }
-
-    actual override suspend fun store(tokenCache: TokenCache) {
-        val json = Json { prettyPrint = true }
-        withContext(Dispatchers.IO) {
-            file.parentFile?.mkdirs()
-            file.writeText(json.encodeToString(tokenCache))
-        }
-    }
+/** Keeps secrets out of reach of others, as much as the platform allows it. */
+interface SecretStore {
+    /** @return `null` if there is none, or if it can't be read anymore. */
+    suspend fun read(name: String): String?
+    suspend fun write(name: String, secret: String)
+    suspend fun delete(name: String)
 }
