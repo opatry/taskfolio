@@ -36,8 +36,6 @@ Refer to the root project's [`build.gradle.kts`](build.gradle.kts#L55-L90) for d
 
 [**Taskfolio**](https://opatry.github.io/taskfolio) is an Android task management app built using [Google Tasks API](https://developers.google.com/tasks/reference/rest). Developed to demonstrate my expertise in modern Android development, it highlights my skills in architecture, UI design with Jetpack Compose, OAuth authentication, and more—all packaged in a sleek, user-friendly interface.
 
-> I set out to revisit the classical TODO app, ‘local-first’ syncing with Google Tasks—aiming for an <abbr title="Minimum Viable Experience">MVE</abbr> in 2 weeks, focusing on the 80/20 rule to nail the essentials.
-
 | ![Task lists](fastlane/metadata/android/en-US/images/phoneScreenshots/1_lists.png) | ![Tasks by due date](fastlane/metadata/android/en-US/images/phoneScreenshots/2_work.png) | ![Subtasks](fastlane/metadata/android/en-US/images/phoneScreenshots/3_subtasks.png) | ![Task editor](fastlane/metadata/android/en-US/images/phoneScreenshots/4_edit.png) | ![All tasks complete](fastlane/metadata/android/en-US/images/phoneScreenshots/5_done.png) | ![Dark mode](fastlane/metadata/android/en-US/images/phoneScreenshots/6_dark.png) |
 | --- | --- | --- | --- | --- | --- |
 
@@ -91,33 +89,33 @@ Some features exist in the official Google Tasks apps but are not exposed by the
 ## 🗺️ Project breakdown
 
 - `:google`
-  - [`:oauth`](google/oauth/) <span style="color: #00FF00;">■■■■■■■■■■</span> 100%
+  - [`:oauth`](google/oauth/)
     - [Google OAuth2](https://developers.google.com/identity/protocols/oauth2) authentication with Kotlin & Ktor
     - KMP
-  - [`:oauth-http`](google/oauth-http/) <span style="color: #00FF00;">■■■■■■■■■■</span> 100%
+  - [`:oauth-http`](google/oauth-http/)
     - OAuth2 HTTP redirection for desktop without deep links using Ktor server
     - KMP
-  - [`:tasks`](google/tasks) <span style="color: #00FF00;">■■■■■■■■■■</span> 100%
+  - [`:tasks`](google/tasks)
     - [Google Tasks REST API](https://developers.google.com/tasks/reference/rest) bindings for Kotlin using Ktor HTTP client 
     - KMP
-- [`:lucide-icons`](lucide-icons) <span style="color: #00FF00;">■■■■■■■■■■</span> 100%
+- [`:lucide-icons`](lucide-icons)
   - [Lucide Icons](https://lucide.dev/icons/) for Compose
   - Made from [Compose Icons](https://composeicons.com/icon-libraries/lucide) (not using the direct Gradle dependency to tweak stroke width), new ones are added with [`tools/lucide`](tools/lucide)
   - Only integrates what seem relevant for the app needs
   - KMP
-- [`:tasks-core`](tasks-core) <span style="color: #66FF00;">■■■■■■■■</span>□□ 80%
+- [`:tasks-core`](tasks-core)
   - Taskfolio business logic
   - Local first with Room database, sync with Google Tasks 
   - KMP
-- [`:tasks-app-shared`](tasks-app-shared) <span style="color: #66FF00;">■■■■■■■■</span>□□ 80%
+- [`:tasks-app-shared`](tasks-app-shared)
   - All screens & UI components integrating the `:tasks-core` business logic
     in Compose
   - KMP
-- [`:tasks-app-desktop`](tasks-app-desktop) <span style="color: #33FF00;">■■■■■■■■■</span>□ 90%
+- [`:tasks-app-desktop`](tasks-app-desktop)
   - The Desktop application (thin layer fully reusing `:tasks-app-shared`)
-- [`:tasks-app-android`](tasks-app-android) <span style="color: #66FF00;">■■■■■■■■</span>□□ 80%
+- [`:tasks-app-android`](tasks-app-android)
   - The Android application (thin layer fully reusing `:tasks-app-shared`)
-- [`website/`](website) <span style="color: #00FF00;">■■■■■■■■■■</span> 100%
+- [`website/`](website)
   - The [static site](https://opatry.github.io/taskfolio/) presenting the project
   - Made with [Jekyll](https://jekyllrb.com/) and served by [Github pages](https://pages.github.com/)
 
@@ -138,9 +136,9 @@ PLAYSTORE_SECRET_PASSPHRASE=MY_SECRET ./_ci/decrypt_secrets.sh
 
 ### Stub setup
 
-Alternatively, you can stub the necessary files to make the project compile.
+Debug builds need no setup: the debug `google-services.json`, the OAuth client JSON and the dev keystore are committed.
+Only the production `google-services.json` is missing from a checkout. To build a release locally, stub it with the script below.
 The release signing config is irrelevant for local development and can be ignored.
-As for `google-services.json`, a simple stub is sufficient for local setup.
 
 ```bash
 ./_ci/stub_secrets.sh
@@ -152,23 +150,15 @@ The production `google-services.json` file is ignored by SCM to avoid exposing A
 To update it, download the new version, encrypt it using `gpg --symmetric --cipher-algo AES256 google-services.json` 
 and store this in `_ci/google-services.json.gpg`.
 The `decrypt_secrets.sh` will take it into account.
-</details>
 
 ### Compose hot reload 🔥
-
-<details>
-<summary>See details…</summary>
 
 It is possible to use [Compose hot reload](https://github.com/JetBrains/compose-hot-reload) on
 desktop app by running the `:tasks-app-desktop:hotRun` Gradle task.
 
-You'll see a Compose icon near the top left corner of the window.
+A floating toolbar appears next to the app window, with the Compose hot reload icon at the top.
 
 ![](assets/compose-hot-reload-icon.png)
-
-When clicking on it, it will open a new window with the hot reload status.
-
-![](assets/compose-hot-reload-console.png)
 </details>
 
 ## ⚖️ License
@@ -176,7 +166,7 @@ When clicking on it, it will open a new window with the hot reload status.
 ```
 The MIT License (MIT)
 
-Copyright (c) 2024-2026 Olivier Patry
+Copyright (c) 2024-2027 Olivier Patry
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
