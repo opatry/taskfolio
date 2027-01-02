@@ -20,7 +20,7 @@
   OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
   -->
 
-<!-- Same as `main`, for the application id of the `debug` build type. -->
+<!-- Same as `main`, for the application id of the `debug` build type, plus the network logs. -->
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <shortcut
         android:icon="@drawable/ic_shortcut_new_task"
@@ -30,6 +30,15 @@
         <intent
             android:action="net.opatry.tasks.action.NEW_TASK"
             android:targetClass="net.opatry.tasks.app.widget.NewTaskActivity"
+            android:targetPackage="net.opatry.tasks.app.dev" />
+    </shortcut>
+    <shortcut
+        android:icon="@drawable/ic_shortcut_network_logs"
+        android:shortcutId="network_logs"
+        android:shortcutShortLabel="@string/shortcut_network_logs_label">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="ro.cosminmihu.ktor.monitor.ui.KtorMonitorActivity"
             android:targetPackage="net.opatry.tasks.app.dev" />
     </shortcut>
 </shortcuts>
