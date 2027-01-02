@@ -29,6 +29,9 @@ import androidx.room.RoomDatabase
 import androidx.room.RoomDatabaseConstructor
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.execSQL
 import net.opatry.tasks.data.entity.PendingChangeEntity
 import net.opatry.tasks.data.entity.TaskEntity
 import net.opatry.tasks.data.entity.TaskListEntity
@@ -56,6 +59,22 @@ object Converters {
     fun pendingChangeTypeToString(type: PendingChangeEntity.Type?): String? = type?.name
 }
 
+/** Each sign in used to add a user, even for a known account. Keeps the signed in one, or the newest one. */
+val UniqueUserMigration = object : Migration(6, 7) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL(
+            """
+            DELETE FROM user WHERE EXISTS (
+                SELECT 1 FROM user AS kept
+                WHERE kept.remote_id = user.remote_id
+                    AND (kept.is_signed_in > user.is_signed_in OR (kept.is_signed_in = user.is_signed_in AND kept.id > user.id))
+            )
+            """.trimIndent()
+        )
+        connection.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_user_remote_id` ON `user` (`remote_id`)")
+    }
+}
+
 @Database(
     entities = [
         TaskListEntity::class,
@@ -63,13 +82,14 @@ object Converters {
         UserEntity::class,
         PendingChangeEntity::class,
     ],
-    version = 6,
+    version = 7,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), // add user table
         AutoMigration(from = 2, to = 3), // add sorting column in task_list table
         AutoMigration(from = 3, to = 4), // add pending_change table
         AutoMigration(from = 4, to = 5), // add is_attempted column in pending_change table
         AutoMigration(from = 5, to = 6), // add rejection & failure columns in pending_change table
+        // from 6 to 7: UniqueUserMigration
     ],
 )
 @ConstructedBy(TasksAppDatabaseConstructor::class)

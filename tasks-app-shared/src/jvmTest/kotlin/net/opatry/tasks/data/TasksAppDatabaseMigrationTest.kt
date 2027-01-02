@@ -34,7 +34,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-private const val LATEST_VERSION = 6
+private const val LATEST_VERSION = 7
 
 class TasksAppDatabaseMigrationTest {
     private val databasePath = Files.createTempFile("tasks", ".db").also { it.deleteIfExists() }
@@ -80,12 +80,44 @@ class TasksAppDatabaseMigrationTest {
             connection.execSQL("INSERT INTO pending_change (type, date, task_list_local_id, title) VALUES ('CreateTask', '2025-01-01T00:00:00Z', 1, 'task')")
         }
 
-        migrationTestHelper.runMigrationsAndValidate(LATEST_VERSION).use { connection ->
+        migrationTestHelper.runMigrationsAndValidate(LATEST_VERSION, listOf(UniqueUserMigration)).use { connection ->
             connection.prepare("SELECT title, is_attempted FROM pending_change").use { statement ->
                 assertTrue(statement.step())
                 assertEquals("task", statement.getText(0))
                 assertEquals(0, statement.getLong(1))
             }
         }
+    }
+
+    private fun migrateUsers(vararg values: String): List<Long> {
+        migrationTestHelper.createDatabase(6).use { connection ->
+            values.forEach { connection.execSQL("INSERT INTO user (id, remote_id, name, is_signed_in) VALUES ($it)") }
+        }
+        return migrationTestHelper.runMigrationsAndValidate(7, listOf(UniqueUserMigration)).use { connection ->
+            connection.prepare("SELECT id FROM user ORDER BY id").use { statement ->
+                buildList { while (statement.step()) add(statement.getLong(0)) }
+            }
+        }
+    }
+
+    @Test
+    fun `migration from 6 to 7 keeps the signed in user of each account`() {
+        val userIds = migrateUsers("1, 'a', 'old', 0", "2, 'a', 'signed in', 1", "3, 'a', 'newer', 0", "4, 'b', 'other', 0")
+
+        assertEquals(listOf(2L, 4L), userIds)
+    }
+
+    @Test
+    fun `migration from 6 to 7 keeps the newest user of each account when signed out`() {
+        val userIds = migrateUsers("1, 'a', 'old', 0", "2, 'b', 'other', 0", "3, 'a', 'newest', 0")
+
+        assertEquals(listOf(2L, 3L), userIds)
+    }
+
+    @Test
+    fun `migration from 6 to 7 keeps the user who never signed in`() {
+        val userIds = migrateUsers("1, NULL, '', 0", "2, 'a', 'name', 1")
+
+        assertEquals(listOf(1L, 2L), userIds)
     }
 }

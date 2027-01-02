@@ -85,12 +85,11 @@ class UserDaoTest {
         )
         val id = userDao.insert(user)
 
-        val updatedId = userDao.upsert(user.copy(id = id, remoteId = "newRemoteId", name = "newName"))
+        userDao.upsert(user.copy(id = id, remoteId = "newRemoteId", name = "newName"))
 
         val updatedUser = userDao.getById(id)
         assertNotNull(updatedUser)
-        assertEquals(id, updatedId)
-        assertEquals(updatedId, updatedUser.id)
+        assertEquals(id, updatedUser.id)
         assertEquals("newRemoteId", updatedUser.remoteId)
         assertEquals("newName", updatedUser.name)
     }
@@ -204,7 +203,7 @@ class UserDaoTest {
     fun when_setSignedInUser_then_any_signed_in_user_should_be_unsigned_and_given_user_signed() = runWithInMemoryDatabase { userDao ->
         val user0Id = userDao.insert(UserEntity(name = "name3", isSignedIn = false))
         val user1Id = userDao.insert(UserEntity(remoteId = "remoteId1", name = "name1", isSignedIn = true))
-        val user2Id = userDao.insert(UserEntity(remoteId = "remoteId1", name = "name1", isSignedIn = true))
+        val user2Id = userDao.insert(UserEntity(remoteId = "remoteId2", name = "name2", isSignedIn = true))
 
         val user0 = userDao.getById(user0Id)
         assertNotNull(user0)
@@ -219,5 +218,21 @@ class UserDaoTest {
         val user2 = userDao.getById(user2Id)
         assertNotNull(user2)
         assertFalse(user2.isSignedIn)
+    }
+
+    @Test
+    fun when_same_account_signs_in_again_then_its_user_is_updated_and_keeps_its_id() = runWithInMemoryDatabase { userDao ->
+        userDao.setSignedInUser(UserEntity(remoteId = "remoteId", name = "name"))
+        val initialUser = userDao.getCurrentUser()
+        assertNotNull(initialUser)
+        userDao.setSignedInUser(UserEntity(remoteId = "otherRemoteId", name = "otherName"))
+
+        userDao.setSignedInUser(UserEntity(remoteId = "remoteId", name = "newName", email = "email"))
+
+        val user = userDao.getCurrentUser()
+        assertNotNull(user)
+        assertEquals(initialUser.id, user.id)
+        assertEquals("newName", user.name)
+        assertEquals("email", user.email)
     }
 }

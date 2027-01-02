@@ -24,15 +24,19 @@ package net.opatry.tasks.data.entity
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
 
-@Entity(tableName = "user")
+@Entity(
+    tableName = "user",
+    indices = [Index(value = ["remote_id"], unique = true)],
+)
 data class UserEntity(
     @PrimaryKey(autoGenerate = true)
     @ColumnInfo(name = "id")
     val id: Long = 0,
-    @ColumnInfo(name = "remote_id") // TODO must be unique
+    @ColumnInfo(name = "remote_id")
     val remoteId: String? = null,
     @ColumnInfo(name = "name")
     val name: String,

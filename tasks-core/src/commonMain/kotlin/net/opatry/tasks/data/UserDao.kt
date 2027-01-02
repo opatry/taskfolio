@@ -27,6 +27,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.Upsert
 import net.opatry.tasks.data.entity.UserEntity
 
 
@@ -35,7 +36,8 @@ interface UserDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(user: UserEntity): Long
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    /** @return the id of the user when inserted, `-1` when updated. */
+    @Upsert
     suspend fun upsert(user: UserEntity): Long
 
     @Query("SELECT * FROM user WHERE remote_id = :remoteId")
@@ -61,9 +63,16 @@ interface UserDao {
     @Query("UPDATE user SET is_signed_in = false WHERE id = :id")
     suspend fun clearSignedInStatus(id: Long)
 
+    /**
+     * An account already known keeps its id, whatever the one of [userEntity].
+     *
+     * @return the id of the user.
+     */
     @Transaction
-    suspend fun setSignedInUser(userEntity: UserEntity) {
+    suspend fun setSignedInUser(userEntity: UserEntity): Long {
         clearAllSignedInStatus()
-        upsert(userEntity.copy(isSignedIn = true))
+        val id = userEntity.remoteId?.let { getByRemoteId(it) }?.id ?: userEntity.id
+        val insertedId = upsert(userEntity.copy(id = id, isSignedIn = true))
+        return if (insertedId == -1L) id else insertedId
     }
 }
