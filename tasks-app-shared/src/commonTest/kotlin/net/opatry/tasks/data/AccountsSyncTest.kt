@@ -143,6 +143,29 @@ class AccountsSyncTest {
     }
 
     @Test
+    fun no_request_is_made_for_changes_when_the_credentials_arent_accepted_anymore() = runAccountsTest {
+        signInAndSync(alice)
+        expireActiveAccount()
+        val requestCount = alice.requestCount
+
+        val taskListId = repository.createTaskList("new")
+        repository.renameTaskList(taskListId, "renamed")
+        repository.createTask(taskListId, title = "added")
+        repository.updateTaskTitle(taskId("a1"), "edited")
+        repository.indentTask(taskId("a2"))
+        repository.unindentTask(taskId("a2"))
+        repository.toggleTaskCompletionState(taskId("a2"))
+        repository.moveToList(taskId("edited"), taskListId)
+        repository.deleteTask(taskId("added"))
+        repository.deleteTaskList(taskListId)
+        repository.sync()
+        repository.syncChanges(null)
+        repository.syncAllAccounts()
+
+        assertEquals(requestCount, alice.requestCount)
+    }
+
+    @Test
     fun only_the_active_account_is_fetched() = runAccountsTest {
         signInAndSync(alice)
         signInAndSync(bob)
