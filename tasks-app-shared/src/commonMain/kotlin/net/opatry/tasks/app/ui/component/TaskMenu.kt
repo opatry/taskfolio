@@ -261,6 +261,14 @@ private fun MoveToMenuItem(
 private fun DueDateMenuItems(task: TaskUIModel.Todo, onUpdate: (DueDateUpdate) -> Unit) {
     val dateRange = task.dateRange
 
+    DropdownMenuItem(
+        text = {
+            RowWithIcon(stringResource(Res.string.task_due_date_set), LucideIcons.CalendarDays)
+        },
+        onClick = { onUpdate(DueDateUpdate.Pick) },
+        modifier = Modifier.testTag(PICK_DUE_DATE),
+    )
+
     if (dateRange !is DateRange.Today) {
         DropdownMenuItem(
             text = {
@@ -280,14 +288,6 @@ private fun DueDateMenuItems(task: TaskUIModel.Todo, onUpdate: (DueDateUpdate) -
             modifier = Modifier.testTag(DUE_TOMORROW),
         )
     }
-
-    DropdownMenuItem(
-        text = {
-            RowWithIcon(stringResource(Res.string.task_due_date_set), LucideIcons.CalendarDays)
-        },
-        onClick = { onUpdate(DueDateUpdate.Pick) },
-        modifier = Modifier.testTag(PICK_DUE_DATE),
-    )
 
     if (task.dueDate != null) {
         DropdownMenuItem(

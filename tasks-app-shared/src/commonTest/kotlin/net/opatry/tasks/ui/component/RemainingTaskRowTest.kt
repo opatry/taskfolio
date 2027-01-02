@@ -33,6 +33,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onFirst
@@ -233,33 +234,31 @@ class RemainingTaskRowTest {
         }
         onNodeWithTag(MENU_ICON).performClick()
 
-        listOf(DUE_TODAY, DUE_TOMORROW, PICK_DUE_DATE, RESET_DUE_DATE).forEach { item ->
-            if (item in items) {
-                onNodeWithTag(item).assertIsDisplayed().assertIsEnabled()
-            } else {
-                onNodeWithTag(item).assertDoesNotExist()
-            }
-        }
+        // from top to bottom
+        val shownItems = listOf(PICK_DUE_DATE, DUE_TODAY, DUE_TOMORROW, RESET_DUE_DATE)
+            .filter { onAllNodesWithTag(it).fetchSemanticsNodes().isNotEmpty() }
+            .sortedBy { onNodeWithTag(it).assertIsDisplayed().assertIsEnabled().getUnclippedBoundsInRoot().top }
+        assertEquals(items.toList(), shownItems)
     }
 
     @Test
     fun when_task_has_no_due_date_then_its_menu_only_offers_to_set_one() = runComposeUiTest {
-        assertDueDateMenu(dueDate = null, DUE_TODAY, DUE_TOMORROW, PICK_DUE_DATE)
+        assertDueDateMenu(dueDate = null, PICK_DUE_DATE, DUE_TODAY, DUE_TOMORROW)
     }
 
     @Test
     fun when_task_is_due_today_then_its_menu_offers_the_other_dates_or_none() = runComposeUiTest {
-        assertDueDateMenu(dueDate = today, DUE_TOMORROW, PICK_DUE_DATE, RESET_DUE_DATE)
+        assertDueDateMenu(dueDate = today, PICK_DUE_DATE, DUE_TOMORROW, RESET_DUE_DATE)
     }
 
     @Test
     fun when_task_is_due_tomorrow_then_its_menu_offers_the_other_dates_or_none() = runComposeUiTest {
-        assertDueDateMenu(dueDate = today.plus(1, DateTimeUnit.DAY), DUE_TODAY, PICK_DUE_DATE, RESET_DUE_DATE)
+        assertDueDateMenu(dueDate = today.plus(1, DateTimeUnit.DAY), PICK_DUE_DATE, DUE_TODAY, RESET_DUE_DATE)
     }
 
     @Test
     fun when_task_is_overdue_then_its_menu_offers_all_dates_or_none() = runComposeUiTest {
-        assertDueDateMenu(dueDate = today.minus(1, DateTimeUnit.DAY), DUE_TODAY, DUE_TOMORROW, PICK_DUE_DATE, RESET_DUE_DATE)
+        assertDueDateMenu(dueDate = today.minus(1, DateTimeUnit.DAY), PICK_DUE_DATE, DUE_TODAY, DUE_TOMORROW, RESET_DUE_DATE)
     }
 
     @Test
