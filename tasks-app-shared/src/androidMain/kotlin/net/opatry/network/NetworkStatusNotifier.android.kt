@@ -41,6 +41,8 @@ fun initNetworkMonitor(context: Context) {
 }
 
 /**
+ * Only networks on which the system could reach the Internet count, a Wi-Fi without Internet access doesn't.
+ *
  * VPNs are ignored: they can stay connected without any network below them (in airplane mode for instance).
  */
 @RequiresPermission(android.Manifest.permission.ACCESS_NETWORK_STATE)
@@ -67,6 +69,7 @@ actual fun networkStateFlow(): Flow<Boolean> = callbackFlow {
 
     val networkRequest = NetworkRequest.Builder()
         .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        .addCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
         .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
         .build()
 
@@ -89,6 +92,7 @@ private fun ConnectivityManager.hasInternetNetwork(): Boolean {
     @Suppress("DEPRECATION")
     return allNetworks.mapNotNull(::getNetworkCapabilities).any { capabilities ->
         capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) &&
             capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
     }
 }
