@@ -25,7 +25,7 @@ This repository is self-contained: it never assumes any other checkout exists on
 ./gradlew :tasks-app-android:assembleDebug        # debug APK
 ```
 
-Local builds need the secrets stubs: `./_ci/stub_secrets.sh` (or decrypt them with `./_ci/decrypt_secrets.sh`). The production `google-services.json` is never committed.
+Debug builds need no setup: the debug config and OAuth client JSON are committed. Only the production `google-services.json` is missing from a checkout; use `./_ci/stub_secrets.sh` for it, or decrypt it with `./_ci/decrypt_secrets.sh`. It is never committed.
 
 ## Tech stack
 
