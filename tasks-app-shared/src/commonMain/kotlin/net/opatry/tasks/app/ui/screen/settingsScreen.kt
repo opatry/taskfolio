@@ -73,6 +73,7 @@ import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -93,8 +94,11 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import net.opatry.tasks.app.presentation.AppLanguage
+import net.opatry.tasks.app.presentation.CreditsGroup
 import net.opatry.tasks.app.presentation.ThemeMode
 import net.opatry.tasks.app.ui.component.AppAnimatedContent
 import net.opatry.tasks.app.ui.component.AppDropdownMenu
@@ -171,7 +175,7 @@ data class SettingsApp(
     val onLanguageSelected: (AppLanguage) -> Unit = {},
     val areRemindersEnabled: Boolean = false,
     val onRemindersToggled: ((Boolean) -> Unit)? = null,
-    val aboutLibrariesJsonProvider: suspend () -> String,
+    val credits: StateFlow<List<CreditsGroup>?>,
 )
 
 enum class SettingsScreenDetail {
@@ -254,10 +258,13 @@ fun SettingsScreen(
                                     LiftOnScroll(listState) { CreditsScreenTopAppBar(navigateBack) }
                                 },
                             ) { innerPadding ->
+                                val creditsGroups by settingsApp.credits.collectAsState()
+                                val uriHandler = LocalUriHandler.current
                                 CreditsScreenContent(
-                                    librariesJsonProvider = settingsApp.aboutLibrariesJsonProvider,
+                                    groups = creditsGroups,
                                     modifier = Modifier.padding(innerPadding),
                                     listState = listState,
+                                    onLicenseClick = uriHandler::openUri,
                                 )
                             }
                         }
@@ -595,7 +602,7 @@ private fun SettingsScreenPreview() {
                 name = "Taskfolio",
                 version = "1.2.0",
                 storeUrl = "https://store",
-                aboutLibrariesJsonProvider = suspend { "" }
+                credits = MutableStateFlow(null)
             ),
             onClose = {},
             accountSection = {},

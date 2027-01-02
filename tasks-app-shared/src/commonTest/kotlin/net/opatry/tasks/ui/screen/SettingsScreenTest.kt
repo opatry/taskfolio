@@ -22,6 +22,7 @@
 
 package net.opatry.tasks.ui.screen
 
+import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
@@ -86,7 +87,7 @@ class SettingsScreenTest {
                     onLanguageSelected = onLanguageSelected,
                     areRemindersEnabled = areRemindersEnabled,
                     onRemindersToggled = onRemindersToggled,
-                    aboutLibrariesJsonProvider = { "" },
+                    credits = MutableStateFlow(null),
                 ),
                 onClose = {},
                 accountSection = {},

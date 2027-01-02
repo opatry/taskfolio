@@ -22,14 +22,13 @@
 
 package net.opatry.tasks.app.ui
 
-import net.opatry.tasks.app.presentation.InMemoryTaskCleanupSnoozeStorage
 import androidx.compose.material3.DividerDefaults
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.saveable.SaveableStateRegistry
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.ClipboardManager
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -63,6 +62,13 @@ import androidx.navigationevent.NavigationEvent
 import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigationevent.NavigationEventDispatcherOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -72,6 +78,9 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import net.opatry.google.auth.GoogleAuthenticator
 import net.opatry.logging.Logger
 import net.opatry.tasks.app.auth.SignInExpiration
+import net.opatry.tasks.app.presentation.CreditsGroup
+import net.opatry.tasks.app.presentation.CreditsLibrary
+import net.opatry.tasks.app.presentation.InMemoryTaskCleanupSnoozeStorage
 import net.opatry.tasks.app.presentation.TaskListsViewModel
 import net.opatry.tasks.app.presentation.ThemeMode
 import net.opatry.tasks.app.presentation.UserViewModel
@@ -85,8 +94,8 @@ import net.opatry.tasks.app.ui.component.TaskListsPaneTestTag.TASK_LIST_ROW
 import net.opatry.tasks.app.ui.component.TasksColumnTestTag.TASKS_COLUMN
 import net.opatry.tasks.app.ui.screen.SettingsApp
 import net.opatry.tasks.app.ui.screen.SettingsScreenTestTag.APP_INFO
-import net.opatry.tasks.data.TaskListSorting
 import net.opatry.tasks.data.AccountConnector
+import net.opatry.tasks.data.TaskListSorting
 import net.opatry.tasks.data.TaskRepository
 import net.opatry.tasks.data.UserDao
 import net.opatry.tasks.data.entity.UserEntity
@@ -113,13 +122,6 @@ import org.koin.dsl.module
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
-import kotlin.time.Instant
 
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class TasksAppNavigationTest {
@@ -184,7 +186,7 @@ class TasksAppNavigationTest {
         UserViewModel(mock(), userDao, mock(), accountConnector, mock(), taskRepository, SignInExpiration())
     private val tasksViewModel = TaskListsViewModel(mock(), taskRepository, InMemoryTaskCleanupSnoozeStorage())
 
-    private var settingsApp by mutableStateOf(SettingsApp("Settings app name", "1.0") { CREDITS_JSON })
+    private var settingsApp by mutableStateOf(SettingsApp("Settings app name", "1.0", credits = MutableStateFlow(CREDITS)))
 
     private val backInput = DirectNavigationEventInput()
     private val backDispatcherOwner = object : NavigationEventDispatcherOwner {
@@ -275,7 +277,6 @@ class TasksAppNavigationTest {
         openSettings()
         scrollToCredits()
         onNodeWithText(creditsLabel).performClick()
-        // loaded in the background
         waitUntilExactlyOneExists(hasText(CREDITED_LIBRARY))
         waitForIdle()
     }
@@ -764,6 +765,8 @@ class TasksAppNavigationTest {
 
         const val USER_NAME = "Bob Razowski"
         const val CREDITED_LIBRARY = "Some library"
-        const val CREDITS_JSON = """{"libraries":[{"uniqueId":"some:library","name":"$CREDITED_LIBRARY","artifactVersion":"1.0","developers":[],"licenses":[]}],"licenses":{}}"""
+        val CREDITS = listOf(
+            CreditsGroup(null, listOf(CreditsLibrary("some:library", CREDITED_LIBRARY, "1.0", null, emptyList()))),
+        )
     }
 }
