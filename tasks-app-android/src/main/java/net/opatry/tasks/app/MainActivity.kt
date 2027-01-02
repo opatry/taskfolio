@@ -67,6 +67,8 @@ import net.opatry.tasks.app.ui.component.AuthorizeGoogleTasksButton
 import net.opatry.tasks.app.ui.component.LoadingPane
 import net.opatry.tasks.app.ui.component.RemindersOffer
 import net.opatry.tasks.app.ui.screen.AuthorizationScreen
+import net.opatry.tasks.app.presentation.DevelopmentViewModel
+import net.opatry.tasks.app.ui.screen.DevelopmentTools
 import net.opatry.tasks.app.ui.screen.SettingsApp
 import net.opatry.tasks.app.ui.theme.TaskfolioTheme
 import net.opatry.tasks.app.ui.theme.isDark
@@ -170,6 +172,12 @@ class MainActivity : AppCompatActivity() {
 
                                 UserState.Unsigned,
                                 is UserState.SignedIn -> {
+                                    val development = if (BuildConfig.DEBUG) {
+                                        val developmentViewModel = koinViewModel<DevelopmentViewModel>()
+                                        DevelopmentTools(developmentViewModel, ::openNetworkLogs)
+                                    } else {
+                                        null
+                                    }
                                     val settingsApp = SettingsApp(
                                         name = getString(R.string.app_name),
                                         version = "${BuildConfig.VERSION_NAME}.${BuildConfig.VERSION_CODE}",
@@ -182,6 +190,7 @@ class MainActivity : AppCompatActivity() {
                                         onLanguageSelected = languageViewModel::selectLanguage,
                                         areRemindersEnabled = reminders.areEnabled,
                                         onRemindersToggled = reminders.onToggled,
+                                        development = development,
                                         credits = creditsViewModel.groups,
                                     )
                                     val tasksViewModel = koinViewModel<TaskListsViewModel>()
@@ -218,6 +227,13 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
             }
+        }
+    }
+
+    /** The activity only exists in debug builds, and not in the ones made on CI. */
+    private fun openNetworkLogs() {
+        runCatching {
+            startActivity(Intent().setClassName(this, "ro.cosminmihu.ktor.monitor.ui.KtorMonitorActivity"))
         }
     }
 

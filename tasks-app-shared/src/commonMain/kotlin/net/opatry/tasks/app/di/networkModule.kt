@@ -44,6 +44,9 @@ import kotlinx.serialization.json.Json
 import net.opatry.google.tasks.TasksApiHttpResponseValidator
 import net.opatry.tasks.app.auth.GoogleHttpClientFactory
 import net.opatry.tasks.app.auth.StoredTokenAuthProvider
+import net.opatry.tasks.app.development.FakeRemoteErrors
+import net.opatry.tasks.app.development.fakeRemoteErrorsPlugin
+import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.module
 import ro.cosminmihu.ktor.monitor.ContentLength
 import ro.cosminmihu.ktor.monitor.KtorMonitorLogging
@@ -51,6 +54,9 @@ import kotlin.time.Duration.Companion.hours
 import net.opatry.logging.Logger as TaskfolioLogger
 
 val networkModule = module {
+    // inert unless the developer asks for errors, from a screen of debug builds only
+    singleOf(::FakeRemoteErrors)
+
     factory {
         GoogleHttpClientFactory { accountId, credentialsStorage ->
             HttpClient(get<HttpClientEngineFactory<*>>()) {
@@ -84,6 +90,7 @@ val networkModule = module {
                     maxContentLength = ContentLength.Default
                 }
                 install(HttpCache)
+                install(fakeRemoteErrorsPlugin(get()))
                 install(Auth) {
                     providers += StoredTokenAuthProvider(
                         accountId = accountId,

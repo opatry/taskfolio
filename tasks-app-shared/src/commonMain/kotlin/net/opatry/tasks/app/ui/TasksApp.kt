@@ -72,6 +72,7 @@ import kotlinx.serialization.Serializable
 import net.opatry.tasks.app.presentation.TaskListsViewModel
 import net.opatry.tasks.app.presentation.UserState
 import net.opatry.tasks.app.presentation.UserViewModel
+import net.opatry.tasks.app.ui.component.FakeRemoteErrorsBanner
 import net.opatry.tasks.app.ui.component.AccountSection
 import net.opatry.tasks.app.ui.component.NewTaskListDialog
 import net.opatry.tasks.app.ui.component.ProfileIcon
@@ -148,6 +149,7 @@ fun TasksApp(
                     TaskListsMasterDetail(
                         viewModel = tasksViewModel,
                         header = { TasksAppHeader(userState, onOpenSettings = openSettings) },
+                        banner = { settingsApp.development?.let { FakeRemoteErrorsBanner(it.viewModel.fakeRemoteErrors) } },
                         onNewTaskList = { title ->
                             newTaskListDefaultTitle = title
                             showNewTaskListDialog = true

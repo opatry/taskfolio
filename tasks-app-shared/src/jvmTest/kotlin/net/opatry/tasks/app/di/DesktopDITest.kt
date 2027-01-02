@@ -22,6 +22,9 @@
 
 package net.opatry.tasks.app.di
 
+import net.opatry.tasks.app.presentation.DevelopmentViewModel
+import net.opatry.tasks.app.development.FakeRemoteErrors
+import net.opatry.tasks.app.development.DevDataGenerator
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.HttpClientEngine
@@ -127,6 +130,8 @@ class DesktopDITest {
     fun `verify app module`() {
         tasksAppModule.verify(
             injections = injectedParameters(
+                definition<DevDataGenerator>(TaskRepository::class, TaskCleanupSnoozeStorage::class, NowProvider::class),
+                definition<DevelopmentViewModel>(Logger::class, FakeRemoteErrors::class),
                 definition<AccountCredentialsStorage>(SecretStore::class, LegacyCredentialsFile::class, UserDao::class, Logger::class),
                 definition<GoogleAccountConnector>(Logger::class, UserDao::class, GoogleHttpClientFactory::class),
                 definition<PendingChangeRecorder>(TaskListDao::class, TaskDao::class, PendingChangeDao::class),

@@ -31,4 +31,7 @@ interface TaskCleanupSnoozeStorage {
     val snoozeDates: Flow<Map<Long, LocalDate>>
 
     suspend fun snooze(taskListId: Long, date: LocalDate)
+
+    /** Forgets them all. */
+    suspend fun clear()
 }

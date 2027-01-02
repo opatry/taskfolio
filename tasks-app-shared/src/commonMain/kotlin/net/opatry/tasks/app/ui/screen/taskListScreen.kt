@@ -68,6 +68,7 @@ fun TaskListsMasterDetail(
     viewModel: TaskListsViewModel,
     header: @Composable () -> Unit,
     onNewTaskList: (String) -> Unit,
+    banner: @Composable () -> Unit = {},
 ) {
     val taskLists by viewModel.taskLists.collectAsStateWithLifecycle(null)
     val selectedTaskListId by viewModel.selectedTaskListId.collectAsStateWithLifecycle()
@@ -135,6 +136,7 @@ fun TaskListsMasterDetail(
                     networkBannerDismissed = true
                 }
             }
+            banner()
             ListDetailScaffold(
                 navigator = navigator,
                 onBack = {

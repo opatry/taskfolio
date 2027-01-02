@@ -190,4 +190,12 @@ class SettingsScreenTest {
     fun given_a_large_window_then_system_theme_should_use_a_desktop_icon() {
         assertEquals(LucideIcons.Monitor, themeModeIcon(ThemeMode.System, compact = false))
     }
+
+    @Test
+    fun release_builds_have_no_development_section() = runComposeUiTest {
+        setSettingsScreen()
+
+        onNodeWithTag(SettingsScreenTestTag.DESIGN_SYSTEM).assertDoesNotExist()
+        onNodeWithTag(SettingsScreenTestTag.DEVELOPMENT_TOOLS).assertDoesNotExist()
+    }
 }

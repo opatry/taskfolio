@@ -22,6 +22,8 @@
 
 package net.opatry.tasks.app.di
 
+import net.opatry.tasks.app.development.DevDataGenerator
+import net.opatry.tasks.app.presentation.DevelopmentViewModel
 import net.opatry.tasks.app.auth.AccountCredentialsStorage
 import net.opatry.tasks.app.auth.GoogleAccountConnector
 import net.opatry.tasks.app.auth.SignInExpiration
@@ -48,6 +50,7 @@ val tasksAppModule = module {
     singleOf(::PendingChangeRecorder)
     singleOf(::TaskSynchronizer)
     singleOf(::TaskRepository)
+    singleOf(::DevDataGenerator)
 
     viewModel {
         TaskListsViewModel(get(), get(), get())
@@ -57,4 +60,5 @@ val tasksAppModule = module {
     viewModelOf(::ThemeViewModel)
     viewModelOf(::LanguageViewModel)
     viewModelOf(::CreditsViewModel)
+    viewModelOf(::DevelopmentViewModel)
 }
