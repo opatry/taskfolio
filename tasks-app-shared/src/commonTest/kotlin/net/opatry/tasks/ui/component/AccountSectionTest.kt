@@ -46,7 +46,7 @@ import net.opatry.tasks.resources.Res
 import net.opatry.tasks.resources.account_expired
 import net.opatry.tasks.resources.account_no_email
 import net.opatry.tasks.resources.account_pending
-import net.opatry.tasks.resources.onboarding_screen_authorize_cta
+import net.opatry.tasks.resources.account_sign_in
 import net.opatry.tasks.resources.sign_out_confirm_dialog_message
 import net.opatry.tasks.resources.sign_out_unsent_changes_dialog_message
 import org.jetbrains.compose.resources.StringResource
@@ -101,7 +101,7 @@ class AccountSectionTest {
 
         onNodeWithTag(SIGN_IN_EXPLANATION).assertIsDisplayed()
         onNodeWithTag(ADD_ACCOUNT).assertDoesNotExist()
-        onNodeWithText(string(Res.string.onboarding_screen_authorize_cta)).performClick()
+        onNodeWithText(string(Res.string.account_sign_in)).performClick()
         assertEquals(listOf("sign in"), actions)
     }
 

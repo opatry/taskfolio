@@ -37,7 +37,7 @@
 
     <string name="onboarding_screen_authorize_explanation">Vous devez autoriser l'accès à vos tâches Google.</string>
     <string name="onboarding_screen_skip">Passer</string>
-    <string name="onboarding_screen_authorize_cta">Autoriser</string>
+    <string name="account_sign_in">Se connecter</string>
 
     <string name="account_no_email">Aucune information sur l'email</string>
     <string name="account_add">Ajouter un compte</string>

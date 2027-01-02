@@ -37,7 +37,7 @@
 
     <string name="onboarding_screen_authorize_explanation">You need to give the authorization to access your Google Tasks.</string>
     <string name="onboarding_screen_skip">Skip</string>
-    <string name="onboarding_screen_authorize_cta">Authorize</string>
+    <string name="account_sign_in">Sign in</string>
 
     <string name="account_no_email">No email information</string>
     <string name="account_add">Add account</string>

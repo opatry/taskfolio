@@ -100,7 +100,7 @@ private fun AuthorizationScreenPreview() {
                 modifier = Modifier,
                 onClick = {},
             ) {
-                Text("Authorize")
+                Text("Sign in")
             }
         }
     }

@@ -39,7 +39,7 @@ import androidx.compose.ui.unit.dp
 import net.opatry.google.auth.GoogleAuthenticator
 import net.opatry.tasks.app.ui.tooling.TaskfolioThemedPreview
 import net.opatry.tasks.resources.Res
-import net.opatry.tasks.resources.onboarding_screen_authorize_cta
+import net.opatry.tasks.resources.account_sign_in
 import org.jetbrains.compose.resources.stringResource
 
 
@@ -59,7 +59,7 @@ internal fun AuthorizeButton(signIn: GoogleSignIn, modifier: Modifier = Modifier
                 AnimatedContent(signIn.isOngoing, label = "authorize_button_content") { ongoing ->
                     when {
                         ongoing -> LoadingIndicator(Modifier.size(24.dp))
-                        else -> Text(stringResource(Res.string.onboarding_screen_authorize_cta))
+                        else -> Text(stringResource(Res.string.account_sign_in))
                     }
                 }
             }
