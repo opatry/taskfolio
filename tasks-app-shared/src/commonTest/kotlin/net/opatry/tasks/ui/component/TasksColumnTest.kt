@@ -47,6 +47,7 @@ import net.opatry.tasks.app.ui.component.EmptyStatesTestTag.NO_TASKS_EMPTY_STATE
 import net.opatry.tasks.app.ui.component.RemainingTaskRowTestTag.ROW as REMAINING_TASK_ROW
 import net.opatry.tasks.app.ui.component.TasksColumn
 import net.opatry.tasks.app.ui.component.TasksColumnTestTag
+import net.opatry.tasks.app.ui.component.toLabel
 import net.opatry.tasks.app.ui.component.TasksColumnTestTag.ALL_TASKS_COMPLETED_EMPTY_STATE
 import net.opatry.tasks.app.ui.component.TasksColumnTestTag.COMPLETED_TASKS_TOGGLE
 import net.opatry.tasks.app.ui.component.TasksColumnTestTag.COMPLETED_TASKS_TOGGLE_LABEL
@@ -395,6 +396,6 @@ class TasksColumnTest {
 
         onNodeWithTag(TasksColumnTestTag.DATE_RANGE_STICKY_HEADER + "later1000")
             .assertIsDisplayed()
-            .assertTextEquals("January 1, 2500")
+            .assertTextEquals(LocalDate(2500, 1, 1).toLabel())
     }
 }

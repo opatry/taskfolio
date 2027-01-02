@@ -37,6 +37,7 @@ import net.opatry.tasks.app.ui.component.CompletedTaskRowTestTag.COMPLETED_TASK_
 import net.opatry.tasks.app.ui.component.CompletedTaskRowTestTag.COMPLETED_TASK_NOTES
 import net.opatry.tasks.app.ui.component.CompletedTaskRowTestTag.COMPLETED_TASK_ROW
 import net.opatry.tasks.app.ui.component.TaskAction
+import net.opatry.tasks.app.ui.component.toLabel
 import net.opatry.tasks.resources.Res
 import net.opatry.tasks.resources.task_list_pane_completed_date_label
 import org.jetbrains.compose.resources.stringResource
@@ -56,7 +57,7 @@ class CompletedTaskRowTest {
         )
         lateinit var dateStr: String
         setContent {
-            dateStr = stringResource(Res.string.task_list_pane_completed_date_label, "October 1, 2023")
+            dateStr = stringResource(Res.string.task_list_pane_completed_date_label, task.completionDate!!.toLabel())
             CompletedTaskRow(task) {}
         }
 

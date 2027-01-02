@@ -44,10 +44,6 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.format.DayOfWeekNames
-import kotlinx.datetime.format.MonthNames
-import kotlinx.datetime.format.Padding
-import kotlinx.datetime.format.char
 import net.opatry.tasks.app.presentation.model.TaskId
 import net.opatry.tasks.app.presentation.model.TaskUIModel
 import net.opatry.tasks.app.presentation.model.currentDay
@@ -69,31 +65,6 @@ object CompletedTaskRowTestTag {
     const val COMPLETED_TASK_NOTES = "COMPLETED_TASK_NOTES"
     const val COMPLETED_TASK_COMPLETION_DATE = "COMPLETED_TASK_COMPLETION_DATE"
     const val COMPLETED_TASK_DELETE_ICON = "COMPLETED_TASK_DELETE_ICON"
-}
-
-private fun LocalDate.toLabel(): String {
-    // TODO localize names & format
-    return if (year == currentDay().year) {
-        LocalDate.Format {
-            // FIXME doesn't work with more than 2 dd or MM
-            //  byUnicodePattern("ddd', 'MMM' 'yyyy")
-            dayOfWeek(DayOfWeekNames.ENGLISH_ABBREVIATED) // TODO translation
-            chars(", ")
-            monthName(MonthNames.ENGLISH_ABBREVIATED) // TODO translation
-            char(' ')
-            day(Padding.NONE)
-        }.format(this)
-    } else {
-        LocalDate.Format {
-            // FIXME doesn't work with more than 2 MM
-            //  byUnicodePattern("MMMM' 'dd', 'yyyy")
-            monthName(MonthNames.ENGLISH_FULL) // TODO translation
-            char(' ')
-            day(Padding.NONE)
-            chars(", ")
-            year()
-        }.format(this)
-    }
 }
 
 @Composable

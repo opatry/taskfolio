@@ -27,8 +27,8 @@ import android.text.format.DateFormat
 import kotlinx.datetime.toJavaLocalDate
 import net.opatry.tasks.app.R
 import net.opatry.tasks.app.presentation.model.DateRange
+import net.opatry.tasks.app.presentation.model.currentDay
 import java.time.LocalDate
-import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import kotlin.math.abs
 
@@ -56,6 +56,6 @@ internal fun Context.dueDateLabel(dateRange: DateRange): String? = when (dateRan
 
 private fun Context.formatDate(date: LocalDate): String {
     val locale = resources.configuration.locales[0]
-    val skeleton = if (date.year == LocalDate.now(ZoneOffset.UTC).year) "EEEMMMd" else "yMMMMd"
+    val skeleton = if (date.year == currentDay().year) "EEEMMMd" else "yMMMMd"
     return DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale).format(date)
 }

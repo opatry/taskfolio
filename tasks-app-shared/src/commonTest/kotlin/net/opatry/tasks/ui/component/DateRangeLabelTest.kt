@@ -37,7 +37,6 @@ import net.opatry.tasks.resources.task_due_date_label_weeks_ago
 import net.opatry.tasks.resources.task_due_date_label_yesterday
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -122,53 +121,5 @@ class DateRangeLabelTest {
         }
 
         assertEquals(expectedLabel, actualLabel)
-    }
-
-    @Ignore // No proper date formatting with localization
-    @Test
-    fun DueDateLabel_InTwoDays() = runComposeUiTest {
-        lateinit var expectedLabel: String
-        lateinit var actualLabel: String
-        setContent {
-            val date = today.plus(2, DateTimeUnit.DAY)
-            val dateRange = DateRange.Later(date, 2)
-            expectedLabel = "Mon, Oct 12" // TODO
-            actualLabel = dateRange.toLabel()
-        }
-
-        // TODO ease checking date formatting taking into account localization
-        // assertEquals(expectedLabel, actualLabel)
-    }
-
-    @Ignore // No proper date formatting with localization
-    @Test
-    fun DueDateLabel_InTwoWeeks() = runComposeUiTest {
-        lateinit var expectedLabel: String
-        lateinit var actualLabel: String
-        setContent {
-            val date = today.plus(2, DateTimeUnit.DAY)
-            val dateRange = DateRange.Later(date, 2)
-            expectedLabel = "Mon, Oct 12" // TODO
-            actualLabel = dateRange.toLabel()
-        }
-
-        // TODO ease checking date formatting taking into account localization
-        // assertEquals(expectedLabel, actualLabel)
-    }
-
-    @Ignore // No proper date formatting with localization
-    @Test
-    fun DueDateLabel_NextYear() = runComposeUiTest {
-        lateinit var expectedLabel: String
-        lateinit var actualLabel: String
-        setContent {
-            val date = today.plus(1, DateTimeUnit.YEAR)
-            val dateRange = DateRange.Later(date, 2)
-            expectedLabel = "October 12, 2025" // TODO
-            actualLabel = dateRange.toLabel()
-        }
-
-        // TODO ease checking date formatting taking into account localization
-        // assertEquals(expectedLabel, actualLabel)
     }
 }

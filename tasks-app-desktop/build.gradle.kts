@@ -106,6 +106,8 @@ compose.desktop {
                 "java.management",
                 // for DriverManager (required by SQLite JDBC driver)
                 "java.sql",
+                // for the names and formats of dates in other languages than English
+                "jdk.localedata",
             )
 
             buildTypes {
