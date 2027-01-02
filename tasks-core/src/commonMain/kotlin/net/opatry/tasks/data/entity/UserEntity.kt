@@ -24,15 +24,24 @@ package net.opatry.tasks.data.entity
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
-
-@Entity(tableName = "user")
+/**
+ * A Google account, or the local one used without signing in, which has no [remoteId].
+ *
+ * @property isSignedIn Until user signs out, even if Google doesn't accept its credentials anymore.
+ * @property isActive Whose task lists are shown. There is at most one, which might be signed out.
+ */
+@Entity(
+    tableName = "user",
+    indices = [Index(value = ["remote_id"], unique = true)],
+)
 data class UserEntity(
     @PrimaryKey(autoGenerate = true)
     @ColumnInfo(name = "id")
     val id: Long = 0,
-    @ColumnInfo(name = "remote_id") // TODO must be unique
+    @ColumnInfo(name = "remote_id")
     val remoteId: String? = null,
     @ColumnInfo(name = "name")
     val name: String,
@@ -42,4 +51,6 @@ data class UserEntity(
     val avatarUrl: String? = null,
     @ColumnInfo(name = "is_signed_in")
     val isSignedIn: Boolean = false,
+    @ColumnInfo(name = "is_active", defaultValue = "0")
+    val isActive: Boolean = false,
 )

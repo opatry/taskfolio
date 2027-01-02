@@ -110,7 +110,7 @@ class AuthorizeGoogleTasksButtonTest {
         val registryOwner = CancellingRegistryOwner()
         setContent {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides registryOwner) {
-                AuthorizeGoogleTasksButton(Modifier, onSuccess = {})
+                AuthorizeGoogleTasksButton(Modifier, onSuccess = { true })
             }
         }
 

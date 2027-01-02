@@ -31,6 +31,7 @@ import kotlin.time.Instant
 class PendingChangesTest {
     private fun change(id: Long, type: Type, taskId: Long, parentId: Long? = null, previousId: Long? = null) = PendingChangeEntity(
         id = id,
+        accountId = 1,
         type = type,
         date = Instant.fromEpochSeconds(id),
         taskListLocalId = 1,

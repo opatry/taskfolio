@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Olivier Patry
+ * Copyright (c) 2027 Olivier Patry
  *
  * Permission is hereby granted, free of charge, to any person obtaining
  * a copy of this software and associated documentation files (the "Software"),
@@ -20,32 +20,31 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package net.opatry.tasks
+package net.opatry.tasks.app.ui.component
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
-import java.io.File
+import androidx.compose.runtime.Composable
+import net.opatry.google.auth.GoogleAuthenticator
+import net.opatry.google.tasks.TasksScopes
 
 
-actual class FileCredentialsStorage actual constructor(filepath: String) : CredentialsStorage {
-    private val file: File = File(filepath)
+/** What the user is asked to share at sign in, on every platform. */
+internal val SignInScopes = listOf(
+    GoogleAuthenticator.Scope.Profile,
+    GoogleAuthenticator.Scope.Email,
+    GoogleAuthenticator.Scope(TasksScopes.Tasks),
+)
 
-    actual override suspend fun load(): TokenCache? {
-        return withContext(Dispatchers.IO) {
-            if (file.isFile) {
-                file.readText().let(Json::decodeFromString)
-            } else {
-                null
-            }
-        }
-    }
+/**
+ * @property isOngoing from [start] until the account is signed in, or the user gives up.
+ * @property error what made the last attempt fail, if it did.
+ * @property start lets the user choose a Google account and authorize the app.
+ */
+class GoogleSignIn(
+    val isOngoing: Boolean,
+    val error: String?,
+    val start: () -> Unit,
+)
 
-    actual override suspend fun store(tokenCache: TokenCache) {
-        val json = Json { prettyPrint = true }
-        withContext(Dispatchers.IO) {
-            file.parentFile?.mkdirs()
-            file.writeText(json.encodeToString(tokenCache))
-        }
-    }
-}
+/** @param onSuccess signs in the account, the sign in is ongoing until it returns. It gives `false` if the account can't be kept on this device. */
+@Composable
+expect fun rememberGoogleSignIn(onSuccess: suspend (GoogleAuthenticator.OAuthToken) -> Boolean): GoogleSignIn

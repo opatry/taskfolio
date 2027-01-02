@@ -50,13 +50,16 @@ private suspend fun Exception.isGrantRefused(): Boolean =
     this is ClientRequestException && response.status == HttpStatusCode.BadRequest && "invalid_grant" in response.bodyAsText()
 
 /**
- * Authenticates requests with the token being stored, refreshing it when needed.
+ * Authenticates requests of an account with its token being stored, refreshing it when needed.
  *
- * Contrary to Ktor bearer provider, the token isn't kept in memory: signing out or in with another account applies
- * to the very next request.
+ * Contrary to Ktor bearer provider, the token isn't kept in memory: signing out or in again applies to
+ * the very next request.
  * It's cleared once Google refuses to refresh it.
+ *
+ * @param accountId local id of the user, `null` when it's still unknown.
  */
 class StoredTokenAuthProvider(
+    private val accountId: Long?,
     private val credentialsStorage: CredentialsStorage,
     private val nowProvider: NowProvider,
     private val logger: Logger,
@@ -102,7 +105,7 @@ class StoredTokenAuthProvider(
             logger.logError("Can't refresh token", e)
             if (e.isGrantRefused() && credentialsStorage.load() == credentials) {
                 credentialsStorage.store(TokenCache())
-                signInExpiration.notifyExpired()
+                signInExpiration.notifyExpired(accountId)
             }
             return false
         }

@@ -51,33 +51,31 @@ interface TaskListDao {
     @Query("SELECT * FROM task_list WHERE local_id = :id")
     suspend fun getById(id: Long): TaskListEntity?
 
-    @Query("SELECT * FROM task_list WHERE remote_id = :remoteId")
-    suspend fun getByRemoteId(remoteId: String): TaskListEntity?
+    @Query("SELECT * FROM task_list WHERE account_id = :accountId AND remote_id = :remoteId")
+    suspend fun getByRemoteId(accountId: Long, remoteId: String): TaskListEntity?
 
-    @Query("SELECT * FROM task_list")
-    suspend fun getAll(): List<TaskListEntity>
+    @Query("SELECT * FROM task_list WHERE account_id = :accountId")
+    suspend fun getAll(accountId: Long): List<TaskListEntity>
 
-    @Query("SELECT * FROM task_list")
-    fun getAllAsFlow(): Flow<List<TaskListEntity>>
+    @Query("SELECT * FROM task_list WHERE account_id = :accountId")
+    fun getAllAsFlow(accountId: Long): Flow<List<TaskListEntity>>
 
     // use LEFT JOIN to get all task lists even if they have no task
     @Query(
         """
             SELECT * FROM task_list
             LEFT JOIN task ON task_list.local_id = task.parent_list_local_id
+            WHERE task_list.account_id = :accountId
             ORDER BY task_list.local_id ASC, task.position ASC
         """
     )
-    fun getAllTaskListsWithTasksAsFlow(): Flow<Map<TaskListEntity, List<TaskEntity>>>
+    fun getAllTaskListsWithTasksAsFlow(accountId: Long): Flow<Map<TaskListEntity, List<TaskEntity>>>
 
-    @Query("SELECT * FROM task_list WHERE remote_id IS NULL")
-    suspend fun getLocalOnlyTaskLists(): List<TaskListEntity>
+    @Query("SELECT * FROM task_list WHERE account_id = :accountId AND remote_id IS NULL")
+    suspend fun getLocalOnlyTaskLists(accountId: Long): List<TaskListEntity>
 
-    @Query("DELETE FROM task_list WHERE remote_id IS NULL")
-    suspend fun deleteLocalOnlyTaskLists()
-
-    @Query("DELETE FROM task_list WHERE remote_id IS NOT NULL AND remote_id NOT IN (:validRemoteIds)")
-    suspend fun deleteStaleTaskLists(validRemoteIds: List<String>)
+    @Query("DELETE FROM task_list WHERE account_id = :accountId AND remote_id IS NOT NULL AND remote_id NOT IN (:validRemoteIds)")
+    suspend fun deleteStaleTaskLists(accountId: Long, validRemoteIds: List<String>)
 
     @Query("UPDATE task_list SET sorting = :sorting WHERE local_id = :taskListId")
     suspend fun sortTasksBy(taskListId: Long, sorting: TaskListEntity.Sorting)

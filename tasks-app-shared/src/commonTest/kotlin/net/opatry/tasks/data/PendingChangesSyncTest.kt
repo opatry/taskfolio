@@ -44,7 +44,7 @@ import kotlin.time.Instant
 
 /** How local changes are kept then sent to Google Tasks. */
 class PendingChangesSyncTest {
-    private suspend fun SyncTestScope.hasPendingChanges() = database.getPendingChangeDao().hasAny()
+    private suspend fun SyncTestScope.hasPendingChanges() = database.getPendingChangeDao().hasAny(activeAccountId())
 
     @Test
     fun offline_changes_are_sent_after_an_app_restart() = runSyncTest(tasksWithSubtasks) {
@@ -177,7 +177,7 @@ class PendingChangesSyncTest {
     @Test
     fun local_only_data_prior_to_pending_changes_is_sent() = runSyncTest(flatTasks) {
         val date = Instant.parse("2025-01-01T00:00:00Z")
-        val taskListId = database.getTaskListDao().insert(TaskListEntity(title = "N", lastUpdateDate = date))
+        val taskListId = database.getTaskListDao().insert(TaskListEntity(accountId = activeAccountId(), title = "N", lastUpdateDate = date))
         suspend fun insert(title: String, position: Int, parentId: Long? = null, isCompleted: Boolean = false) = database.getTaskDao().insert(
             TaskEntity(
                 title = title,

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Olivier Patry
+ * Copyright (c) 2027 Olivier Patry
  *
  * Permission is hereby granted, free of charge, to any person obtaining
  * a copy of this software and associated documentation files (the "Software"),
@@ -20,32 +20,21 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package net.opatry.tasks
+package net.opatry.tasks.app.presentation.model
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
-import java.io.File
-
-
-actual class FileCredentialsStorage actual constructor(filepath: String) : CredentialsStorage {
-    private val file: File = File(filepath)
-
-    actual override suspend fun load(): TokenCache? {
-        return withContext(Dispatchers.IO) {
-            if (file.isFile) {
-                file.readText().let(Json::decodeFromString)
-            } else {
-                null
-            }
-        }
-    }
-
-    actual override suspend fun store(tokenCache: TokenCache) {
-        val json = Json { prettyPrint = true }
-        withContext(Dispatchers.IO) {
-            file.parentFile?.mkdirs()
-            file.writeText(json.encodeToString(tokenCache))
-        }
-    }
-}
+/**
+ * A Google account the user signed in with.
+ *
+ * @property isActive Whose task lists are shown.
+ * @property isConnected `false` when Google doesn't accept its credentials anymore, user has to sign in again.
+ * @property hasUnsentChanges They are lost when signing out.
+ */
+data class AccountUIModel(
+    val id: Long,
+    val name: String,
+    val email: String? = null,
+    val avatarUrl: String? = null,
+    val isActive: Boolean = false,
+    val isConnected: Boolean = true,
+    val hasUnsentChanges: Boolean = false,
+)

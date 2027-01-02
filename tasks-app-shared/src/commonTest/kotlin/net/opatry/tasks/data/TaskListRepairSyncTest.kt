@@ -24,6 +24,7 @@ package net.opatry.tasks.data
 
 import kotlinx.coroutines.flow.first
 import net.opatry.tasks.data.entity.TaskEntity
+import net.opatry.tasks.data.util.hasUnsentChanges
 import net.opatry.tasks.data.util.InMemoryGoogleTasks
 import net.opatry.tasks.data.util.SyncTestScope
 import net.opatry.tasks.data.util.runSyncTest

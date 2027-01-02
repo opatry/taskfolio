@@ -26,14 +26,17 @@ import androidx.room.RoomDatabase
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import net.opatry.tasks.data.AccountOwnershipMigration
 import net.opatry.tasks.data.RoomTransactionRunner
 import net.opatry.tasks.data.TasksAppDatabase
+import net.opatry.tasks.data.UniqueUserMigration
 import net.opatry.tasks.data.TransactionRunner
 import org.koin.dsl.module
 
 private fun getRoomDatabase(builder: RoomDatabase.Builder<TasksAppDatabase>): TasksAppDatabase = builder
     .setDriver(BundledSQLiteDriver())
-    .fallbackToDestructiveMigration(dropAllTables = true)
+    // no destructive fallback, it would remove changes not sent yet
+    .addMigrations(UniqueUserMigration, AccountOwnershipMigration)
     .setQueryCoroutineContext(Dispatchers.IO)
     .build()
 

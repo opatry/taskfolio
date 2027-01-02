@@ -32,10 +32,11 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.headersOf
 import kotlinx.coroutines.runBlocking
 import net.opatry.google.auth.GoogleAuthenticator
+import net.opatry.google.tasks.HttpTasksApi
 import net.opatry.google.tasks.TasksApi
 import net.opatry.logging.Logger
-import net.opatry.tasks.CredentialsStorage
 import net.opatry.tasks.NowProvider
+import net.opatry.tasks.app.auth.GoogleHttpClientFactory
 import net.opatry.tasks.app.auth.SignInExpiration
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
@@ -59,13 +60,12 @@ class NetworkModuleTest {
                 module {
                     single<HttpClientEngineFactory<*>> { engineFactory }
                     single<Logger> { mock() }
-                    single<CredentialsStorage> { mock() }
                     single<NowProvider> { NowProvider(Clock.System::now) }
                     single<GoogleAuthenticator> { mock() }
                     single { SignInExpiration() }
                 },
             )
-        }.koin.get()
+        }.koin.get<GoogleHttpClientFactory>().create(accountId = 1, mock()).let(::HttpTasksApi)
     }
 
     @Test

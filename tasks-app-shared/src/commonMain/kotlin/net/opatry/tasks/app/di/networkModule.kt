@@ -41,86 +41,72 @@ import io.ktor.http.takeFrom
 import io.ktor.serialization.kotlinx.json.DefaultJson
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
-import net.opatry.google.tasks.HttpTaskListsApi
-import net.opatry.google.tasks.HttpTasksApi
-import net.opatry.google.tasks.TaskListsApi
-import net.opatry.google.tasks.TasksApi
 import net.opatry.google.tasks.TasksApiHttpResponseValidator
+import net.opatry.tasks.app.auth.GoogleHttpClientFactory
 import net.opatry.tasks.app.auth.StoredTokenAuthProvider
-import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import ro.cosminmihu.ktor.monitor.ContentLength
 import ro.cosminmihu.ktor.monitor.KtorMonitorLogging
 import kotlin.time.Duration.Companion.hours
 import net.opatry.logging.Logger as TaskfolioLogger
 
-
-enum class HttpClientName {
-    Tasks,
-}
-
 val networkModule = module {
-    single(named(HttpClientName.Tasks)) {
-        HttpClient(get<HttpClientEngineFactory<*>>()) {
-            // It appears Google Tasks require the user agent to contain the "gzip" string
-            // to accept gzip encoding in combination of `Accept-Encoding: gzip`.
-            // see https://developers.google.com/tasks/performance#gzip
-            // When tried without, keeping original user agent, it works, so stick to standard.
-            CurlUserAgent()
-            install(ContentNegotiation) {
-                // Google adds new fields from time to time
-                json(Json(DefaultJson) { ignoreUnknownKeys = true })
-            }
-            expectSuccess = true
-            HttpResponseValidator(TasksApiHttpResponseValidator("tasks.googleapis.com"))
-            install(ContentEncoding) {
-                gzip()
-            }
-            install(Logging) {
-                level = LogLevel.INFO
-                logger = object : Logger {
-                    val taskfolioLogger = get<TaskfolioLogger>()
-                    override fun log(message: String) {
-                        taskfolioLogger.logInfo(message)
+    factory {
+        GoogleHttpClientFactory { accountId, credentialsStorage ->
+            HttpClient(get<HttpClientEngineFactory<*>>()) {
+                // It appears Google Tasks require the user agent to contain the "gzip" string
+                // to accept gzip encoding in combination of `Accept-Encoding: gzip`.
+                // see https://developers.google.com/tasks/performance#gzip
+                // When tried without, keeping original user agent, it works, so stick to standard.
+                CurlUserAgent()
+                install(ContentNegotiation) {
+                    // Google adds new fields from time to time
+                    json(Json(DefaultJson) { ignoreUnknownKeys = true })
+                }
+                expectSuccess = true
+                HttpResponseValidator(TasksApiHttpResponseValidator("tasks.googleapis.com"))
+                install(ContentEncoding) {
+                    gzip()
+                }
+                install(Logging) {
+                    level = LogLevel.INFO
+                    logger = object : Logger {
+                        val taskfolioLogger = get<TaskfolioLogger>()
+                        override fun log(message: String) {
+                            taskfolioLogger.logInfo(message)
+                        }
                     }
                 }
-            }
-            install(KtorMonitorLogging) {
-                sanitizeHeader { header -> header == HttpHeaders.Authorization }
-                showNotification = true
-                retentionPeriod = 1.hours
-                maxContentLength = ContentLength.Default
-            }
-            install(HttpCache)
-            install(Auth) {
-                providers += StoredTokenAuthProvider(
-                    credentialsStorage = get(),
-                    nowProvider = get(),
-                    logger = get(),
-                    signInExpiration = get(),
-                    getAuthenticator = { get() },
-                )
-            }
-            defaultRequest {
-                if (url.host.isEmpty()) {
-                    val defaultUrl = URLBuilder().takeFrom("https://tasks.googleapis.com")
-                    url.host = defaultUrl.host
-                    url.port = defaultUrl.port
-                    url.protocol = defaultUrl.protocol
-                    if (!url.encodedPath.startsWith('/')) {
-                        val basePath = defaultUrl.encodedPath
-                        url.encodedPath = "$basePath/${url.encodedPath}"
+                install(KtorMonitorLogging) {
+                    sanitizeHeader { header -> header == HttpHeaders.Authorization }
+                    showNotification = true
+                    retentionPeriod = 1.hours
+                    maxContentLength = ContentLength.Default
+                }
+                install(HttpCache)
+                install(Auth) {
+                    providers += StoredTokenAuthProvider(
+                        accountId = accountId,
+                        credentialsStorage = credentialsStorage,
+                        nowProvider = get(),
+                        logger = get(),
+                        signInExpiration = get(),
+                        getAuthenticator = { get() },
+                    )
+                }
+                defaultRequest {
+                    if (url.host.isEmpty()) {
+                        val defaultUrl = URLBuilder().takeFrom("https://tasks.googleapis.com")
+                        url.host = defaultUrl.host
+                        url.port = defaultUrl.port
+                        url.protocol = defaultUrl.protocol
+                        if (!url.encodedPath.startsWith('/')) {
+                            val basePath = defaultUrl.encodedPath
+                            url.encodedPath = "$basePath/${url.encodedPath}"
+                        }
                     }
                 }
             }
         }
-    }
-
-    single<TaskListsApi> {
-        HttpTaskListsApi(get(named(HttpClientName.Tasks)))
-    }
-
-    single<TasksApi> {
-        HttpTasksApi(get(named(HttpClientName.Tasks)))
     }
 }

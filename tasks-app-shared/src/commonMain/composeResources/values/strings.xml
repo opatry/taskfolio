@@ -37,15 +37,21 @@
 
     <string name="onboarding_screen_authorize_explanation">You need to give the authorization to access your Google Tasks.</string>
     <string name="onboarding_screen_skip">Skip</string>
-    <string name="onboarding_screen_authorize_cta">Authorize</string>
+    <string name="account_sign_in">Sign in</string>
 
     <string name="account_no_email">No email information</string>
+    <string name="account_add">Add account</string>
+    <string name="account_expired">Sign-in expired, reconnect</string>
+    <string name="account_pending">The account you signed in with couldn't be loaded yet. It will appear once Google can be reached.</string>
     <string name="account_sign_explanation">Sign in and authorize access to your Google Tasks to enable sync.</string>
     <string name="account_sign_out">Sign out</string>
-    <string name="sign_out_confirm_dialog_title">Sign out?</string>
-    <string name="sign_out_confirm_dialog_message">Your tasks stay on this device, but they will no longer sync with Google Tasks.</string>
-    <string name="sign_out_unsent_changes_dialog_title">Unsynced changes</string>
-    <string name="sign_out_unsent_changes_dialog_message">Some changes haven't been sent to Google Tasks yet. They will be lost if you sign out now.</string>
+    <string name="account_sign_out_of">Sign out of %1$s</string>
+    <string name="sign_in_browser_dialog_title">Continue in your browser</string>
+    <string name="sign_in_browser_dialog_message">Choose your Google account there, then come back to Taskfolio.</string>
+    <string name="sign_in_not_stored">Your account couldn't be saved securely on this device. Try again, or restart your device.</string>
+    <string name="sign_out_confirm_dialog_title">Sign out of %1$s?</string>
+    <string name="sign_out_confirm_dialog_message">Its tasks are removed from this device and stay in Google Tasks.</string>
+    <string name="sign_out_unsent_changes_dialog_message">Its tasks are removed from this device. Some changes haven't been sent to Google Tasks yet, they will be lost if you sign out now.</string>
     <string name="sign_out_unsent_changes_dialog_confirm">Sign out anyway</string>
 
     <string name="task_lists_screen_default_task_list_title">My tasks</string>

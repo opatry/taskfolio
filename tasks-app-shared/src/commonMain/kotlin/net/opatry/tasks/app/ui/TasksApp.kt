@@ -113,6 +113,8 @@ fun TasksApp(
     val closeSettings: () -> Unit = { backStack.remove(AppTasksScreen.Settings) }
     val openSettings: () -> Unit = {
         if (AppTasksScreen.Settings !in backStack) {
+            // must be known as not sent before signing out from there
+            tasksViewModel.confirmPendingTaskDeletion()
             backStack.add(AppTasksScreen.Settings)
         }
     }

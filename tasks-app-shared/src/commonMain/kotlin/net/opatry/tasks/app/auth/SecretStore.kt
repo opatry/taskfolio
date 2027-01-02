@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Olivier Patry
+ * Copyright (c) 2027 Olivier Patry
  *
  * Permission is hereby granted, free of charge, to any person obtaining
  * a copy of this software and associated documentation files (the "Software"),
@@ -20,14 +20,12 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package net.opatry.tasks
+package net.opatry.tasks.app.auth
 
-
-/**
- * ⚠️ Convenience implementation for development, totally unsecure way to store OAuth credentials.
- */
-expect class FileCredentialsStorage(filepath: String) : CredentialsStorage {
-    // K2 requires override here (wasn't required in K1)
-    override suspend fun load(): TokenCache?
-    override suspend fun store(tokenCache: TokenCache)
+/** Keeps secrets out of reach of others, as much as the platform allows it. */
+interface SecretStore {
+    /** @return `null` if there is none, or if it can't be read anymore. */
+    suspend fun read(name: String): String?
+    suspend fun write(name: String, secret: String)
+    suspend fun delete(name: String)
 }

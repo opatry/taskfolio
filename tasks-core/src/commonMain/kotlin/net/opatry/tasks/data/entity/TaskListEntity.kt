@@ -24,16 +24,31 @@ package net.opatry.tasks.data.entity
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import kotlin.time.Instant
 
-
-@Entity(tableName = "task_list")
+/** @property accountId The [UserEntity] it belongs to, along with its tasks. */
+@Entity(
+    tableName = "task_list",
+    foreignKeys = [
+        ForeignKey(
+            entity = UserEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["account_id"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index(value = ["account_id", "remote_id"], unique = true)],
+)
 data class TaskListEntity(
     @PrimaryKey(autoGenerate = true)
     @ColumnInfo(name = "local_id")
     val id: Long = 0,
-    @ColumnInfo(name = "remote_id") // TODO should be unique when not null
+    @ColumnInfo(name = "account_id")
+    val accountId: Long,
+    @ColumnInfo(name = "remote_id")
     val remoteId: String? = null,
     @ColumnInfo(name = "etag", defaultValue = "")
     val etag: String = "",

@@ -40,7 +40,10 @@ data class TokenCache(
 )
 
 
+/** Credentials of a single account. */
 interface CredentialsStorage {
     suspend fun load(): TokenCache?
+
+    /** Removes what is stored when [tokenCache] is empty. */
     suspend fun store(tokenCache: TokenCache)
 }

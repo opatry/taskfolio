@@ -25,6 +25,8 @@ package net.opatry.tasks.data
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.mapLatest
 import net.opatry.google.tasks.TaskListsApi
 import net.opatry.tasks.DoneTaskPosition
@@ -195,6 +197,7 @@ private fun computeCompletedTaskPosition(task: TaskEntity): DoneTaskPosition {
 }
 
 class TaskRepository(
+    private val userDao: UserDao,
     private val taskListDao: TaskListDao,
     private val taskDao: TaskDao,
     private val pendingChangeRecorder: PendingChangeRecorder,
@@ -202,8 +205,13 @@ class TaskRepository(
     private val nowProvider: NowProvider,
     private val taskSynchronizer: TaskSynchronizer,
 ) {
+    /** Task lists of the active account. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun getTaskLists() = taskListDao.getAllTaskListsWithTasksAsFlow()
+    fun getTaskLists(): Flow<List<TaskListDataModel>> = userDao.getActiveUserIdAsFlow()
+        .distinctUntilChanged()
+        .flatMapLatest { accountId ->
+            accountId?.let(taskListDao::getAllTaskListsWithTasksAsFlow) ?: flowOf(emptyMap())
+        }
         .distinctUntilChanged()
         .mapLatest { entries ->
             entries.map { (list, tasks) ->
@@ -220,13 +228,25 @@ class TaskRepository(
     /** Something prevents a local change from being synced, although Google Tasks is reachable. */
     val syncIssues: Flow<SyncIssue> = taskSynchronizer.issues
 
-    val hasUnsentChanges: Flow<Boolean> = taskSynchronizer.hasPendingChanges
+    /** @see TaskSynchronizer.activeAccountId */
+    val activeAccountId: Flow<Long?> = taskSynchronizer.activeAccountId
+
+    val accountIdsWithUnsentChanges: Flow<Set<Long>> = taskSynchronizer.accountIdsWithPendingChanges
 
     /** @see TaskSynchronizer.hasFetchedAllTasks */
     val hasFetchedAllTasks: Flow<Boolean> = taskSynchronizer.hasFetchedAllTasks
 
+    /** @see TaskSynchronizer.accountIdentifications */
+    val accountIdentifications: Flow<Unit> = taskSynchronizer.accountIdentifications
+
+    /** @see TaskSynchronizer.identifyAccount */
+    suspend fun identifyAccount(): Boolean = taskSynchronizer.identifyAccount()
+
     /** @see TaskSynchronizer.changeAccount */
-    suspend fun changeAccount(change: suspend () -> Boolean) = taskSynchronizer.changeAccount(change)
+    suspend fun changeAccount(change: suspend () -> Unit) = taskSynchronizer.changeAccount(change)
+
+    /** @see TaskSynchronizer.signOut */
+    suspend fun signOut(accountId: Long) = taskSynchronizer.signOut(accountId)
 
     /** Applies a change locally and keeps track of it as a whole, then sends it if possible. */
     private suspend fun <R> applyChange(change: suspend (date: Instant) -> R): R {
@@ -244,7 +264,7 @@ class TaskRepository(
     }
 
     private suspend fun insertTaskList(title: String, now: Instant): Long {
-        val taskListEntity = TaskListEntity(title = title, lastUpdateDate = now)
+        val taskListEntity = TaskListEntity(accountId = userDao.getOrCreateActiveUserId(), title = title, lastUpdateDate = now)
         val taskListId = taskListDao.insert(taskListEntity)
         pendingChangeRecorder.recordTaskListCreation(taskListEntity.copy(id = taskListId), now)
         return taskListId
@@ -613,6 +633,10 @@ class TaskRepository(
     private suspend fun moveToList(taskId: Long, destinationListId: Long, now: Instant) {
         val taskEntity = requireNotNull(taskDao.getById(taskId)) { "Invalid task id $taskId" }
         val destinationTaskListEntity = requireNotNull(taskListDao.getById(destinationListId)) { "Invalid task list id $destinationListId" }
+        val initialTaskListEntity = taskListDao.getById(taskEntity.parentListLocalId)
+        require(initialTaskListEntity == null || initialTaskListEntity.accountId == destinationTaskListEntity.accountId) {
+            "Can't move a task to another account"
+        }
 
         val updatedTaskEntity = taskEntity.copy(
             parentListLocalId = destinationListId,

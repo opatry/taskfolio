@@ -286,8 +286,8 @@ class TaskDaoTest {
 
         taskDao.deleteStaleTasks(1L, listOf("r1"))
 
-        assertNull(taskDao.getByRemoteId("r2"))
-        assertNotNull(taskDao.getByRemoteId("r1"))
+        assertNull(taskDao.getByRemoteId(accountId = 1L, "r2"))
+        assertNotNull(taskDao.getByRemoteId(accountId = 1L, "r1"))
     }
 
     @Test

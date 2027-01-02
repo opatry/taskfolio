@@ -85,8 +85,8 @@ class StoreScreenCaptureTest {
     private fun captureAll(content: StoreContent) {
         val koin = KoinPlatform.getKoin()
         val taskListDao = koin.get<TaskListDao>()
-        signInStoreAccount()
-        val listIds = runBlocking { content.insertInto(taskListDao, koin.get<TaskDao>()) }
+        val accountId = signInStoreAccount()
+        val listIds = runBlocking { content.insertInto(accountId, taskListDao, koin.get<TaskDao>()) }
         try {
             capture(content, listIds, "lists", list = null)
             capture(content, listIds, "work", StoreList.Work)

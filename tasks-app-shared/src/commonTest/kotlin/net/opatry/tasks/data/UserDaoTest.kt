@@ -23,10 +23,12 @@
 package net.opatry.tasks.data
 
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import net.opatry.tasks.data.entity.UserEntity
 import net.opatry.tasks.data.util.inMemoryTasksAppDatabaseBuilder
+import net.opatry.tasks.data.util.markSignedOut
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -85,12 +87,11 @@ class UserDaoTest {
         )
         val id = userDao.insert(user)
 
-        val updatedId = userDao.upsert(user.copy(id = id, remoteId = "newRemoteId", name = "newName"))
+        userDao.upsert(user.copy(id = id, remoteId = "newRemoteId", name = "newName"))
 
         val updatedUser = userDao.getById(id)
         assertNotNull(updatedUser)
-        assertEquals(id, updatedId)
-        assertEquals(updatedId, updatedUser.id)
+        assertEquals(id, updatedUser.id)
         assertEquals("newRemoteId", updatedUser.remoteId)
         assertEquals("newName", updatedUser.name)
     }
@@ -137,40 +138,6 @@ class UserDaoTest {
     }
 
     @Test
-    fun when_clearAllSignedInStatus_then_all_signed_in_users_should_be_unsigned() = runWithInMemoryDatabase { userDao ->
-        val user0Id = userDao.insert(UserEntity(name = "name3", isSignedIn = false))
-        val user1Id = userDao.insert(UserEntity(remoteId = "remoteId1", name = "name1", isSignedIn = true))
-        val user2Id = userDao.insert(UserEntity(remoteId = "remoteId2", name = "name2", isSignedIn = true))
-
-        userDao.clearAllSignedInStatus()
-
-        val user0 = userDao.getById(user0Id)
-        assertNotNull(user0)
-        assertFalse(user0.isSignedIn)
-        val user1 = userDao.getById(user1Id)
-        assertNotNull(user1)
-        assertFalse(user1.isSignedIn)
-        val user2 = userDao.getById(user2Id)
-        assertNotNull(user2)
-        assertFalse(user2.isSignedIn)
-    }
-
-    @Test
-    fun when_clearSignedInStatus_id_then_signed_in_user_with_id_should_be_unsigned() = runWithInMemoryDatabase { userDao ->
-        val user0Id = userDao.insert(UserEntity(name = "name3", isSignedIn = true))
-        val user1Id = userDao.insert(UserEntity(remoteId = "remoteId1", name = "name1", isSignedIn = true))
-
-        userDao.clearSignedInStatus(user1Id)
-
-        val user0 = userDao.getById(user0Id)
-        assertNotNull(user0)
-        assertTrue(user0.isSignedIn)
-        val user1 = userDao.getById(user1Id)
-        assertNotNull(user1)
-        assertFalse(user1.isSignedIn)
-    }
-
-    @Test
     fun when_getCurrentUser_without_signed_in_user_then_should_return_unsigned_user() = runWithInMemoryDatabase { userDao ->
         val userId = userDao.insert(UserEntity(name = "name", isSignedIn = false))
 
@@ -201,23 +168,86 @@ class UserDaoTest {
     }
 
     @Test
-    fun when_setSignedInUser_then_any_signed_in_user_should_be_unsigned_and_given_user_signed() = runWithInMemoryDatabase { userDao ->
-        val user0Id = userDao.insert(UserEntity(name = "name3", isSignedIn = false))
-        val user1Id = userDao.insert(UserEntity(remoteId = "remoteId1", name = "name1", isSignedIn = true))
-        val user2Id = userDao.insert(UserEntity(remoteId = "remoteId1", name = "name1", isSignedIn = true))
+    fun when_setSignedInUser_then_it_should_be_the_active_one_and_others_should_stay_signed_in() = runWithInMemoryDatabase { userDao ->
+        val initialId = userDao.setSignedInUser(UserEntity(remoteId = "remoteId1", name = "name1"))
 
-        val user0 = userDao.getById(user0Id)
-        assertNotNull(user0)
-        userDao.setSignedInUser(user0)
+        val id = userDao.setSignedInUser(UserEntity(remoteId = "remoteId2", name = "name2"))
 
-        val signedUser0 = userDao.getById(user0Id)
-        assertNotNull(signedUser0)
-        assertTrue(signedUser0.isSignedIn)
-        val user1 = userDao.getById(user1Id)
-        assertNotNull(user1)
-        assertFalse(user1.isSignedIn)
-        val user2 = userDao.getById(user2Id)
-        assertNotNull(user2)
-        assertFalse(user2.isSignedIn)
+        assertEquals(id, userDao.getActiveUser()?.id)
+        assertEquals(id, userDao.getCurrentUser()?.id)
+        assertEquals(true, userDao.getById(initialId)?.isSignedIn)
+        assertEquals(false, userDao.getById(initialId)?.isActive)
+    }
+
+    @Test
+    fun when_active_user_signs_out_then_it_should_stay_active_but_not_be_the_current_one() = runWithInMemoryDatabase { userDao ->
+        userDao.setSignedInUser(UserEntity(remoteId = "remoteId1", name = "name1"))
+        val id = userDao.setSignedInUser(UserEntity(remoteId = "remoteId2", name = "name2"))
+
+        userDao.markSignedOut(id)
+
+        assertEquals(id, userDao.getActiveUser()?.id)
+        assertNull(userDao.getCurrentUser())
+    }
+
+    @Test
+    fun when_addLocalUser_several_times_then_there_should_be_a_single_one() = runWithInMemoryDatabase { userDao ->
+        val id = userDao.addLocalUser()
+
+        assertEquals(id, userDao.addLocalUser())
+        assertEquals(id, userDao.getActiveUser()?.id)
+        assertEquals(id, userDao.getCurrentUser()?.id)
+    }
+
+    @Test
+    fun when_addLocalUser_after_signing_out_then_signed_out_user_should_stay_active() = runWithInMemoryDatabase { userDao ->
+        val id = userDao.setSignedInUser(UserEntity(remoteId = "remoteId", name = "name"))
+        userDao.markSignedOut(id)
+
+        userDao.addLocalUser()
+
+        assertEquals(id, userDao.getActiveUser()?.id)
+    }
+
+    @Test
+    fun when_same_account_signs_in_again_then_its_user_is_updated_and_keeps_its_id() = runWithInMemoryDatabase { userDao ->
+        userDao.setSignedInUser(UserEntity(remoteId = "remoteId", name = "name"))
+        val initialUser = userDao.getCurrentUser()
+        assertNotNull(initialUser)
+        userDao.setSignedInUser(UserEntity(remoteId = "otherRemoteId", name = "otherName"))
+
+        userDao.setSignedInUser(UserEntity(remoteId = "remoteId", name = "newName", email = "email"))
+
+        val user = userDao.getCurrentUser()
+        assertNotNull(user)
+        assertEquals(initialUser.id, user.id)
+        assertEquals("newName", user.name)
+        assertEquals("email", user.email)
+    }
+
+    @Test
+    fun when_getAccountsAsFlow_then_only_signed_in_accounts_should_be_returned_in_a_stable_order() = runWithInMemoryDatabase { userDao ->
+        userDao.addLocalUser()
+        val aliceId = userDao.setSignedInUser(UserEntity(remoteId = "alice", name = "alice"))
+        val signedOutId = userDao.setSignedInUser(UserEntity(remoteId = "signed out", name = "signed out"))
+        val bobId = userDao.setSignedInUser(UserEntity(remoteId = "bob", name = "bob"))
+        userDao.markSignedOut(signedOutId)
+
+        userDao.switchTo(aliceId)
+
+        assertEquals(listOf(aliceId to true, bobId to false), userDao.getAccountsAsFlow().first().map { it.id to it.isActive })
+    }
+
+    @Test
+    fun when_last_account_is_removed_then_local_user_should_be_the_active_one() = runWithInMemoryDatabase { userDao ->
+        val id = userDao.setSignedInUser(UserEntity(remoteId = "remoteId", name = "name"))
+
+        userDao.removeAccount(id)
+
+        assertNull(userDao.getById(id))
+        val user = userDao.getActiveUser()
+        assertNotNull(user)
+        assertNull(user.remoteId)
+        assertEquals(user, userDao.getCurrentUser())
     }
 }

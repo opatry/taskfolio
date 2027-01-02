@@ -28,9 +28,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
-import net.opatry.tasks.data.util.InMemoryGoogleTasks
-import net.opatry.tasks.data.util.OtherDevice
-import net.opatry.tasks.data.util.createTaskRepository
+import net.opatry.tasks.data.util.hasUnsentChanges
 import net.opatry.tasks.data.util.SyncTestScope
 import net.opatry.tasks.data.util.flatTasks
 import net.opatry.tasks.data.util.runSyncTest
@@ -178,7 +176,7 @@ class SetAsideChangesSyncTest {
         assertLocalState("A[t1, t2, t3] B[n]")
         clock.advanceBy(1.hours)
         assertStateAfterSync("A[t1, t2, t3] B[n]")
-        assertFalse(database.getPendingChangeDao().hasAny())
+        assertFalse(database.getPendingChangeDao().hasAny(activeAccountId()))
     }
 
     @Test
@@ -234,7 +232,7 @@ class SetAsideChangesSyncTest {
         repository.deleteTask(taskId)
 
         assertStateAfterSync("A[t1, t2, t3] B[]")
-        assertFalse(database.getPendingChangeDao().hasAny())
+        assertFalse(database.getPendingChangeDao().hasAny(activeAccountId()))
     }
 
     @Test
@@ -307,23 +305,6 @@ class SetAsideChangesSyncTest {
         )
     }
 
-    @Test
-    fun discarded_changes_are_never_sent() = runSyncTest(tasksWithSubtasks) {
-        offline {
-            val taskListId = createTaskList("N")
-            createTask(taskListId, title = "n")
-            createTask(taskListId("A"), taskId("p"), "c")
-            updateTaskTitle(taskId("x"), "z")
-            deleteTask(taskId("b1"))
-        }
-        assertTrue(repository.hasUnsentChanges.first())
-
-        repository.changeAccount { true }
-
-        assertFalse(repository.hasUnsentChanges.first())
-        assertStateAfterSync("A[p, >c1, >c2, x] B[b1, b2]")
-    }
-
     private suspend fun SyncTestScope.issuesDuring(actions: suspend () -> Unit): List<SyncIssue> {
         val issues = mutableListOf<SyncIssue>()
         val collection = testScope.launch(Dispatchers.Unconfined) { repository.syncIssues.toList(issues) }
@@ -344,7 +325,6 @@ class SetAsideChangesSyncTest {
         testScope.launch {
             repository.changeAccount {
                 events += "account changed"
-                false
             }
         }.join()
         sync.join()
@@ -352,24 +332,5 @@ class SetAsideChangesSyncTest {
         // all requests of the sync are done with the same account
         assertEquals("account changed", events.last())
         assertTrue(events.size > 1)
-    }
-
-    @Test
-    fun changes_made_while_signed_out_go_to_the_next_account_except_the_ones_about_previous_account_tasks() = runSyncTest(flatTasks) {
-        repository.changeAccount { true }
-        app.beforeRequest = { _, _ -> throw tasksApiException(401, "required") }
-        repository.updateTaskTitle(taskId("t1"), "edited")
-        repository.toggleTaskCompletionState(taskId("t2"))
-        createTask("A", "new task")
-        repository.createTask(repository.createTaskList("new list"), title = "other new task")
-
-        val nextAccount = InMemoryGoogleTasks(clock, idPrefix = "next-").apply { seedTaskList("Default") { task("d") } }
-        val nextRepository = createTaskRepository(database, nextAccount.connect(), clock)
-        repeat(3) { nextRepository.sync() }
-
-        assertEquals("Default[new task, d] new list[other new task]", OtherDevice(nextAccount.connect()).state())
-        assertEquals(listOf("Default", "new list"), nextRepository.getTaskLists().first().map { it.title }.sorted())
-        assertEquals("A[t1, t2, t3] B[]", otherDevice.state())
-        assertFalse(nextRepository.hasUnsentChanges.first())
     }
 }

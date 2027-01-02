@@ -25,8 +25,9 @@ package net.opatry.tasks.app.di
 import androidx.room.Room
 import io.ktor.client.engine.HttpClientEngineFactory
 import io.ktor.client.engine.cio.CIO
-import net.opatry.tasks.CredentialsStorage
-import net.opatry.tasks.FileCredentialsStorage
+import net.opatry.tasks.app.auth.LegacyCredentialsFile
+import net.opatry.tasks.app.auth.PrivateFileSecretStore
+import net.opatry.tasks.app.auth.SecretStore
 import net.opatry.tasks.app.presentation.AppLanguageRepository
 import net.opatry.tasks.app.presentation.PreferencesAppLanguageRepository
 import net.opatry.tasks.app.presentation.PreferencesThemeModeStorage
@@ -62,9 +63,11 @@ actual fun platformModule(target: String): Module = module {
         Room.databaseBuilder<TasksAppDatabase>(dbFile.absolutePath)
     }
 
-    single<CredentialsStorage> {
-        // TODO store in database
-        val credentialsFile = File(get<File>(named("app_root_dir")), "google_auth_token_cache.json")
-        FileCredentialsStorage(credentialsFile.absolutePath)
+    single<SecretStore> {
+        PrivateFileSecretStore(File(get<File>(named("app_root_dir")), "credentials"))
+    }
+
+    single {
+        LegacyCredentialsFile(File(get<File>(named("app_root_dir")), "google_auth_token_cache.json").absolutePath)
     }
 }

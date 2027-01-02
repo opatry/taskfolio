@@ -181,7 +181,7 @@ class ChangedTaskListsSyncTest {
 
     @Test
     fun everything_is_fetched_after_the_account_changed() = runSyncTest(threeTaskLists) {
-        repository.changeAccount { false }
+        repository.changeAccount { }
         otherDevice.renameTask("b", "edited")
 
         syncChanges()

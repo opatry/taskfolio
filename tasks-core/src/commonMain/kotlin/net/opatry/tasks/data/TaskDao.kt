@@ -43,8 +43,15 @@ interface TaskDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(items: List<TaskEntity>): List<Long>
 
-    @Query("SELECT * FROM task WHERE remote_id = :remoteId")
-    suspend fun getByRemoteId(remoteId: String): TaskEntity?
+    /** A task whose task list doesn't exist anymore belongs to no account, it's found whatever the [accountId]. */
+    @Query(
+        """
+            SELECT * FROM task
+            WHERE remote_id = :remoteId
+              AND parent_list_local_id NOT IN (SELECT local_id FROM task_list WHERE account_id != :accountId)
+        """
+    )
+    suspend fun getByRemoteId(accountId: Long, remoteId: String): TaskEntity?
 
     @Query("SELECT * FROM task ORDER BY position ASC")
     fun getAllAsFlow(): Flow<List<TaskEntity>>
@@ -54,9 +61,6 @@ interface TaskDao {
 
     @Query("SELECT * FROM task WHERE parent_list_local_id = :taskListLocalId AND remote_id IS NULL ORDER BY position ASC")
     suspend fun getLocalOnlyTasks(taskListLocalId: Long): List<TaskEntity>
-
-    @Query("DELETE FROM task WHERE remote_id IS NULL")
-    suspend fun deleteLocalOnlyTasks()
 
     // FIXME should be a pending deletion "flag" until sync is done
     @Query("DELETE FROM task WHERE local_id = :id")
@@ -96,16 +100,19 @@ interface TaskDao {
     @Query("DELETE FROM task WHERE parent_list_local_id = :taskListId AND remote_id IS NOT NULL AND remote_id NOT IN (:validRemoteIds)")
     suspend fun deleteStaleTasks(taskListId: Long, validRemoteIds: List<String>)
 
-    /** Deletes synced tasks whose task list doesn't exist anymore, except [keptRemoteIds]. */
+    /** Deletes synced tasks whose task list doesn't exist anymore, except [keptRemoteIds] and what other accounts still have to send. */
     @Query(
         """
             DELETE FROM task
             WHERE parent_list_local_id NOT IN (SELECT local_id FROM task_list)
               AND remote_id IS NOT NULL
               AND remote_id NOT IN (:keptRemoteIds)
+              AND local_id NOT IN (
+                SELECT task_local_id FROM pending_change WHERE account_id != :accountId AND task_local_id IS NOT NULL
+              )
         """
     )
-    suspend fun deleteTasksWithoutTaskList(keptRemoteIds: List<String>)
+    suspend fun deleteTasksWithoutTaskList(accountId: Long, keptRemoteIds: List<String>)
 
     @Query("SELECT * FROM task WHERE parent_local_id = :taskLocalId ORDER BY position ASC")
     suspend fun getSubTasks(taskLocalId: Long): List<TaskEntity>

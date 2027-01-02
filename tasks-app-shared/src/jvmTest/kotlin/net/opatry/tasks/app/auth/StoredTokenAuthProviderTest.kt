@@ -65,6 +65,8 @@ import kotlin.time.Clock
 private const val UNAUTHORIZED_BODY =
     """{"error": {"code": 401, "message": "Invalid Credentials", "errors": [{"message": "Invalid Credentials", "domain": "global", "reason": "authError"}]}}"""
 
+private const val ACCOUNT_ID = 42L
+
 class StoredTokenAuthProviderTest {
     private var tokenCache: TokenCache? = null
     private val signInExpiration = SignInExpiration()
@@ -94,7 +96,7 @@ class StoredTokenAuthProviderTest {
             expectSuccess = true
             HttpResponseValidator(TasksApiHttpResponseValidator("localhost"))
             install(Auth) {
-                providers += StoredTokenAuthProvider(credentialsStorage, Clock.System::now, mock(), signInExpiration) { authenticator }
+                providers += StoredTokenAuthProvider(ACCOUNT_ID, credentialsStorage, Clock.System::now, mock(), signInExpiration) { authenticator }
             }
         }
         return HttpTasksApi(httpClient)
@@ -184,7 +186,7 @@ class StoredTokenAuthProviderTest {
 
     /** @return `true` if user has to sign in again after a request. */
     private suspend fun isSignInExpiredAfterRequest(tasksApi: TasksApi): Boolean = coroutineScope {
-        val isExpired = async(start = CoroutineStart.UNDISPATCHED) { withTimeoutOrNull(200.milliseconds) { signInExpiration.events.first() } != null }
+        val isExpired = async(start = CoroutineStart.UNDISPATCHED) { withTimeoutOrNull(200.milliseconds) { signInExpiration.events.first() } == ACCOUNT_ID }
         assertFailsWith<TasksApiException> { tasksApi.delete("list", "task") }
         isExpired.await()
     }

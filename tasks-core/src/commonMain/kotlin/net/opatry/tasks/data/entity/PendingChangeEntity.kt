@@ -24,6 +24,8 @@ package net.opatry.tasks.data.entity
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import kotlin.time.Instant
 
@@ -35,6 +37,7 @@ import kotlin.time.Instant
  * Remote ids are missing for what isn't created remotely yet, they are filled in once it is.
  *
  * @property id Defines the order of changes.
+ * @property accountId The [UserEntity] whose account it must be sent to. The task list might not exist anymore to tell it.
  * @property date When the user made the change.
  * @property taskListLocalId The task list being changed, or the one of the task before the change.
  * @property parentTaskLocalId For [Type.CreateTask] & [Type.MoveTask], `null` for a top level task.
@@ -49,11 +52,24 @@ import kotlin.time.Instant
  * @property failureCount How many times Google Tasks failed to apply it.
  * @property nextAttemptDate When to send it again after too many failures.
  */
-@Entity(tableName = "pending_change")
+@Entity(
+    tableName = "pending_change",
+    foreignKeys = [
+        ForeignKey(
+            entity = UserEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["account_id"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index(value = ["account_id"])],
+)
 data class PendingChangeEntity(
     @PrimaryKey(autoGenerate = true)
     @ColumnInfo(name = "id")
     val id: Long = 0,
+    @ColumnInfo(name = "account_id")
+    val accountId: Long,
     @ColumnInfo(name = "type")
     val type: Type,
     @ColumnInfo(name = "date")
