@@ -252,7 +252,8 @@ fun main() {
                                     )
                                 }
 
-                                TasksApp(settingsApp, userViewModel, tasksViewModel)
+                                // no status bar to keep the header away from the window title
+                                TasksApp(settingsApp, userViewModel, tasksViewModel, headerTopPadding = 16.dp)
                             }
 
                             UserState.Newcomer -> AuthorizationScreen(userViewModel::skipSignIn) {

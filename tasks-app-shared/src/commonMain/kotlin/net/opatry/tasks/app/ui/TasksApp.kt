@@ -61,6 +61,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavBackStack
@@ -101,13 +102,17 @@ private fun modalEnter() =
 private fun modalExit(easing: Easing = FastOutSlowInEasing) =
     EnterTransition.None togetherWith slideOutVertically(tween(MODAL_SLIDE_MILLIS, easing = easing)) { it }
 
-/** @param tasksOverlay shown over the tasks only, not over the settings. */
+/**
+ * @param tasksOverlay shown over the tasks only, not over the settings.
+ * @param headerTopPadding above the header of the tasks, larger where there is no status bar.
+ */
 @Composable
 fun TasksApp(
     settingsApp: SettingsApp,
     userViewModel: UserViewModel,
     tasksViewModel: TaskListsViewModel,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    headerTopPadding: Dp = 8.dp,
     tasksOverlay: @Composable () -> Unit = {},
 ) {
     val backStack = rememberSerializable(serializer = NavBackStackSerializer(AppTasksScreen.serializer())) {
@@ -148,7 +153,7 @@ fun TasksApp(
                 entry(AppTasksScreen.Tasks) {
                     TaskListsMasterDetail(
                         viewModel = tasksViewModel,
-                        header = { TasksAppHeader(userState, onOpenSettings = openSettings) },
+                        header = { TasksAppHeader(userState, headerTopPadding, onOpenSettings = openSettings) },
                         banner = { settingsApp.development?.let { FakeRemoteErrorsBanner(it.viewModel.fakeRemoteErrors) } },
                         onNewTaskList = { title ->
                             newTaskListDefaultTitle = title
@@ -188,9 +193,9 @@ fun TasksApp(
 }
 
 @Composable
-private fun TasksAppHeader(userState: UserState?, onOpenSettings: () -> Unit) {
+private fun TasksAppHeader(userState: UserState?, topPadding: Dp, onOpenSettings: () -> Unit) {
     Card(
-        Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier.padding(start = 16.dp, top = topPadding, end = 16.dp, bottom = 8.dp),
         shape = MaterialTheme.shapes.extraLarge,
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
