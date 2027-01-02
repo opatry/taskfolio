@@ -89,6 +89,7 @@ private fun TaskEntity.asTaskDataModel(indent: Int, isParentTask: Boolean): Task
         position = position,
         indent = indent,
         isParentTask = isParentTask,
+        parentTaskId = parentTaskLocalId,
     )
 }
 
@@ -407,6 +408,35 @@ class TaskRepository(
         val taskEntity = requireNotNull(taskDao.getById(taskId)) { "Invalid task id $taskId" }
         if (!taskEntity.isCompleted) {
             updateTaskCompletion(taskEntity, isCompleted = true, now)
+        }
+    }
+
+    /**
+     * Completes all the tasks at once, along with their subtasks. Missing and already completed tasks are ignored.
+     *
+     * @return The tasks actually completed, subtasks included, to give back to [reopenTasks] to undo.
+     */
+    suspend fun completeTasks(taskIds: List<Long>): List<Long> = applyChange { now ->
+        buildList {
+            taskIds.forEach { taskId ->
+                val taskEntity = taskDao.getById(taskId)
+                if (taskEntity != null && !taskEntity.isCompleted) {
+                    val openSubtaskIds = getDescendants(taskId).filterNot(TaskEntity::isCompleted).map(TaskEntity::id)
+                    updateTaskCompletion(taskEntity, isCompleted = true, now)
+                    add(taskId)
+                    addAll(openSubtaskIds)
+                }
+            }
+        }
+    }
+
+    /** Missing and not completed tasks are ignored. */
+    suspend fun reopenTasks(taskIds: List<Long>) = applyChange { now ->
+        taskIds.forEach { taskId ->
+            val taskEntity = taskDao.getById(taskId)
+            if (taskEntity != null && taskEntity.isCompleted) {
+                updateTaskCompletion(taskEntity, isCompleted = false, now)
+            }
         }
     }
 

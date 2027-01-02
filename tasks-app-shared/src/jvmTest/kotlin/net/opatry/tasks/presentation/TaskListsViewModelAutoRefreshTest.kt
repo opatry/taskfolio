@@ -22,6 +22,7 @@
 
 package net.opatry.tasks.presentation
 
+import net.opatry.tasks.app.presentation.InMemoryTaskCleanupSnoozeStorage
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -85,7 +86,7 @@ class TaskListsViewModelAutoRefreshTest {
         }
 
         runTaskRepositoryTest(connection) { repository ->
-            val viewModel = TaskListsViewModel(mock<Logger>(), repository)
+            val viewModel = TaskListsViewModel(mock<Logger>(), repository, InMemoryTaskCleanupSnoozeStorage())
             viewModel.enableAutoRefresh(true)
             firstSyncStarted.await()
 
@@ -112,7 +113,7 @@ class TaskListsViewModelAutoRefreshTest {
         }
 
         runTaskRepositoryTest(connection) { repository ->
-            val viewModel = TaskListsViewModel(mock<Logger>(), repository, 1.hours)
+            val viewModel = TaskListsViewModel(mock<Logger>(), repository, InMemoryTaskCleanupSnoozeStorage(), 1.hours)
             viewModel.enableAutoRefresh(true)
             awaitSync(1)
 
@@ -158,7 +159,7 @@ class TaskListsViewModelAutoRefreshTest {
         val connection = threeTaskLists.connect()
 
         runTaskRepositoryTest(connection) { repository ->
-            val viewModel = TaskListsViewModel(mock<Logger>(), repository, 1.seconds)
+            val viewModel = TaskListsViewModel(mock<Logger>(), repository, InMemoryTaskCleanupSnoozeStorage(), 1.seconds)
             viewModel.enableAutoRefresh(true)
             assertEquals(fullSync, connection.awaitRequests())
 
@@ -172,7 +173,7 @@ class TaskListsViewModelAutoRefreshTest {
         val connection = threeTaskLists.connect()
 
         runTaskRepositoryTest(connection) { repository ->
-            val viewModel = TaskListsViewModel(mock<Logger>(), repository, 1.hours)
+            val viewModel = TaskListsViewModel(mock<Logger>(), repository, InMemoryTaskCleanupSnoozeStorage(), 1.hours)
             viewModel.enableAutoRefresh(true)
             connection.awaitRequests()
 
@@ -190,7 +191,7 @@ class TaskListsViewModelAutoRefreshTest {
         val clock = AdjustableClock()
 
         runTaskRepositoryTest(connection) { repository ->
-            val viewModel = TaskListsViewModel(mock<Logger>(), repository, 1.hours, clock)
+            val viewModel = TaskListsViewModel(mock<Logger>(), repository, InMemoryTaskCleanupSnoozeStorage(), 1.hours, clock)
             suspend fun leaveThenComeBack(duration: Duration) {
                 viewModel.enableAutoRefresh(false)
                 withContext(Dispatchers.Default) { delay(200.milliseconds) }
@@ -215,7 +216,7 @@ class TaskListsViewModelAutoRefreshTest {
         val connection = threeTaskLists.connect()
 
         runTaskRepositoryTest(connection) { repository ->
-            val viewModel = TaskListsViewModel(mock<Logger>(), repository, 1.hours)
+            val viewModel = TaskListsViewModel(mock<Logger>(), repository, InMemoryTaskCleanupSnoozeStorage(), 1.hours)
             viewModel.enableAutoRefresh(true)
             connection.awaitRequests()
             assertFalse(viewModel.isRefreshing.value)
@@ -236,7 +237,7 @@ class TaskListsViewModelAutoRefreshTest {
         val connection = threeTaskLists.connect()
 
         runTaskRepositoryTest(connection) { repository ->
-            val viewModel = TaskListsViewModel(mock<Logger>(), repository, 1.hours)
+            val viewModel = TaskListsViewModel(mock<Logger>(), repository, InMemoryTaskCleanupSnoozeStorage(), 1.hours)
 
             viewModel.refresh()
 
@@ -261,7 +262,7 @@ class TaskListsViewModelAutoRefreshTest {
         val bob = InMemoryGoogleTasks(idPrefix = "bob-").seedTaskList("B").connect()
         val aliceId = signIn("alice", alice)
         signIn("bob", bob)
-        val viewModel = TaskListsViewModel(mock<Logger>(), repository, 1.hours)
+        val viewModel = TaskListsViewModel(mock<Logger>(), repository, InMemoryTaskCleanupSnoozeStorage(), 1.hours)
         viewModel.enableAutoRefresh(true)
         assertEquals(listOf("tasklists.list", "tasks.list"), bob.awaitRequests())
         assertEquals(emptyList(), alice.requests)

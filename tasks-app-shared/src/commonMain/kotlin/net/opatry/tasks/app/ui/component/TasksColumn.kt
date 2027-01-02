@@ -114,6 +114,8 @@ fun TasksColumn(
     onScrolledToTask: () -> Unit = {},
     bottomPadding: Dp = 0.dp,
     listState: LazyListState = rememberLazyListState(),
+    onCleanUp: () -> Unit = {},
+    onSnoozeCleanUp: () -> Unit = {},
 ) {
     var showCompleted by remember(selectedTaskList.id) { mutableStateOf(showCompletedDefaultValue) }
     // drag gestures outlive recompositions, they must read the latest values
@@ -139,6 +141,14 @@ fun TasksColumn(
         if (index != null) {
             listState.animateScrollToItem(index)
             onScrolledToTask()
+        }
+    }
+
+    val isCleanUpOffered = selectedTaskList.staleTaskIds.isNotEmpty()
+    LaunchedEffect(selectedTaskList.id, isCleanUpOffered) {
+        // inserted above the first item, it would otherwise be left out of sight
+        if (isCleanUpOffered && listState.firstVisibleItemIndex <= 1 && listState.firstVisibleItemScrollOffset == 0) {
+            listState.scrollToItem(0)
         }
     }
 
@@ -183,6 +193,17 @@ fun TasksColumn(
                         ),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        if (isCleanUpOffered) {
+                            item(key = "cleanup") {
+                                TaskCleanupCard(
+                                    taskCount = selectedTaskList.staleTaskIds.size,
+                                    onCleanUp = onCleanUp,
+                                    onSnooze = onSnoozeCleanUp,
+                                    modifier = Modifier.animateItem(),
+                                )
+                            }
+                        }
+
                         if (selectedTaskList.isEmptyRemainingTasksVisible) {
                             item(key = "all_tasks_complete") {
                                 EmptyState(
@@ -313,10 +334,11 @@ private val DateRange.key: String
 
 /**
  * Index of a remaining task among the items of the list, which also counts the section headers
- * and the "all tasks complete" item, or null when the task is not a remaining one.
+ * the cleanup offer and the "all tasks complete" item, or null when the task is not a remaining one.
  */
 private fun TaskListUIModel.indexOfRemainingTask(taskId: TaskId): Int? {
     var index = if (isEmptyRemainingTasksVisible) 1 else 0
+    if (staleTaskIds.isNotEmpty()) index++
     remainingTasks.forEach { (dateRange, tasks) ->
         if (dateRange != null) index++
         val position = tasks.indexOfFirst { it.id == taskId }

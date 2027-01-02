@@ -81,6 +81,7 @@ import net.opatry.tasks.resources.task_due_date_update_cta
 import net.opatry.tasks.resources.task_list_pane_clear_completed_confirm_dialog_confirm
 import net.opatry.tasks.resources.task_list_pane_clear_completed_confirm_dialog_message
 import net.opatry.tasks.resources.task_list_pane_clear_completed_confirm_dialog_title
+import net.opatry.tasks.resources.task_list_pane_cleanup_done_snackbar
 import net.opatry.tasks.resources.task_list_pane_delete_list_confirm_dialog_confirm
 import net.opatry.tasks.resources.task_list_pane_delete_list_confirm_dialog_message
 import net.opatry.tasks.resources.task_list_pane_delete_list_confirm_dialog_title
@@ -91,6 +92,7 @@ import net.opatry.tasks.resources.task_list_pane_task_deleted_undo_snackbar
 import net.opatry.tasks.resources.task_list_pane_task_restored_snackbar
 import net.opatry.tasks.resources.task_menu_move_to_new_list_create_task_list_dialog_confirm
 import net.opatry.tasks.resources.task_menu_move_to_new_list_create_task_list_dialog_title
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -178,6 +180,27 @@ fun TaskListDetail(
         }
     }
 
+    val cleanedUpTaskIds by viewModel.cleanedUpTaskIds.collectAsStateWithLifecycle()
+    if (cleanedUpTaskIds.isNotEmpty()) {
+        val cleanedUpMessage = pluralStringResource(
+            Res.plurals.task_list_pane_cleanup_done_snackbar,
+            cleanedUpTaskIds.size,
+            cleanedUpTaskIds.size,
+        )
+        val cleanUpUndo = stringResource(Res.string.task_list_pane_task_deleted_undo_snackbar)
+        LaunchedEffect(cleanedUpTaskIds) {
+            val result = snackbarHostState.showSnackbar(
+                message = cleanedUpMessage,
+                actionLabel = cleanUpUndo,
+                duration = SnackbarDuration.Long,
+            )
+            when (result) {
+                SnackbarResult.Dismissed -> viewModel.dismissTaskCleanupUndo()
+                SnackbarResult.ActionPerformed -> viewModel.undoTaskCleanup()
+            }
+        }
+    }
+
     TaskListScaffold(
         taskLists = taskLists,
         selectedTaskList = selectedTaskList,
@@ -198,6 +221,8 @@ fun TaskListDetail(
         onScrolledToTask = viewModel::onScrolledToTask,
         onBack = onBack,
         onNewTask = { showNewTaskSheet = true },
+        onCleanUp = { viewModel.cleanUpTasks(selectedTaskList.staleTaskIds) },
+        onSnoozeCleanUp = { viewModel.snoozeTaskCleanup(selectedTaskList.id) },
         onTaskAction = { action ->
             when (action) {
                 is TaskAction.ToggleCompletion -> {

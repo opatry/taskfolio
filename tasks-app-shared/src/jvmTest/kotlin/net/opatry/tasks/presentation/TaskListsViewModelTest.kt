@@ -50,6 +50,7 @@ import kotlinx.datetime.toLocalDateTime
 import net.opatry.logging.Logger
 import net.opatry.tasks.DoneTaskPosition
 import net.opatry.tasks.TodoTaskPosition
+import net.opatry.tasks.app.presentation.InMemoryTaskCleanupSnoozeStorage
 import net.opatry.tasks.app.presentation.TaskListsViewModel
 import net.opatry.tasks.app.presentation.model.DateRange
 import net.opatry.tasks.app.presentation.model.SuccessfulAction
@@ -136,6 +137,12 @@ class TaskListsViewModelTest {
     @Mock
     private lateinit var logger: Logger
 
+    private val snoozeStorage = InMemoryTaskCleanupSnoozeStorage()
+    private var now = Clock.System.now()
+    private val clock = object : Clock {
+        override fun now() = this@TaskListsViewModelTest.now
+    }
+
     private lateinit var viewModel: TaskListsViewModel
 
     @BeforeTest
@@ -146,7 +153,7 @@ class TaskListsViewModelTest {
         given(taskRepository.activeAccountId).willReturn(activeAccountId)
 
         // ViewModel must be created **AFTER** `taskRepository.getTaskLists()` is mocked
-        viewModel = TaskListsViewModel(logger, taskRepository)
+        viewModel = TaskListsViewModel(logger, taskRepository, snoozeStorage, clock = clock)
     }
 
     @Test
@@ -1325,5 +1332,49 @@ class TaskListsViewModelTest {
         assertFalse(viewModel.isRefreshing.value)
         syncResult.complete(Unit)
         viewModel.enableAutoRefresh(false)
+    }
+
+    @Test
+    fun `cleaning up a task list can be put off for 30 days`() = runTest {
+        val oldTask = task(1).copy(dueDate = now - 40.days)
+        val staleTaskIds = mutableListOf<List<TaskId>>()
+        val collectorJob = launch { viewModel.taskLists.collect { staleTaskIds += it.single().staleTaskIds } }
+        runCurrent()
+        taskListsFlow.emit(listOf(taskList(oldTask)))
+        runCurrent()
+        assertEquals(listOf(TaskId(1)), staleTaskIds.last())
+
+        viewModel.snoozeTaskCleanup(TaskListId(1))
+        runCurrent()
+        assertEquals(emptyList(), staleTaskIds.last())
+
+        now += 29.days
+        taskListsFlow.emit(listOf(taskList(oldTask)))
+        runCurrent()
+        assertEquals(emptyList(), staleTaskIds.last())
+
+        now += 1.days
+        taskListsFlow.emit(listOf(taskList(oldTask)))
+        runCurrent()
+        assertEquals(listOf(TaskId(1)), staleTaskIds.last())
+
+        collectorJob.cancel()
+    }
+
+    @Test
+    fun `undoing a cleanup reopens the tasks it completed`() = runTest {
+        taskRepository.stub {
+            onBlocking { completeTasks(listOf(1L)) }.doSuspendableAnswer { listOf(1L, 2L) }
+        }
+
+        viewModel.cleanUpTasks(listOf(TaskId(1)))
+        runCurrent()
+        assertEquals(listOf(TaskId(1), TaskId(2)), viewModel.cleanedUpTaskIds.value)
+
+        viewModel.undoTaskCleanup()
+        runCurrent()
+
+        assertEquals(emptyList(), viewModel.cleanedUpTaskIds.value)
+        then(taskRepository).should().reopenTasks(listOf(1L, 2L))
     }
 }

@@ -46,9 +46,11 @@ import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import net.opatry.logging.Logger
 import net.opatry.tasks.DoneTaskPosition
@@ -66,6 +68,7 @@ import net.opatry.tasks.data.TaskListSorting
 import net.opatry.tasks.data.TaskRepository
 import net.opatry.tasks.data.model.TaskDataModel
 import net.opatry.tasks.data.model.TaskListDataModel
+import net.opatry.tasks.data.model.staleTaskIds
 import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -86,7 +89,7 @@ private inline fun <reified T1, reified T2> List<*>.partitionByType(): Pair<List
     return first.toList() to second.toList()
 }
 
-fun TaskListDataModel.asTaskListUIModel(isSelected: Boolean = false): TaskListUIModel {
+fun TaskListDataModel.asTaskListUIModel(isSelected: Boolean = false, staleTaskIds: List<TaskId> = emptyList()): TaskListUIModel {
     // last completed first, their position can't be used, it's only based on completion date once hidden by Google Tasks
     val (completed, remaining) = tasks.partition(TaskDataModel::isCompleted)
     val tasksUIModels = (remaining + completed.sortedByDescending(TaskDataModel::completionDate)).map(TaskDataModel::asTaskUIModel)
@@ -115,6 +118,7 @@ fun TaskListDataModel.asTaskListUIModel(isSelected: Boolean = false): TaskListUI
         sorting = sorting,
         canDelete = !isDefault,
         isSelected = isSelected,
+        staleTaskIds = staleTaskIds,
     )
 }
 
@@ -166,6 +170,9 @@ internal fun TaskDataModel.asTaskUIModel(): TaskUIModel {
     }
 }
 
+/** How long the cleanup of a task list isn't offered anymore once the user asked for later. */
+private val CleanupSnoozePeriod = DatePeriod(days = 30)
+
 /** Everything isn't fetched again when coming back to the app before. */
 private val FullRefreshMinPeriod = 1.minutes
 
@@ -175,6 +182,7 @@ private val RefreshMinDuration = 500.milliseconds
 class TaskListsViewModel(
     private val logger: Logger,
     private val taskRepository: TaskRepository,
+    private val cleanupSnoozeStorage: TaskCleanupSnoozeStorage,
     private val autoRefreshPeriod: Duration = 30.seconds,
     private val clock: Clock = Clock.System,
     private val undoTaskDeletionDelay: Duration = 5.seconds,
@@ -195,13 +203,24 @@ class TaskListsViewModel(
         selectedTaskListId,
         taskRepository.getTaskLists(),
         pendingTaskDeletion,
-    ) { selectedId, taskLists, pendingDeletion ->
+        cleanupSnoozeStorage.snoozeDates,
+    ) { selectedId, taskLists, pendingDeletion, snoozeDates ->
+        val today = today()
         taskLists.map { taskList ->
-            taskList.withoutTask(pendingDeletion).asTaskListUIModel(
-                isSelected = taskList.id == selectedId?.value
+            val visibleTaskList = taskList.withoutTask(pendingDeletion)
+            val snoozeDate = snoozeDates[taskList.id]
+            val isSnoozed = snoozeDate != null && today < snoozeDate + CleanupSnoozePeriod
+            visibleTaskList.asTaskListUIModel(
+                isSelected = taskList.id == selectedId?.value,
+                staleTaskIds = if (isSnoozed) emptyList() else visibleTaskList.staleTaskIds(today).map(::TaskId),
             )
         }
     }.shareIn(viewModelScope, started = SharingStarted.Lazily, replay = 1)
+
+    private val _cleanedUpTaskIds = MutableStateFlow<List<TaskId>>(emptyList())
+
+    /** The tasks completed by the last cleanup, as long as it can be undone. */
+    val cleanedUpTaskIds = _cleanedUpTaskIds.asStateFlow()
 
     private val _eventFlow = MutableSharedFlow<TaskEvent>()
     val eventFlow = _eventFlow.asSharedFlow()
@@ -507,6 +526,47 @@ class TaskListsViewModel(
             } catch (e: Exception) {
                 logger.logError("Error while toggling task completion state ($taskId)", e)
                 _eventFlow.emit(TaskEvent.Error.Task.ToggleCompletionState)
+            }
+        }
+    }
+
+    private fun today(): LocalDate = clock.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+
+    /** Marks old tasks as completed, which can be undone with [undoTaskCleanup]. */
+    fun cleanUpTasks(taskIds: List<TaskId>) {
+        viewModelScope.launch {
+            try {
+                _cleanedUpTaskIds.value = taskRepository.completeTasks(taskIds.map(TaskId::value)).map(::TaskId)
+            } catch (e: Exception) {
+                logger.logError("Error while cleaning up tasks ($taskIds)", e)
+                _eventFlow.emit(TaskEvent.Error.Task.ToggleCompletionState)
+            }
+        }
+    }
+
+    fun undoTaskCleanup() {
+        val taskIds = _cleanedUpTaskIds.value
+        dismissTaskCleanupUndo()
+        viewModelScope.launch {
+            try {
+                taskRepository.reopenTasks(taskIds.map(TaskId::value))
+            } catch (e: Exception) {
+                logger.logError("Error while undoing the cleanup of tasks ($taskIds)", e)
+                _eventFlow.emit(TaskEvent.Error.Task.ToggleCompletionState)
+            }
+        }
+    }
+
+    fun dismissTaskCleanupUndo() {
+        _cleanedUpTaskIds.value = emptyList()
+    }
+
+    fun snoozeTaskCleanup(taskListId: TaskListId) {
+        viewModelScope.launch {
+            try {
+                cleanupSnoozeStorage.snooze(taskListId.value, today())
+            } catch (e: Exception) {
+                logger.logError("Error while snoozing the cleanup of task list ($taskListId)", e)
             }
         }
     }

@@ -49,7 +49,7 @@ val tasksAppModule = module {
     singleOf(::TaskRepository)
 
     viewModel {
-        TaskListsViewModel(get(), get())
+        TaskListsViewModel(get(), get(), get())
     }
 
     viewModelOf(::UserViewModel)

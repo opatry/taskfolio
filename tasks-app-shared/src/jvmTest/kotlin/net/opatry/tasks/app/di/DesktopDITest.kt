@@ -36,6 +36,7 @@ import net.opatry.tasks.app.auth.SecretStore
 import net.opatry.tasks.app.presentation.TaskListsViewModel
 import net.opatry.tasks.app.presentation.AppLanguageRepository
 import net.opatry.tasks.app.presentation.LanguageViewModel
+import net.opatry.tasks.app.presentation.TaskCleanupSnoozeStorage
 import net.opatry.tasks.app.presentation.ThemeModeStorage
 import net.opatry.tasks.app.presentation.ThemeViewModel
 import net.opatry.tasks.app.presentation.UserViewModel
@@ -138,7 +139,7 @@ class DesktopDITest {
                     TransactionRunner::class,
                     NowProvider::class,
                 ),
-                definition<TaskListsViewModel>(Duration::class, Logger::class),
+                definition<TaskListsViewModel>(Duration::class, Logger::class, TaskCleanupSnoozeStorage::class),
                 definition<UserViewModel>(Logger::class, UserDao::class, NowProvider::class),
             )
         )

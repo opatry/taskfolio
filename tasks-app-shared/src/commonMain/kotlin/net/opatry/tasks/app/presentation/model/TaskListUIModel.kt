@@ -37,6 +37,8 @@ data class TaskListUIModel(
     val sorting: TaskListSorting = TaskListSorting.Manual,
     val canDelete: Boolean = false,
     val isSelected: Boolean = false,
+    /** Old tasks the user can be offered to mark as completed, none when there is nothing to offer. */
+    val staleTaskIds: List<TaskId> = emptyList(),
 ) {
     fun containsTask(task: TaskUIModel, includeCompleted: Boolean = false): Boolean {
         return allRemainingTasks.contains(task)
