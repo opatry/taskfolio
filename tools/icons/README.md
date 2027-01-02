@@ -13,6 +13,7 @@ node tools/store/generate.mjs graphic     # the feature graphic also shows the i
 | Step | Writes |
 |---|---|
 | `android` | Layers of the adaptive icon, for `main` and `debug`. The foreground is also the themed icon |
+| `splash` | Splash screen: animated icon for Android 12 and later, still icon for the earlier ones, and background colour, for `main` and `debug` |
 | `shared` | `app_icon.xml`, shown in the About screen |
 | `store` | Icon of the Google Play listing |
 | `desktop` | `icon.icns` (macOS), `icon.ico` (Windows), `icon.png` (Linux), and the icons of the window |

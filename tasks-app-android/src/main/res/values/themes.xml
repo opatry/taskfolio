@@ -43,6 +43,18 @@
         <item name="android:windowContentOverlay">@null</item>
     </style>
 
+    <!-- The icon and its background are made by `tools/icons/generate.mjs`. -->
+    <style name="Theme.TasksApp.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
+        <item name="windowSplashScreenAnimationDuration">@integer/splash_duration</item>
+        <item name="postSplashScreenTheme">@style/Theme.TasksApp</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <!-- The length of the animation in `ic_splash`, in milliseconds. -->
+    <integer name="splash_duration">900</integer>
+
     <!-- The home screen stays visible behind the task editor. -->
     <style name="Theme.TasksApp.Translucent">
         <item name="android:windowIsTranslucent">true</item>

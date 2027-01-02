@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/icons/generate.mjs -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+  <group>
+    <clip-path android:pathData="M54,18A36,36 0,1,1 54,90A36,36 0,1,1 54,18Z" />
+    <path
+        android:fillColor="#FF116358"
+        android:pathData="M45.36,50.4L-146.72,-5.33L136.89,-127.43Z" />
+    <path
+        android:fillColor="#FF03453D"
+        android:pathData="M45.36,50.4L136.89,-127.43L244.09,27.94Z" />
+    <path
+        android:fillColor="#FF196F62"
+        android:pathData="M45.36,50.4L244.09,27.94L136.11,228.62Z" />
+    <path
+        android:fillColor="#FF0A5B50"
+        android:pathData="M45.36,50.4L136.11,228.62L-16.85,240.48Z" />
+    <path
+        android:fillColor="#FF044A42"
+        android:pathData="M45.36,50.4L-16.85,240.48L-146.72,-5.33Z" />
+  </group>
+  <path
+      android:fillColor="#FF81FFDE"
+      android:pathData="M75.44,45.6A23.03,23.03 0,1,1 67.95,35.67L63.54,40.08A16.87,16.87 0,1,0 70.51,50.53Z" />
+  <path
+      android:fillColor="#FFE2FFF7"
+      android:pathData="M51.49,65.2L40.77,54.48L45.13,50.12L51.49,56.48L72.85,35.12L77.21,39.48Z" />
+</vector>

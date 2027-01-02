@@ -683,6 +683,23 @@
             ]
         },
         {
+            "uniqueId": "androidx.core:core-splashscreen",
+            "artifactVersion": "1.2.0",
+            "name": "SplashScreen",
+            "description": "This library provides the compatibility APIs for SplashScreen and helper method to enable a splashscreen on devices prior Android 12",
+            "developers": [
+                {
+                    "name": "The Android Open Source Project"
+                }
+            ],
+            "organization": {
+                "name": "The Android Open Source Project"
+            },
+            "licenses": [
+                "Apache-2.0"
+            ]
+        },
+        {
             "uniqueId": "androidx.core:core-viewtree",
             "artifactVersion": "1.0.0",
             "name": "androidx.core:core-viewtree",

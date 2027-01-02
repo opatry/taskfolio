@@ -2,7 +2,7 @@
 // Writes every icon of the project from drawing.mjs.
 //
 //   node tools/icons/generate.mjs             # everything
-//   node tools/icons/generate.mjs android     # only some steps: android, shared, store, desktop, web, idea, google, ios
+//   node tools/icons/generate.mjs android     # only some steps: android, splash, shared, store, desktop, web, idea, google, ios
 //
 // Requires Google Chrome (override with CHROME=), ImageMagick, and macOS for the icon of the macOS app.
 import { execFileSync } from "node:child_process";
@@ -10,13 +10,13 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, 
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { palettes, paper, smallCheckPath, svgPaths, symbol } from "./drawing.mjs";
+import { checkLine, checkPath, crossing, iconCircle, palettes, paper, pen, pieces, ringLine, ringPath, smallCheckPath, svgPaths, symbol } from "./drawing.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const chrome = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const { main } = palettes;
 
-const steps = { android, shared, store, desktop, web, idea, google, ios };
+const steps = { android, splash, shared, store, desktop, web, idea, google, ios };
 const wanted = process.argv.slice(2);
 for (const step of wanted) if (!steps[step]) throw new Error(`unknown step "${step}", expected: ${Object.keys(steps).join(", ")}`);
 
@@ -33,6 +33,21 @@ function android() {
     const res = `tasks-app-android/src/${sourceSet}/res`;
     write(`${res}/drawable/ic_launcher_background.xml`, vectorDrawable(paper(colors)));
     write(`${res}/drawable/ic_launcher_foreground.xml`, vectorDrawable(symbol(colors)));
+  }
+}
+
+/** The icon of the splash screen. Only Android 12 and later can animate it, earlier ones show the finished icon. */
+function splash() {
+  for (const [sourceSet, colors] of [["main", palettes.main], ["debug", palettes.dev]]) {
+    const res = `tasks-app-android/src/${sourceSet}/res`;
+    write(`${res}/drawable/ic_splash.xml`, splashIcon(colors));
+    write(`${res}/drawable-v31/ic_splash.xml`, animatedSplashIcon(colors));
+    write(`${res}/values/colors_splash.xml`, `<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/icons/generate.mjs -->
+<resources>
+  <color name="splash_background">#FF${colors.paper.slice(1)}</color>
+</resources>
+`);
   }
 }
 
@@ -212,5 +227,112 @@ ${paths.replace(/^/gm, "  ")}
     android:viewportHeight="${size}">
 ${content.replace(/^/gm, "  ")}
 </vector>
+`;
+}
+
+/** Android shows the icon of the splash screen at this size. */
+function splashVector(content) {
+  return `<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+${content.replace(/^/gm, "  ")}
+</vector>`;
+}
+
+function splashPieces(colors) {
+  return pieces(colors).map(({ path, color, direction }, index) => ({
+    name: `piece${index}`,
+    path: `<path
+    android:fillColor="#FF${color.slice(1)}"
+    android:pathData="${path}" />`,
+    // it starts out of the circle, and turns a little on its way in
+    start: { translateX: +(direction[0] * 54).toFixed(2), translateY: +(direction[1] * 54).toFixed(2), rotation: index % 2 ? 17 : -17 },
+    delay: index * 32,
+  }));
+}
+
+function splashIcon(colors) {
+  const [ring, check] = symbol(colors).map(({ path, color }) => `<path
+    android:fillColor="#FF${color.slice(1)}"
+    android:pathData="${path}" />`);
+  return `<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/icons/generate.mjs -->
+${splashVector(`<group>
+  <clip-path android:pathData="${iconCircle}" />
+${splashPieces(colors).map(({ path }) => path).join("\n").replace(/^/gm, "  ")}
+</group>
+${ring}
+${check}`)}
+`;
+}
+
+/** The pieces of paper come together, the ring is drawn, then the check. Ends at 900 ms: `splash_duration` in the theme. */
+function animatedSplashIcon(colors) {
+  const all = splashPieces(colors);
+  const line = (name, clip, path, color) => `<group>
+  <clip-path android:pathData="${clip}" />
+  <path
+      android:name="${name}"
+      android:pathData="${path}"
+      android:strokeColor="#FF${color.slice(1)}"
+      android:strokeWidth="${pen.thickness}"
+      android:trimPathEnd="0" />
+</group>`;
+  const drawing = splashVector(`<group>
+  <clip-path android:pathData="${iconCircle}" />
+${all.map(({ name, path, start }) => `<group
+    android:name="${name}"
+    android:pivotX="${crossing[0]}"
+    android:pivotY="${crossing[1]}"
+    android:rotation="${start.rotation}"
+    android:translateX="${start.translateX}"
+    android:translateY="${start.translateY}">
+${path.replace(/^/gm, "  ")}
+</group>`).join("\n").replace(/^/gm, "  ")}
+</group>
+<group
+    android:name="symbol"
+    android:pivotX="54"
+    android:pivotY="54">
+${[line("ring", ringPath, ringLine, colors.ring), line("check", checkPath, checkLine, colors.check)].join("\n").replace(/^/gm, "  ")}
+</group>`);
+
+  const animator = ({ property, from, to, delay, duration, interpolator }) => `<objectAnimator
+    android:duration="${duration}"
+    android:interpolator="@android:interpolator/${interpolator}"
+    android:propertyName="${property}"
+    android:startOffset="${delay}"
+    android:valueFrom="${from}"
+    android:valueTo="${to}"
+    android:valueType="floatType" />`;
+  const target = (name, animators) => `<target android:name="${name}">
+  <aapt:attr name="android:animation">
+    <set>
+${animators.map(animator).join("\n").replace(/^/gm, "      ")}
+    </set>
+  </aapt:attr>
+</target>`;
+  const draw = (delay, duration) => [{ property: "trimPathEnd", from: 0, to: 1, delay, duration, interpolator: "fast_out_slow_in" }];
+  const targets = [
+    ...all.map(({ name, start, delay }) => target(name, Object.entries(start)
+      .map(([property, from]) => ({ property, from, to: 0, delay, duration: 272, interpolator: "decelerate_cubic" })))),
+    target("ring", draw(340, 300)),
+    target("check", draw(580, 200)),
+    target("symbol", ["scaleX", "scaleY"].flatMap((property) => [
+      { property, from: 1, to: 1.07, delay: 770, duration: 65, interpolator: "decelerate_quad" },
+      { property, from: 1.07, to: 1, delay: 835, duration: 65, interpolator: "accelerate_quad" },
+    ])),
+  ];
+  return `<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/icons/generate.mjs -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+  <aapt:attr name="android:drawable">
+${drawing.replace(' xmlns:android="http://schemas.android.com/apk/res/android"\n    android:width', " android:width").replace(/^/gm, "    ")}
+  </aapt:attr>
+${targets.join("\n").replace(/^/gm, "  ")}
+</animated-vector>
 `;
 }
