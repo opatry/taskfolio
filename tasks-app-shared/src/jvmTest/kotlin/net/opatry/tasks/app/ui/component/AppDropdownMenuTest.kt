@@ -25,6 +25,7 @@ package net.opatry.tasks.app.ui.component
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
@@ -39,6 +40,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.runSkikoComposeUiTest
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -85,6 +88,54 @@ class AppDropdownMenuTest {
 
         assertTrue(menu.top >= 48 * density.density, "menu top is ${menu.top}")
         assertTrue(menu.bottom <= windowSize.height - 48 * density.density, "menu bottom is ${menu.bottom}")
+        onNodeWithText("Item 59").performScrollTo().assertIsDisplayed()
+    }
+
+    private fun ComposeUiTest.openSubmenu(menuWidth: Dp, itemCount: Int = 3): Rect {
+        setContent {
+            Box(Modifier.fillMaxSize().testTag("window")) {
+                Box(Modifier.align(Alignment.TopEnd).size(48.dp)) {
+                    AppDropdownMenu(expanded = true, onDismissRequest = {}, modifier = Modifier.testTag("menu")) {
+                        Box(Modifier.width(menuWidth).testTag("item")) {
+                            DropdownMenuItem(text = { Text("Move to") }, onClick = {})
+                            AppDropdownSubmenu(expanded = true, onDismissRequest = {}, modifier = Modifier.testTag("submenu")) {
+                                repeat(itemCount) { index ->
+                                    DropdownMenuItem(text = { Text("Item $index") }, onClick = {})
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        windowSize = onNodeWithTag("window").fetchSemanticsNode().boundsInWindow.size
+        return onNodeWithTag("submenu").fetchSemanticsNode().boundsInWindow
+    }
+
+    private fun ComposeUiTest.itemBounds() = onNodeWithTag("item").fetchSemanticsNode().boundsInWindow
+
+    @Test
+    fun `submenu opens beside its menu when there is room`() = runSkikoComposeUiTest(Size(1024f, 768f)) {
+        val submenu = openSubmenu(menuWidth = 200.dp)
+
+        assertEquals(itemBounds().left, submenu.right)
+        assertEquals(itemBounds().top, submenu.top)
+    }
+
+    @Test
+    fun `submenu opens over its menu in a narrow window and keeps its item visible`() = runSkikoComposeUiTest(Size(360f, 768f)) {
+        val submenu = openSubmenu(menuWidth = 280.dp)
+
+        assertEquals(itemBounds().right, submenu.right)
+        assertEquals(itemBounds().bottom, submenu.top)
+    }
+
+    @Test
+    fun `submenu taller than the window keeps margins and scrolls to its last item`() = runSkikoComposeUiTest(Size(360f, 768f)) {
+        val submenu = openSubmenu(menuWidth = 280.dp, itemCount = 60)
+
+        assertTrue(submenu.top >= 48, "submenu top is ${submenu.top}")
+        assertTrue(submenu.bottom <= windowSize.height - 48, "submenu bottom is ${submenu.bottom}")
         onNodeWithText("Item 59").performScrollTo().assertIsDisplayed()
     }
 }

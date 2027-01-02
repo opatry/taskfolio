@@ -60,7 +60,9 @@ import net.opatry.tasks.app.ui.component.TaskMenuTestTag.DELETE
 import net.opatry.tasks.app.ui.component.TaskMenuTestTag.DUE_TODAY
 import net.opatry.tasks.app.ui.component.TaskMenuTestTag.DUE_TOMORROW
 import net.opatry.tasks.app.ui.component.TaskMenuTestTag.INDENT
+import net.opatry.tasks.app.ui.component.TaskMenuTestTag.MOVE_TO
 import net.opatry.tasks.app.ui.component.TaskMenuTestTag.MOVE_TO_LIST
+import net.opatry.tasks.app.ui.component.TaskMenuTestTag.MOVE_TO_MENU
 import net.opatry.tasks.app.ui.component.TaskMenuTestTag.MOVE_TO_NEW_LIST
 import net.opatry.tasks.app.ui.component.TaskMenuTestTag.MOVE_TO_TOP
 import net.opatry.tasks.app.ui.component.TaskMenuTestTag.PICK_DUE_DATE
@@ -469,6 +471,8 @@ class RemainingTaskRowTest {
             .assertIsDisplayed()
             .performClick()
 
+        onNodeWithTag(MOVE_TO).performClick()
+
         onNodeWithTag(MOVE_TO_NEW_LIST)
             .assertIsDisplayed()
             .assertIsEnabled()
@@ -493,6 +497,8 @@ class RemainingTaskRowTest {
             .assertIsDisplayed()
             .performClick()
 
+        onNodeWithTag(MOVE_TO).performClick()
+
         onAllNodesWithTag(MOVE_TO_LIST)
             .assertCountEquals(2)
             .onFirst()
@@ -506,6 +512,40 @@ class RemainingTaskRowTest {
             .performClick()
 
         assertEquals(TaskAction.MoveToList(task, taskList2), action, "MoveToList action should have been triggered on list2")
+    }
+
+    @Test
+    fun when_opening_the_menu_then_the_lists_are_only_shown_once_MOVE_TO_is_clicked() = runComposeUiTest {
+        val taskList = createTaskList(remainingTaskCount = 1)
+        setContent {
+            RemainingTaskRow(listOf(taskList), taskList.allRemainingTasks.first()) {}
+        }
+
+        onNodeWithTag(MENU_ICON).performClick()
+        onNodeWithTag(MOVE_TO_LIST).assertDoesNotExist()
+
+        onNodeWithTag(MOVE_TO).performClick()
+        onNodeWithTag(MOVE_TO_LIST).assertIsDisplayed()
+        onNodeWithTag(TASK_MENU).assertIsDisplayed()
+    }
+
+    @Test
+    fun when_moving_to_a_list_then_both_menus_are_closed_and_open_again_without_the_lists() = runComposeUiTest {
+        val taskList1 = createTaskList(title = "list1", remainingTaskCount = 1)
+        val taskList2 = createTaskList(title = "list2")
+        setContent {
+            RemainingTaskRow(listOf(taskList1, taskList2), taskList1.allRemainingTasks.first()) {}
+        }
+        onNodeWithTag(MENU_ICON).performClick()
+        onNodeWithTag(MOVE_TO).performClick()
+
+        onAllNodesWithTag(MOVE_TO_LIST).onLast().performClick()
+
+        onNodeWithTag(MOVE_TO_MENU).assertDoesNotExist()
+        onNodeWithTag(TASK_MENU).assertDoesNotExist()
+        onNodeWithTag(MENU_ICON).performClick()
+        onNodeWithTag(TASK_MENU).assertIsDisplayed()
+        onNodeWithTag(MOVE_TO_MENU).assertDoesNotExist()
     }
 
     @Test
