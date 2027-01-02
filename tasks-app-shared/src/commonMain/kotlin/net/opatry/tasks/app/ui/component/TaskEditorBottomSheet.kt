@@ -204,7 +204,8 @@ fun TaskEditorBottomSheet(
 
     ModalBottomSheet(
         sheetState = sheetState,
-        onDismissRequest = onDismiss
+        onDismissRequest = onDismiss,
+        dragHandle = null,
     ) {
         val sheetTitleRes = when (editMode) {
             TaskEditMode.Edit -> Res.string.task_editor_sheet_edit_title
@@ -229,7 +230,7 @@ fun TaskEditorBottomSheet(
         Column(
             Modifier
                 .padding(horizontal = 24.dp)
-                .padding(bottom = 8.dp)
+                .padding(top = 24.dp, bottom = 8.dp)
                 .fillMaxWidth()
                 .statusBarsPadding()
                 .navigationBarsPadding()
