@@ -19,6 +19,7 @@ shows both listings as they would be uploaded. Then `_ci/playstore.sh` publishes
 | Background pattern | `folds.mjs`, and its size and seed in `generate.mjs` |
 | Tasks shown in the app | `StoreContent.kt` in `tasks-app-android/src/androidTest` |
 | Screens captured | `StoreScreenCaptureTest.kt`, same place |
+| Account shown in the app | `StoreAccount.kt`, same place, its avatar in `androidTest/assets/store` |
 
 `generate.mjs` accepts steps to run only part of the work: `graphic`, `screenshots`, `overview`.
 
@@ -33,7 +34,8 @@ another `seed` in `generate.mjs` gives another arrangement.
 
 - `capture.sh` runs in apksim, without any device. With `ANDROID_SERIAL=<serial>` it uses a device or an emulator, which
   must be unlocked. An installed Taskfolio is never touched: the capture uses a debug build, a separate app.
-- The tasks are made up and written straight to the local database, signed out: no account and no sync.
+- The tasks are made up and written straight to the local database. The account is signed in without Google, and
+  Google Tasks is out of reach: no sync, no request leaves the device.
 - The status bar is left out of the captures, and drawn by the template.
 - The app writes dates other than yesterday, today and tomorrow in English, even in French: keep them out of the content.
 - Play refuses screenshots longer than 2:1 and pictures with transparency: 1080 x 1920 and 1024 x 500, without alpha.
