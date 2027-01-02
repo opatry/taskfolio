@@ -39,6 +39,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import net.opatry.tasks.app.MainActivity
 import net.opatry.tasks.app.ui.component.EmptyStatesTestTag.NO_TASKS_EMPTY_STATE
 import net.opatry.tasks.app.ui.component.EmptyStatesTestTag.NO_TASK_LISTS_EMPTY_STATE_CREATE_LIST_BUTTON
+import net.opatry.tasks.app.ui.component.RemindersOfferTestTag.DECLINE_BUTTON
 import net.opatry.tasks.app.ui.component.TaskListScaffoldTestTag.ADD_TASK_FAB
 import net.opatry.tasks.app.ui.component.TasksColumnTestTag.ALL_TASKS_COMPLETED_EMPTY_STATE
 import net.opatry.tasks.app.ui.component.TasksColumnTestTag.COMPLETED_TASKS_TOGGLE
@@ -69,6 +70,12 @@ class TaskfolioE2ETest {
         onNodeWithTag(AUTHORIZATION_SCREEN_SKIP_BUTTON)
             .assertIsDisplayed()
             .performClick()
+
+        // no reminders
+        waitUntilExactlyOneExists(hasTestTag(DECLINE_BUTTON), timeoutMillis = 5_000)
+        onNodeWithTag(DECLINE_BUTTON)
+            .performClick()
+        waitUntilDoesNotExist(hasTestTag(DECLINE_BUTTON))
 
         // create the first task list
         waitUntilExactlyOneExists(hasTestTag(NO_TASK_LISTS_EMPTY_STATE_CREATE_LIST_BUTTON))

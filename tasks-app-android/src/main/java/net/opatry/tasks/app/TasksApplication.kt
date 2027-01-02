@@ -33,6 +33,8 @@ import net.opatry.tasks.app.di.platformModule
 import net.opatry.tasks.app.di.reviewModule
 import net.opatry.tasks.app.di.tasksAppModule
 import net.opatry.tasks.app.di.utilModule
+import net.opatry.tasks.app.reminder.Reminders
+import net.opatry.tasks.app.reminder.remindersModule
 import net.opatry.tasks.app.widget.TaskWidgetUpdater
 import net.opatry.tasks.app.widget.widgetModule
 import org.koin.android.ext.android.get
@@ -62,6 +64,7 @@ open class TasksApplication : Application(), KoinStartup {
             appUpdateModule,
             reviewModule,
             widgetModule,
+            remindersModule(target),
         )
     }
 
@@ -70,5 +73,6 @@ open class TasksApplication : Application(), KoinStartup {
 
         initNetworkMonitor(this)
         get<TaskWidgetUpdater>().start()
+        get<Reminders>().start()
     }
 }

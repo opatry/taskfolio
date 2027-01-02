@@ -43,6 +43,7 @@ import net.opatry.tasks.data.util.createTaskRepository
 import net.opatry.tasks.data.util.inMemoryTasksAppDatabaseBuilder
 import net.opatry.tasks.data.util.markSignedOut
 import net.opatry.tasks.data.util.tasksApiException
+import kotlin.time.Instant
 
 class AccountsSyncTest {
     /** A Google account, [app] being how the app reaches it. */
@@ -166,6 +167,63 @@ class AccountsSyncTest {
 
         repository.sync()
         assertTrue(repository.hasFetchedAllTasks.first())
+    }
+
+    @Test
+    fun every_account_is_fetched_when_asked_to() = runAccountsTest {
+        signInAndSync(alice)
+        signInAndSync(bob)
+        alice.otherDevice.createTask("A", "remote a")
+        bob.otherDevice.createTask("B", "remote b")
+
+        repository.syncAllAccounts()
+
+        assertEquals("B[remote b, b1, b2]", shownState())
+        switchTo(alice)
+        assertEquals("A[remote a, a1, a2]", shownState())
+    }
+
+    @Test
+    fun an_account_which_fails_doesnt_prevent_others_from_being_fetched() = runAccountsTest {
+        signInAndSync(alice)
+        signInAndSync(bob)
+        alice.app.isNetworkAvailable = false
+        bob.otherDevice.createTask("B", "remote b")
+
+        repository.syncAllAccounts()
+
+        assertEquals("B[remote b, b1, b2]", shownState())
+    }
+
+    private val dueDate = Instant.parse("2027-01-02T00:00:00Z")
+
+    private suspend fun AccountsScope.datedTasks() = repository.getRemainingDatedTasks().first().map { "${it.accountId}:${it.taskListTitle}/${it.title}" }
+
+    @Test
+    fun remaining_dated_tasks_are_the_ones_of_every_account() = runAccountsTest {
+        signInAndSync(alice)
+        val aliceId = activeAccountId()
+        repository.updateTaskDueDate(taskId("a1"), dueDate)
+        signInAndSync(bob)
+        val bobId = activeAccountId()
+        repository.updateTaskDueDate(taskId("b1"), dueDate)
+        repository.updateTaskDueDate(taskId("b2"), dueDate)
+        assertEquals(listOf("$aliceId:A/a1", "$bobId:B/b1", "$bobId:B/b2"), datedTasks())
+
+        repository.completeTask(taskId("b1"))
+        assertEquals(listOf("$aliceId:A/a1", "$bobId:B/b2"), datedTasks())
+
+        repository.signOut(aliceId)
+        assertEquals(listOf("$bobId:B/b2"), datedTasks())
+    }
+
+    @Test
+    fun remaining_dated_tasks_are_known_without_signing_in() = runAccountsTest {
+        val taskListId = repository.createTaskList("local")
+        repository.createTask(taskListId, title = "dated", dueDate = dueDate)
+        repository.createTask(taskListId, title = "undated")
+
+        assertEquals(listOf("dated"), repository.getRemainingDatedTasks().first().map { it.title })
     }
 
     /** Alice's `a1` is renamed without network, then Bob signs in. */

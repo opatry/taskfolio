@@ -54,13 +54,17 @@ import net.opatry.tasks.app.presentation.model.TaskId
 import net.opatry.tasks.app.presentation.model.TaskListId
 import net.opatry.tasks.app.presentation.TaskListsViewModel
 import net.opatry.tasks.app.presentation.ThemeViewModel
+import net.opatry.tasks.app.presentation.RemindersViewModel
 import net.opatry.tasks.app.presentation.UserState
 import net.opatry.tasks.app.presentation.UserViewModel
+import net.opatry.tasks.app.reminder.OPEN_TASK_ACCOUNT_ID_EXTRA
+import net.opatry.tasks.app.reminder.rememberRemindersState
 import net.opatry.tasks.app.splash.fadeOut
 import net.opatry.tasks.app.ui.ReviewPrompt
 import net.opatry.tasks.app.ui.TasksApp
 import net.opatry.tasks.app.ui.component.AuthorizeGoogleTasksButton
 import net.opatry.tasks.app.ui.component.LoadingPane
+import net.opatry.tasks.app.ui.component.RemindersOffer
 import net.opatry.tasks.app.ui.screen.AuthorizationScreen
 import net.opatry.tasks.app.ui.screen.SettingsApp
 import net.opatry.tasks.app.ui.theme.TaskfolioTheme
@@ -83,7 +87,7 @@ private var isFirstLaunch = true
 class MainActivity : AppCompatActivity() {
     private val homeScreenWidget: HomeScreenWidget by inject()
 
-    /** A task to open, asked by the widget, consumed once its task list is opened. */
+    /** A task to open, asked by the widget or a reminder, consumed once its task list is opened. */
     private var pendingOpenTask by mutableStateOf<OpenTaskRequest?>(null)
 
     /** The splash screen still covers the app, which is ready. */
@@ -95,7 +99,10 @@ class MainActivity : AppCompatActivity() {
 
         enableEdgeToEdge()
 
-        pendingOpenTask = intent.toOpenTaskRequest()
+        // already done when the activity is created again, the user might be elsewhere since then
+        if (savedInstanceState == null) {
+            pendingOpenTask = intent.toOpenTaskRequest()
+        }
 
         var isUserStateKnown = false
         splashScreen.setKeepOnScreenCondition { !isUserStateKnown }
@@ -139,6 +146,8 @@ class MainActivity : AppCompatActivity() {
                 val languageViewModel = koinViewModel<LanguageViewModel>()
                 val language by languageViewModel.language.collectAsStateWithLifecycle()
 
+                val reminders = rememberRemindersState(koinViewModel<RemindersViewModel>(), snackbarHostState)
+
                 // the widget is added from the launcher, so the state is read again each time the app comes back
                 var isWidgetAdded by remember { mutableStateOf(homeScreenWidget.isAdded) }
                 val lifecycleOwner = LocalLifecycleOwner.current
@@ -170,17 +179,33 @@ class MainActivity : AppCompatActivity() {
                                         onThemeModeSelected = themeViewModel::selectThemeMode,
                                         language = language,
                                         onLanguageSelected = languageViewModel::selectLanguage,
+                                        areRemindersEnabled = reminders.areEnabled,
+                                        onRemindersToggled = reminders.onToggled,
                                     ) {
                                         assets.readText("licenses_android.json")
                                     }
                                     val tasksViewModel = koinViewModel<TaskListsViewModel>()
                                     LaunchedEffect(pendingOpenTask) {
                                         pendingOpenTask?.let { request ->
+                                            request.accountId?.let { userViewModel.switchAccount(it).join() }
                                             tasksViewModel.openTask(request.taskListId, request.taskId)
                                             pendingOpenTask = null
                                         }
                                     }
-                                    TasksApp(settingsApp, userViewModel, tasksViewModel, snackbarHostState)
+                                    TasksApp(settingsApp, userViewModel, tasksViewModel, snackbarHostState) {
+                                        val selectedTaskListId by tasksViewModel.selectedTaskListId.collectAsStateWithLifecycle()
+                                        val isRefreshing by tasksViewModel.isRefreshing.collectAsStateWithLifecycle()
+                                        RemindersOffer(
+                                            isPending = reminders.isOfferPending,
+                                            // refreshing stops while the sheet is shown
+                                            isHeldBack = selectedTaskListId != null || isRefreshing,
+                                            onAccept = {
+                                                reminders.onOfferAnswered()
+                                                reminders.onToggled(true)
+                                            },
+                                            onDecline = reminders.onOfferAnswered,
+                                        )
+                                    }
                                     val isAppUpdateIdle by appUpdateViewModel.isIdle.collectAsStateWithLifecycle()
                                     ReviewPrompt(tasksViewModel, isBlocked = !isAppUpdateIdle)
                                 }
@@ -203,13 +228,22 @@ class MainActivity : AppCompatActivity() {
     }
 }
 
-/** A task asked by the widget, with the task list it belongs to. */
-private data class OpenTaskRequest(val taskListId: TaskListId, val taskId: TaskId)
+/**
+ * A task asked by the widget or a reminder, with the task list it belongs to.
+ *
+ * @property accountId `null` for the active account.
+ */
+private data class OpenTaskRequest(
+    val taskListId: TaskListId,
+    val taskId: TaskId,
+    val accountId: Long?,
+)
 
 private fun Intent.toOpenTaskRequest(): OpenTaskRequest? {
     if (!hasExtra(OPEN_TASK_LIST_ID_EXTRA) || !hasExtra(OPEN_TASK_ID_EXTRA)) return null
     return OpenTaskRequest(
         taskListId = TaskListId(getLongExtra(OPEN_TASK_LIST_ID_EXTRA, -1)),
         taskId = TaskId(getLongExtra(OPEN_TASK_ID_EXTRA, -1)),
+        accountId = if (hasExtra(OPEN_TASK_ACCOUNT_ID_EXTRA)) getLongExtra(OPEN_TASK_ACCOUNT_ID_EXTRA, -1) else null,
     )
 }
