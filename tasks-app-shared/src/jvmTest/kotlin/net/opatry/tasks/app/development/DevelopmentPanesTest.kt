@@ -31,6 +31,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import net.opatry.tasks.app.ui.component.BannerTestTag
 import net.opatry.tasks.app.ui.component.LiftOnScrollTestTag
@@ -67,7 +68,7 @@ class DevelopmentPanesTest {
     }
 
     private fun ComposeUiTest.openFromSettings(entryTag: String, viewModel: DevelopmentViewModel) {
-        val settingsApp = SettingsApp("Taskfolio", "1.0", development = DevelopmentTools(viewModel) {}) { "" }
+        val settingsApp = SettingsApp("Taskfolio", "1.0", development = DevelopmentTools(viewModel) {}, credits = MutableStateFlow(null))
         setContent { SettingsScreen(settingsApp, onClose = {}, accountSection = {}) }
         onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasTestTag(entryTag))
         onNodeWithTag(entryTag).performClick()

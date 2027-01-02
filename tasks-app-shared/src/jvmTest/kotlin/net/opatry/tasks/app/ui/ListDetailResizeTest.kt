@@ -45,6 +45,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.MutableStateFlow
 import net.opatry.tasks.app.presentation.DevelopmentViewModel
 import net.opatry.tasks.app.ui.screen.DevelopmentTools
 import net.opatry.tasks.app.ui.screen.SettingsApp
@@ -69,7 +70,7 @@ class ListDetailResizeTest {
             }
             CompositionLocalProvider(LocalWindowInfo provides windowInfo) {
                 Box(Modifier.requiredSize(width.dp, 800.dp)) {
-                    SettingsScreen(SettingsApp("Taskfolio", "1.0", development = development) { "" }, onClose = {}, accountSection = {})
+                    SettingsScreen(SettingsApp("Taskfolio", "1.0", development = development, credits = MutableStateFlow(null)), onClose = {}, accountSection = {})
                 }
             }
         }
