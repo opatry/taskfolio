@@ -22,7 +22,7 @@
 
 package net.opatry.tasks.app.ui.component
 
-import CloudOff
+import CloudAlert
 import LucideIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.runtime.Composable
@@ -40,7 +40,7 @@ fun FakeRemoteErrorsBanner(errors: FakeRemoteErrors, modifier: Modifier = Modifi
         Banner(
             message = "Faking remote errors: ${state.error?.label.orEmpty()}, " +
                 "${state.endpoints.size} of ${TasksEndpoint.entries.size} endpoints",
-            icon = LucideIcons.CloudOff,
+            icon = LucideIcons.CloudAlert,
             onClose = errors::dismissBanner,
         )
     }
