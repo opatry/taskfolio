@@ -69,6 +69,7 @@ import org.mockito.BDDMockito.mock
 import org.mockito.BDDMockito.then
 import org.mockito.Mock
 import org.mockito.junit.MockitoJUnitRunner
+import org.mockito.kotlin.any
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.given
 import org.mockito.kotlin.never
@@ -77,6 +78,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlin.test.assertNull
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
@@ -1310,7 +1312,7 @@ class TaskListsViewModelTest {
     @Test
     fun `refresh is shown while tasks are fetched for the first time, and no longer once it failed`() = runTest {
         val syncResult = CompletableDeferred<Unit>()
-        taskRepository.stub { onBlocking { sync() } doSuspendableAnswer { syncResult.await() } }
+        taskRepository.stub { onBlocking { sync(any()) } doSuspendableAnswer { syncResult.await() } }
         assertFalse(viewModel.isRefreshing.value, "Nothing is being fetched, such as when signed out")
 
         viewModel.enableAutoRefresh(true)
@@ -1323,12 +1325,39 @@ class TaskListsViewModelTest {
     }
 
     @Test
+    fun `refresh is no longer shown once tasks are available, while outdated ones are still being fetched`() = runTest {
+        val areTasksAvailable = CompletableDeferred<Unit>()
+        val syncResult = CompletableDeferred<Unit>()
+        taskRepository.stub {
+            onBlocking { sync(any()) } doSuspendableAnswer { invocation ->
+                areTasksAvailable.await()
+                invocation.getArgument<() -> Unit>(0).invoke()
+                syncResult.await()
+            }
+        }
+        viewModel.enableAutoRefresh(true)
+        viewModel.isRefreshing.first { it }
+
+        areTasksAvailable.complete(Unit)
+        viewModel.isRefreshing.first { !it }
+
+        // same when asked by the user
+        viewModel.refresh()
+        assertTrue(viewModel.isRefreshing.value)
+        viewModel.isRefreshing.first { !it }
+
+        assertFalse(syncResult.isCompleted)
+        syncResult.complete(Unit)
+        viewModel.enableAutoRefresh(false)
+    }
+
+    @Test
     fun `refresh is not shown for an automatic one once tasks were fetched`() = runTest {
         hasFetchedAllTasks.value = true
         val isSyncing = CompletableDeferred<Unit>()
         val syncResult = CompletableDeferred<Unit>()
         taskRepository.stub {
-            onBlocking { sync() } doSuspendableAnswer {
+            onBlocking { sync(any()) } doSuspendableAnswer {
                 isSyncing.complete(Unit)
                 syncResult.await()
             }

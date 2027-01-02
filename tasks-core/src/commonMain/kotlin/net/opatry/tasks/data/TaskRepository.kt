@@ -241,13 +241,14 @@ class TaskRepository(
     fun getRemainingDatedTasks(): Flow<List<DatedTask>> = taskDao.getRemainingDatedTasksAsFlow().distinctUntilChanged()
 
     /** @see TaskSynchronizer.sync */
-    suspend fun sync() = taskSynchronizer.sync()
+    suspend fun sync(onTasksAvailable: () -> Unit = {}) = taskSynchronizer.sync(onTasksAvailable)
 
     /** @see TaskSynchronizer.syncAllAccounts */
     suspend fun syncAllAccounts() = taskSynchronizer.syncAllAccounts()
 
     /** @see TaskSynchronizer.syncChanges */
-    suspend fun syncChanges(openTaskListId: Long?) = taskSynchronizer.syncChanges(openTaskListId)
+    suspend fun syncChanges(openTaskListId: Long?, onTasksAvailable: () -> Unit = {}) =
+        taskSynchronizer.syncChanges(openTaskListId, onTasksAvailable)
 
     /** Something prevents a local change from being synced, although Google Tasks is reachable. */
     val syncIssues: Flow<SyncIssue> = taskSynchronizer.issues

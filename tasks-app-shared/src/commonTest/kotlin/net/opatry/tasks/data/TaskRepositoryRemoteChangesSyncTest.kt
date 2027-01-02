@@ -219,13 +219,8 @@ class TaskRepositoryRemoteChangesSyncTest {
     @Test
     fun task_list_failing_to_sync_does_not_prevent_others_from_being_synced() = runSyncTest(flatTasks) {
         otherDevice.createTask("B", "new")
-        var isFirstTaskList = true
-        app.beforeRequest = { name, _ ->
-            if (name == "tasks.list" && isFirstTaskList) {
-                isFirstTaskList = false
-                throw tasksApiException(503, "backendError")
-            }
-        }
+        val failingId = otherDevice.taskListRemoteId("A")
+        app.beforeRequest = { name, id -> if (name == "tasks.list" && id == failingId) throw tasksApiException(503, "backendError") }
 
         runCatching { repository.sync() }
 
