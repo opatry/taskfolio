@@ -49,14 +49,15 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import net.opatry.tasks.app.platform.AndroidUriHandler
+import net.opatry.tasks.app.presentation.CreditsViewModel
 import net.opatry.tasks.app.presentation.LanguageViewModel
-import net.opatry.tasks.app.presentation.model.TaskId
-import net.opatry.tasks.app.presentation.model.TaskListId
+import net.opatry.tasks.app.presentation.RemindersViewModel
 import net.opatry.tasks.app.presentation.TaskListsViewModel
 import net.opatry.tasks.app.presentation.ThemeViewModel
-import net.opatry.tasks.app.presentation.RemindersViewModel
 import net.opatry.tasks.app.presentation.UserState
 import net.opatry.tasks.app.presentation.UserViewModel
+import net.opatry.tasks.app.presentation.model.TaskId
+import net.opatry.tasks.app.presentation.model.TaskListId
 import net.opatry.tasks.app.reminder.OPEN_TASK_ACCOUNT_ID_EXTRA
 import net.opatry.tasks.app.reminder.rememberRemindersState
 import net.opatry.tasks.app.splash.fadeOut
@@ -71,7 +72,6 @@ import net.opatry.tasks.app.ui.theme.TaskfolioTheme
 import net.opatry.tasks.app.ui.theme.isDark
 import net.opatry.tasks.app.update.AppUpdatePrompt
 import net.opatry.tasks.app.update.AppUpdateViewModel
-import net.opatry.tasks.app.util.readText
 import net.opatry.tasks.app.widget.HomeScreenWidget
 import net.opatry.tasks.app.widget.OPEN_TASK_ID_EXTRA
 import net.opatry.tasks.app.widget.OPEN_TASK_LIST_ID_EXTRA
@@ -143,6 +143,7 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
 
+                val creditsViewModel = koinViewModel<CreditsViewModel>()
                 val languageViewModel = koinViewModel<LanguageViewModel>()
                 val language by languageViewModel.language.collectAsStateWithLifecycle()
 
@@ -181,9 +182,8 @@ class MainActivity : AppCompatActivity() {
                                         onLanguageSelected = languageViewModel::selectLanguage,
                                         areRemindersEnabled = reminders.areEnabled,
                                         onRemindersToggled = reminders.onToggled,
-                                    ) {
-                                        assets.readText("licenses_android.json")
-                                    }
+                                        credits = creditsViewModel.groups,
+                                    )
                                     val tasksViewModel = koinViewModel<TaskListsViewModel>()
                                     LaunchedEffect(pendingOpenTask) {
                                         pendingOpenTask?.let { request ->

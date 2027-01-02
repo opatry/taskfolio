@@ -37,22 +37,30 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import java.awt.Dimension
+import java.awt.Toolkit
+import java.io.File
+import java.util.prefs.Preferences
+import javax.imageio.ImageIO
+import javax.swing.UIManager
 import net.opatry.logging.fileLoggingModule
+import net.opatry.tasks.app.di.DesktopProfile
 import net.opatry.tasks.app.di.authModule
 import net.opatry.tasks.app.di.dataModule
 import net.opatry.tasks.app.di.loggingModule
 import net.opatry.tasks.app.di.networkModule
-import net.opatry.tasks.app.di.DesktopProfile
 import net.opatry.tasks.app.di.platformModule
 import net.opatry.tasks.app.di.tasksAppModule
 import net.opatry.tasks.app.di.utilModule
+import net.opatry.tasks.app.presentation.CreditsSource
+import net.opatry.tasks.app.presentation.CreditsViewModel
 import net.opatry.tasks.app.presentation.LanguageViewModel
 import net.opatry.tasks.app.presentation.PreferencesAppLanguageRepository
 import net.opatry.tasks.app.presentation.TaskListsViewModel
+import net.opatry.tasks.app.presentation.ThemeViewModel
 import net.opatry.tasks.app.presentation.UserState
-import net.opatry.tasks.app.presentation.applyLanguage
-import java.util.prefs.Preferences
 import net.opatry.tasks.app.presentation.UserViewModel
+import net.opatry.tasks.app.presentation.applyLanguage
 import net.opatry.tasks.app.presentation.model.TaskListUIModel
 import net.opatry.tasks.app.ui.TasksApp
 import net.opatry.tasks.app.ui.component.AppMenuBar
@@ -61,19 +69,14 @@ import net.opatry.tasks.app.ui.component.LoadingPane
 import net.opatry.tasks.app.ui.component.NewTaskListDialog
 import net.opatry.tasks.app.ui.component.TaskEditMode
 import net.opatry.tasks.app.ui.component.TaskEditorBottomSheet
-import net.opatry.tasks.app.presentation.ThemeViewModel
 import net.opatry.tasks.app.ui.screen.AuthorizationScreen
 import net.opatry.tasks.app.ui.screen.SettingsApp
 import net.opatry.tasks.app.ui.theme.TaskfolioTheme
 import net.opatry.tasks.app.ui.theme.isDark
 import org.koin.compose.KoinApplication
 import org.koin.compose.viewmodel.koinViewModel
+import org.koin.dsl.module
 import ro.cosminmihu.ktor.monitor.KtorMonitorWindow
-import java.awt.Dimension
-import java.awt.Toolkit
-import java.io.File
-import javax.imageio.ImageIO
-import javax.swing.UIManager
 
 private const val GCP_CLIENT_ID = "191682949161-esokhlfh7uugqptqnu3su9vgqmvltv95.apps.googleusercontent.com"
 
@@ -167,6 +170,11 @@ fun main() {
                     authModule(GCP_CLIENT_ID),
                     networkModule,
                     tasksAppModule,
+                    module {
+                        single<CreditsSource> {
+                            CreditsSource { MainApp::class.java.getResource("/licenses_desktop.json")?.readText() ?: "" }
+                        }
+                    },
                 )
             }) {
                 val userViewModel = koinViewModel<UserViewModel>()
@@ -180,6 +188,7 @@ fun main() {
 
                 val themeViewModel = koinViewModel<ThemeViewModel>()
                 val themeMode by themeViewModel.themeMode.collectAsState()
+                val creditsViewModel = koinViewModel<CreditsViewModel>()
                 val languageViewModel = koinViewModel<LanguageViewModel>()
                 val language by languageViewModel.language.collectAsState()
 
@@ -197,9 +206,8 @@ fun main() {
                                     onThemeModeSelected = themeViewModel::selectThemeMode,
                                     language = language,
                                     onLanguageSelected = languageViewModel::selectLanguage,
-                                ) {
-                                    MainApp::class.java.getResource("/licenses_desktop.json")?.readText() ?: ""
-                                }
+                                    credits = creditsViewModel.groups,
+                                )
                                 val tasksViewModel = koinViewModel<TaskListsViewModel>()
                                 val taskLists by tasksViewModel.taskLists.collectAsState(emptyList())
                                 selectedTaskList = taskLists.firstOrNull(TaskListUIModel::isSelected)

@@ -151,10 +151,18 @@ compose.desktop {
     }
 }
 
+// Credits are generated on each build and packaged as a resource.
+val creditsDir = layout.buildDirectory.dir("generated/credits")
+
+sourceSets.main {
+    resources.srcDir(creditsDir)
+}
+
+tasks.processResources {
+    dependsOn("exportLibraryDefinitions")
+}
+
 aboutLibraries {
-    // - If the automatic registered android tasks are disabled, a similar thing can be achieved manually
-    // - `./gradlew :tasks-app-desktop:exportLibraryDefinitions --no-configuration-cache -Pci=true`
-    // - the resulting file can for example be added as part of the SCM
     collect {
         configPath = file("$rootDir/license_config")
         offlineMode = true
@@ -164,7 +172,7 @@ aboutLibraries {
         includePlatform = false
     }
     export {
-        outputPath = file("${projectDir}/src/main/resources/licenses_desktop.json")
+        outputPath = creditsDir.get().file("licenses_desktop.json").asFile
         excludeFields.addAll("metadata", "funding", "scm", "associated", "website", "Developer.organisationUrl", "Organization.url")
         prettyPrint = true
     }

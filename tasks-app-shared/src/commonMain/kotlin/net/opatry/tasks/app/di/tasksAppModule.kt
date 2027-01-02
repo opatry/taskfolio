@@ -25,6 +25,7 @@ package net.opatry.tasks.app.di
 import net.opatry.tasks.app.auth.AccountCredentialsStorage
 import net.opatry.tasks.app.auth.GoogleAccountConnector
 import net.opatry.tasks.app.auth.SignInExpiration
+import net.opatry.tasks.app.presentation.CreditsViewModel
 import net.opatry.tasks.app.presentation.TaskListsViewModel
 import net.opatry.tasks.app.presentation.ThemeViewModel
 import net.opatry.tasks.app.presentation.LanguageViewModel
@@ -55,4 +56,5 @@ val tasksAppModule = module {
     viewModelOf(::UserViewModel)
     viewModelOf(::ThemeViewModel)
     viewModelOf(::LanguageViewModel)
+    viewModelOf(::CreditsViewModel)
 }

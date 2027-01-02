@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2024 Olivier Patry
+ * Copyright (c) 2027 Olivier Patry
  *
  * Permission is hereby granted, free of charge, to any person obtaining
  * a copy of this software and associated documentation files (the "Software"),
@@ -20,13 +20,16 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package net.opatry.tasks.app.util
+package net.opatry.tasks.app.di
 
-import android.content.res.AssetManager
-import java.io.BufferedReader
+import net.opatry.tasks.app.R
+import net.opatry.tasks.app.presentation.CreditsSource
+import org.koin.android.ext.koin.androidContext
+import org.koin.dsl.module
 
-fun AssetManager.readText(assetPath: String): String {
-    return open(assetPath)
-        .bufferedReader()
-        .use(BufferedReader::readText)
+val creditsModule = module {
+    single<CreditsSource> {
+        val resources = androidContext().resources
+        CreditsSource { resources.openRawResource(R.raw.aboutlibraries).bufferedReader().use { it.readText() } }
+    }
 }

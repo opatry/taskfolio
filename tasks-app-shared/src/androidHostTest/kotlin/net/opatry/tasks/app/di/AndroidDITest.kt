@@ -27,6 +27,8 @@ import com.google.android.play.core.review.ReviewManager
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.HttpClientEngine
+import kotlin.test.Test
+import kotlin.time.Duration
 import net.opatry.logging.Logger
 import net.opatry.logging.PrintLogger
 import net.opatry.tasks.NowProvider
@@ -35,11 +37,13 @@ import net.opatry.tasks.app.auth.GoogleAccountConnector
 import net.opatry.tasks.app.auth.GoogleHttpClientFactory
 import net.opatry.tasks.app.auth.LegacyCredentialsFile
 import net.opatry.tasks.app.auth.SecretStore
-import net.opatry.tasks.app.presentation.ReviewViewModel
-import net.opatry.tasks.app.presentation.TaskListsViewModel
 import net.opatry.tasks.app.presentation.AppLanguageRepository
+import net.opatry.tasks.app.presentation.CreditsSource
+import net.opatry.tasks.app.presentation.CreditsViewModel
 import net.opatry.tasks.app.presentation.LanguageViewModel
+import net.opatry.tasks.app.presentation.ReviewViewModel
 import net.opatry.tasks.app.presentation.TaskCleanupSnoozeStorage
+import net.opatry.tasks.app.presentation.TaskListsViewModel
 import net.opatry.tasks.app.presentation.ThemeModeStorage
 import net.opatry.tasks.app.presentation.ThemeViewModel
 import net.opatry.tasks.app.presentation.UserViewModel
@@ -57,8 +61,6 @@ import org.koin.dsl.module
 import org.koin.test.verify.definition
 import org.koin.test.verify.injectedParameters
 import org.koin.test.verify.verify
-import kotlin.test.Test
-import kotlin.time.Duration
 
 @OptIn(KoinExperimentalAPI::class)
 class AndroidDITest {
@@ -82,6 +84,7 @@ class AndroidDITest {
                 definition<TaskListsViewModel>(Duration::class),
                 definition<TaskRepository>(NowProvider::class),
                 definition<UserViewModel>(UserDao::class, NowProvider::class),
+                definition<CreditsViewModel>(CreditsSource::class),
             )
         )
     }
@@ -126,6 +129,7 @@ class AndroidDITest {
                 definition<AccountCredentialsStorage>(SecretStore::class, LegacyCredentialsFile::class, UserDao::class, Logger::class),
                 definition<GoogleAccountConnector>(Logger::class, UserDao::class, GoogleHttpClientFactory::class),
                 definition<PendingChangeRecorder>(TaskListDao::class, TaskDao::class, PendingChangeDao::class),
+                definition<CreditsViewModel>(CreditsSource::class),
                 definition<ThemeViewModel>(ThemeModeStorage::class),
                 definition<LanguageViewModel>(AppLanguageRepository::class),
                 definition<TaskRepository>(UserDao::class, TaskListDao::class, TaskDao::class, TransactionRunner::class, NowProvider::class),
