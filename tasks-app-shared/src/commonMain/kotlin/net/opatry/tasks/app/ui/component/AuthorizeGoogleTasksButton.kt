@@ -46,7 +46,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun AuthorizeGoogleTasksButton(
     modifier: Modifier = Modifier,
-    onSuccess: suspend (GoogleAuthenticator.OAuthToken) -> Unit,
+    onSuccess: suspend (GoogleAuthenticator.OAuthToken) -> Boolean,
 ) {
     AuthorizeButton(rememberGoogleSignIn(onSuccess), modifier)
 }

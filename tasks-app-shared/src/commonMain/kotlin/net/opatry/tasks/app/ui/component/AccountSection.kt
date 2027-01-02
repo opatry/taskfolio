@@ -94,7 +94,7 @@ fun AccountSection(viewModel: UserViewModel) {
     AccountSection(
         accounts = accounts,
         isAccountPending = isAccountPending,
-        signIn = rememberGoogleSignIn { token -> viewModel.signIn(token).join() },
+        signIn = rememberGoogleSignIn { token -> viewModel.signIn(token).await() },
         onSwitch = viewModel::switchAccount,
         onSignOut = viewModel::signOut,
     )

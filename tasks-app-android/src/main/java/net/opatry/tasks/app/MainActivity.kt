@@ -186,7 +186,7 @@ class MainActivity : AppCompatActivity() {
                                 }
 
                                 UserState.Newcomer -> AuthorizationScreen(userViewModel::skipSignIn) {
-                                    AuthorizeGoogleTasksButton { token -> userViewModel.signIn(token).join() }
+                                    AuthorizeGoogleTasksButton { token -> userViewModel.signIn(token).await() }
                                 }
                             }
                         }

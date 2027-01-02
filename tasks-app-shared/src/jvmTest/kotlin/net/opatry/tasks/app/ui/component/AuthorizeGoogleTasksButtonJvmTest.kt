@@ -23,14 +23,20 @@
 package net.opatry.tasks.app.ui.component
 
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
+import kotlinx.coroutines.runBlocking
 import net.opatry.google.auth.GoogleAuthenticator
 import net.opatry.google.auth.GoogleAuthenticator.Scope
 import net.opatry.google.tasks.TasksScopes
 import net.opatry.logging.Logger
 import net.opatry.tasks.data.util.RecordingLogger
+import net.opatry.tasks.resources.Res
+import net.opatry.tasks.resources.sign_in_not_stored
+import org.jetbrains.compose.resources.getString
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.dsl.module
@@ -52,11 +58,12 @@ private class RecordingAuthenticator : GoogleAuthenticator {
         return "code"
     }
 
-    override suspend fun getToken(grant: GoogleAuthenticator.Grant) = error("No consent")
+    override suspend fun getToken(grant: GoogleAuthenticator.Grant) =
+        GoogleAuthenticator.OAuthToken(accessToken = "token", expiresIn = 3600, scope = "", tokenType = GoogleAuthenticator.OAuthToken.TokenType.Bearer)
 }
 
 @OptIn(ExperimentalTestApi::class)
-class AuthorizeGoogleTasksButtonScopesTest {
+class AuthorizeGoogleTasksButtonJvmTest {
     private val authenticator = RecordingAuthenticator()
 
     @BeforeTest
@@ -78,7 +85,7 @@ class AuthorizeGoogleTasksButtonScopesTest {
 
     @Test
     fun `signing in asks for the profile, the email and the tasks`() = runComposeUiTest {
-        setContent { AuthorizeGoogleTasksButton(onSuccess = {}) }
+        setContent { AuthorizeGoogleTasksButton(onSuccess = { true }) }
 
         onNode(hasClickAction()).performClick()
         waitForIdle()
@@ -87,5 +94,21 @@ class AuthorizeGoogleTasksButtonScopesTest {
             setOf(Scope.Profile, Scope.Email, Scope(TasksScopes.Tasks)),
             authenticator.requestedScopes.toSet(),
         )
+    }
+
+    @Test
+    fun `user is told when the account can't be stored, and can try again`() = runComposeUiTest {
+        var isStored = false
+        setContent { AuthorizeGoogleTasksButton(onSuccess = { isStored }) }
+        val message = runBlocking { getString(Res.string.sign_in_not_stored) }
+
+        onNode(hasClickAction()).performClick()
+        waitForIdle()
+        onNodeWithText(message).assertExists()
+
+        isStored = true
+        onNode(hasClickAction()).assertIsEnabled().performClick()
+        waitForIdle()
+        onNodeWithText(message).assertDoesNotExist()
     }
 }

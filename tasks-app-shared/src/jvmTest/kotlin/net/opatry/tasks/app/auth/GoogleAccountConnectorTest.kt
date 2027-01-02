@@ -48,6 +48,7 @@ import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import java.io.File
 import java.io.IOException
+import java.security.ProviderException
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -205,5 +206,32 @@ class GoogleAccountConnectorTest {
         assertEquals(listOf(aliceId.toString()), File(folder.root, "credentials").list()?.toList())
         assertEquals(aliceId, userDao.getActiveUser()?.id)
         assertEquals("alice", taskListTitle(aliceId))
+    }
+
+    @Test
+    fun `account is identified later when its token can't be stored yet`() = runBlocking {
+        var canStore = true
+        val fileStore = PrivateFileSecretStore(File(folder.root, "other credentials"))
+        val storage = AccountCredentialsStorage(
+            object : SecretStore by fileStore {
+                override suspend fun write(name: String, secret: String) {
+                    if (!canStore) throw ProviderException("Keystore operation failed")
+                    fileStore.write(name, secret)
+                }
+            },
+            LegacyCredentialsFile(File(folder.root, "legacy.json").absolutePath),
+            userDao,
+            mock(),
+        )
+        val connector = GoogleAccountConnector(mock(), userDao, storage, createHttpClientFactory())
+        storage.unidentified.store(TokenCache("alice", "refresh alice"))
+
+        canStore = false
+        assertFalse(connector.identifyAccount())
+        assertTrue(connector.isIdentificationNeeded())
+
+        canStore = true
+        assertTrue(connector.identifyAccount())
+        assertEquals("alice", connector.getTaskListsApi(checkNotNull(userDao.getActiveUser()).id).list().items.single().title)
     }
 }

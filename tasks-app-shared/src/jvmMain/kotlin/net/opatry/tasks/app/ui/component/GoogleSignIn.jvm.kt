@@ -44,16 +44,18 @@ import net.opatry.tasks.resources.Res
 import net.opatry.tasks.resources.dialog_cancel
 import net.opatry.tasks.resources.sign_in_browser_dialog_message
 import net.opatry.tasks.resources.sign_in_browser_dialog_title
+import net.opatry.tasks.resources.sign_in_not_stored
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
 
 @Composable
-actual fun rememberGoogleSignIn(onSuccess: suspend (GoogleAuthenticator.OAuthToken) -> Unit): GoogleSignIn {
+actual fun rememberGoogleSignIn(onSuccess: suspend (GoogleAuthenticator.OAuthToken) -> Boolean): GoogleSignIn {
     val uriHandler = LocalUriHandler.current
     val coroutineScope = rememberCoroutineScope()
     val authenticator = koinInject<GoogleAuthenticator>()
     val logger = koinInject<Logger>()
+    val notStoredMessage = stringResource(Res.string.sign_in_not_stored)
     val currentOnSuccess by rememberUpdatedState(onSuccess)
     var isOngoing by remember { mutableStateOf(false) }
     var ongoingJob by remember { mutableStateOf<Job?>(null) }
@@ -80,7 +82,10 @@ actual fun rememberGoogleSignIn(onSuccess: suspend (GoogleAuthenticator.OAuthTok
                     uriHandler.openUri(url as String)
                 }
                 isInBrowser = false
-                currentOnSuccess(authenticator.getToken(GoogleAuthenticator.Grant.AuthorizationCode(authCode)))
+                val token = authenticator.getToken(GoogleAuthenticator.Grant.AuthorizationCode(authCode))
+                if (!currentOnSuccess(token)) {
+                    error = notStoredMessage
+                }
             } catch (e: TimeoutCancellationException) {
                 onError(e)
             } catch (e: CancellationException) {

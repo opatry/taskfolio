@@ -48,6 +48,7 @@
     <string name="account_sign_out_of">Sign out of %1$s</string>
     <string name="sign_in_browser_dialog_title">Continue in your browser</string>
     <string name="sign_in_browser_dialog_message">Choose your Google account there, then come back to Taskfolio.</string>
+    <string name="sign_in_not_stored">Your account couldn't be saved securely on this device. Try again, or restart your device.</string>
     <string name="sign_out_confirm_dialog_title">Sign out of %1$s?</string>
     <string name="sign_out_confirm_dialog_message">Its tasks are removed from this device and stay in Google Tasks.</string>
     <string name="sign_out_unsent_changes_dialog_message">Its tasks are removed from this device. Some changes haven't been sent to Google Tasks yet, they will be lost if you sign out now.</string>

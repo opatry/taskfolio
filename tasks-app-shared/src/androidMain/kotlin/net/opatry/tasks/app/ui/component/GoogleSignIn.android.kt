@@ -41,15 +41,19 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.launch
 import net.opatry.google.auth.GoogleAuthenticator
 import net.opatry.logging.Logger
+import net.opatry.tasks.resources.Res
+import net.opatry.tasks.resources.sign_in_not_stored
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
 
 @Composable
-actual fun rememberGoogleSignIn(onSuccess: suspend (GoogleAuthenticator.OAuthToken) -> Unit): GoogleSignIn {
+actual fun rememberGoogleSignIn(onSuccess: suspend (GoogleAuthenticator.OAuthToken) -> Boolean): GoogleSignIn {
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
     val authenticator = koinInject<GoogleAuthenticator>()
     val logger = koinInject<Logger>()
+    val notStoredMessage = stringResource(Res.string.sign_in_not_stored)
     val currentOnSuccess by rememberUpdatedState(onSuccess)
     var isOngoing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -65,7 +69,10 @@ actual fun rememberGoogleSignIn(onSuccess: suspend (GoogleAuthenticator.OAuthTok
         coroutineScope.launch {
             try {
                 val authCode = step() ?: return@launch
-                currentOnSuccess(authenticator.getToken(GoogleAuthenticator.Grant.AuthorizationCode(authCode)))
+                val token = authenticator.getToken(GoogleAuthenticator.Grant.AuthorizationCode(authCode))
+                if (!currentOnSuccess(token)) {
+                    error = notStoredMessage
+                }
                 isOngoing = false
             } catch (e: TimeoutCancellationException) {
                 onError(e)

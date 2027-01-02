@@ -45,6 +45,6 @@ class GoogleSignIn(
     val start: () -> Unit,
 )
 
-/** @param onSuccess signs in the account, the sign in is ongoing until it returns. */
+/** @param onSuccess signs in the account, the sign in is ongoing until it returns. It gives `false` if the account can't be kept on this device. */
 @Composable
-expect fun rememberGoogleSignIn(onSuccess: suspend (GoogleAuthenticator.OAuthToken) -> Unit): GoogleSignIn
+expect fun rememberGoogleSignIn(onSuccess: suspend (GoogleAuthenticator.OAuthToken) -> Boolean): GoogleSignIn

@@ -24,7 +24,9 @@ package net.opatry.tasks.app.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -131,25 +133,37 @@ class UserViewModel(
     /**
      * Adds an account, or reconnects it when it's already there, then makes it the active one.
      *
-     * @return completed once done.
+     * @return `false` if the credentials can't be stored on this device, nothing is changed then.
      */
-    fun signIn(token: GoogleAuthenticator.OAuthToken): Job {
+    fun signIn(token: GoogleAuthenticator.OAuthToken): Deferred<Boolean> {
         val t0 = nowProvider.now()
-        return viewModelScope.launch {
+        return viewModelScope.async {
             var isIdentified = false
-            taskRepository.changeAccount {
-                credentialsStorage.unidentified.store(
-                    TokenCache(
-                        token.accessToken,
-                        token.refreshToken,
-                        (t0 + token.expiresIn.seconds).toEpochMilliseconds()
+            val isStored = try {
+                taskRepository.changeAccount {
+                    credentialsStorage.unidentified.store(
+                        TokenCache(
+                            token.accessToken,
+                            token.refreshToken,
+                            (t0 + token.expiresIn.seconds).toEpochMilliseconds()
+                        )
                     )
-                )
-                isIdentified = accountConnector.identifyAccount()
+                    isIdentified = accountConnector.identifyAccount()
+                }
+                true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // the secure storage of the device is broken for instance
+                logger.logError("Can't sign in", e)
+                false
             }
 
-            logger.logInfo(if (isIdentified) "Signed in" else "Signed in without user info")
+            if (isStored) {
+                logger.logInfo(if (isIdentified) "Signed in" else "Signed in without user info")
+            }
             onCredentialsChanged()
+            isStored
         }
     }
 

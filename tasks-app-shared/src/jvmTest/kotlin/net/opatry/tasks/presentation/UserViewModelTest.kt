@@ -25,6 +25,7 @@ package net.opatry.tasks.presentation
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -62,6 +63,7 @@ import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import java.security.ProviderException
 
 private const val LOCAL_USER_ID = 42L
 
@@ -129,9 +131,9 @@ class UserViewModelTest {
         lenient().`when`(accountConnector.isConnected(LOCAL_USER_ID)).thenReturn(isConnected)
     }
 
-    private fun signIn() {
+    private fun signIn(): Deferred<Boolean> {
         given(nowProvider.now()).willReturn(Instant.fromEpochMilliseconds(42L))
-        viewModel.signIn(
+        return viewModel.signIn(
             GoogleAuthenticator.OAuthToken(
                 accessToken = "accessToken",
                 expiresIn = 10L,
@@ -181,6 +183,18 @@ class UserViewModelTest {
         advanceUntilIdle()
 
         verify(unidentifiedCredentials).store(any())
+        assertEquals(UserState.Unsigned, viewModel.state.value)
+    }
+
+    @Test
+    fun `signIn fails without crashing when the token can't be stored`() = runTest {
+        given(unidentifiedCredentials.store(any())).willThrow(ProviderException("Keystore operation failed"))
+
+        val isStored = signIn()
+        advanceUntilIdle()
+
+        assertEquals(false, isStored.await())
+        then(accountConnector).should(never()).identifyAccount()
         assertEquals(UserState.Unsigned, viewModel.state.value)
     }
 

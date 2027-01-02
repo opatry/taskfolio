@@ -84,8 +84,17 @@ class GoogleAccountConnector(
 
     override suspend fun identifyAccount(): Boolean {
         val userInfo = fetchUserInfo() ?: return false
-        credentialsStorage.assignUnidentifiedTo(userDao.setSignedInUser(userInfo.asUserEntity()))
-        return true
+        val accountId = userDao.setSignedInUser(userInfo.asUserEntity())
+        return try {
+            credentialsStorage.assignUnidentifiedTo(accountId)
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // tried again at next identification
+            logger.logError("Can't store the credentials of the account", e)
+            false
+        }
     }
 
     override suspend fun signOut(accountId: Long) {
