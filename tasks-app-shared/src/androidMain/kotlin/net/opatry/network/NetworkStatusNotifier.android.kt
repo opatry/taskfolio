@@ -40,33 +40,59 @@ fun initNetworkMonitor(context: Context) {
     appContext = context.applicationContext
 }
 
+/**
+ * Only networks on which the system could reach the Internet count, a Wi-Fi without Internet access doesn't.
+ *
+ * VPNs are ignored: they can stay connected without any network below them (in airplane mode for instance).
+ */
 @RequiresPermission(android.Manifest.permission.ACCESS_NETWORK_STATE)
 actual fun networkStateFlow(): Flow<Boolean> = callbackFlow {
     val connectivityService = requireNotNull(appContext.getSystemService<ConnectivityManager>())
 
+    // callbacks are called on another thread
+    val lock = Any()
+    val availableNetworks = mutableSetOf<Network>()
+    var isNotified = false
+
+    fun updateNetworks(update: MutableSet<Network>.() -> Unit) {
+        synchronized(lock) {
+            isNotified = true
+            availableNetworks.update()
+            trySend(availableNetworks.isNotEmpty())
+        }
+    }
+
     val callback = object : ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(network: Network) {
-            trySend(true)
-        }
-        override fun onLost(network: Network) {
-            trySend(false)
-        }
-        override fun onUnavailable() {
-            trySend(false)
-        }
+        override fun onAvailable(network: Network) = updateNetworks { add(network) }
+        override fun onLost(network: Network) = updateNetworks { remove(network) }
     }
 
     val networkRequest = NetworkRequest.Builder()
         .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        .addCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
         .build()
 
     connectivityService.registerNetworkCallback(networkRequest, callback)
 
-    val hasInternet = connectivityService.activeNetwork
-        ?.let(connectivityService::getNetworkCapabilities)
-        ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-        ?: false
-    trySend(hasInternet)
+    // the callback is called for the networks already connected, but not when there is none
+    val hasInternet = connectivityService.hasInternetNetwork()
+    synchronized(lock) {
+        if (!isNotified) {
+            trySend(hasInternet)
+        }
+    }
 
     awaitClose { connectivityService.unregisterNetworkCallback(callback) }
 }.distinctUntilChanged()
+
+@RequiresPermission(android.Manifest.permission.ACCESS_NETWORK_STATE)
+private fun ConnectivityManager.hasInternetNetwork(): Boolean {
+    // the active network is the VPN when there is one, it doesn't tell about the networks below
+    @Suppress("DEPRECATION")
+    return allNetworks.mapNotNull(::getNetworkCapabilities).any { capabilities ->
+        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+    }
+}

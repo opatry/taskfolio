@@ -84,7 +84,7 @@ fun TaskListsMasterDetail(
     val scrollStates = rememberTaskListScrollStates()
     var errorEvent by remember { mutableStateOf<TaskEvent.Error?>(null) }
     var networkBannerDismissed by remember { mutableStateOf(true) }
-    val isNetworkAvailable by networkStateFlow().collectAsStateWithLifecycle(null)
+    val isNetworkAvailable by remember { networkStateFlow() }.collectAsStateWithLifecycle(null)
 
     LaunchedEffect(selectedTaskListId) {
         if (selectedTaskListId != null) {
