@@ -85,6 +85,7 @@ class StoreScreenCaptureTest {
     private fun captureAll(content: StoreContent) {
         val koin = KoinPlatform.getKoin()
         val taskListDao = koin.get<TaskListDao>()
+        signInStoreAccount()
         val listIds = runBlocking { content.insertInto(taskListDao, koin.get<TaskDao>()) }
         try {
             capture(content, listIds, "lists", list = null)
@@ -114,9 +115,7 @@ class StoreScreenCaptureTest {
         val koin = KoinPlatform.getKoin()
         val userViewModel = koin.get<UserViewModel>()
         val tasksViewModel = koin.get<TaskListsViewModel>()
-        // Not signed in: no sync, so no request leaves the device.
-        userViewModel.skipSignIn()
-        list?.let { tasksViewModel.selectTaskList(TaskListId(listIds.getValue(it))) }
+        userViewModel.refreshUserState()
 
         requireNotNull(activity).speak(content.locale)
         setContent {
@@ -128,6 +127,8 @@ class StoreScreenCaptureTest {
         }
         val expectedList = content.taskLists.first { list == null || it.key == list }
         waitUntilExactlyOneExists(hasText(expectedList.title), TIMEOUT)
+        // Selected once the screen is shown, to open it: an earlier selection doesn't.
+        list?.let { tasksViewModel.selectTaskList(TaskListId(listIds.getValue(it))) }
         // The list slides in: a click during the move would miss its target.
         waitForIdle()
         arrange()
