@@ -26,6 +26,3 @@ jobs:
 
   coverage:
     uses: ./.github/workflows/coverage.yml
-
-  licenses-check:
-    uses: ./.github/workflows/licenses-check.yml

@@ -185,10 +185,8 @@ dependencies {
     }
 }
 
+// Credits are generated on each build, as the `R.raw.aboutlibraries` resource of each variant.
 aboutLibraries {
-    // - If the automatic registered android tasks are disabled, a similar thing can be achieved manually
-    // - `./gradlew :tasks-app-android:exportLibraryDefinitions --no-configuration-cache -Pci=true`
-    // - the resulting file can for example be added as part of the SCM
     collect {
         configPath = file("$rootDir/license_config")
         offlineMode = true
@@ -198,11 +196,8 @@ aboutLibraries {
         includePlatform = false
     }
     export {
-        outputPath = file("${projectDir}/src/main/assets/licenses_android.json")
         excludeFields.addAll("metadata", "funding", "scm", "associated", "website", "Developer.organisationUrl", "Organization.url")
         prettyPrint = true
-        // see available variants: ./gradlew tasks-app-android:outgoingVariants | grep Variant
-        exportVariant = "release"
     }
     license {
         strictMode = StrictMode.FAIL

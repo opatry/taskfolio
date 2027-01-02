@@ -182,7 +182,7 @@ class MainActivity : AppCompatActivity() {
                                         areRemindersEnabled = reminders.areEnabled,
                                         onRemindersToggled = reminders.onToggled,
                                     ) {
-                                        assets.readText("licenses_android.json")
+                                        resources.openRawResource(R.raw.aboutlibraries).bufferedReader().use { it.readText() }
                                     }
                                     val tasksViewModel = koinViewModel<TaskListsViewModel>()
                                     LaunchedEffect(pendingOpenTask) {

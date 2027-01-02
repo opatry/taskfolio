@@ -69,12 +69,27 @@ import net.opatry.tasks.resources.credits_screen_license_unknown_authors
 import net.opatry.tasks.resources.credits_screen_title
 import org.jetbrains.compose.resources.stringResource
 
+/** Who makes the libraries whose POM names nobody, by the start of their id. */
+private val silentAuthors = mapOf(
+    "com.google.firebase:" to "Firebase",
+    "com.google.android." to "Google",
+    "javax.inject:" to "The JSR-330 Expert Group",
+)
+
+// POMs are uneven: some name nobody, and the same author is spelled in several ways.
 private fun Library.authors(max: Int = 3): String? {
-    return organization?.name
+    val declared = organization?.name?.takeIf(String::isNotBlank)
         ?: developers.mapNotNull(Developer::name)
+            .filter(String::isNotBlank)
             .take(max)
             .takeUnless(List<*>::isEmpty)
             ?.joinToString(", ")
+    return when (declared) {
+        null -> silentAuthors.entries.firstOrNull { uniqueId.startsWith(it.key) }?.value
+        "Google LLC" -> "Google"
+        "Jetbrains Team" -> "JetBrains Team"
+        else -> declared
+    }
 }
 
 @Composable
@@ -167,7 +182,8 @@ internal fun LibraryAuthorsRow(authors: String, modifier: Modifier = Modifier) {
 internal fun LibraryRow(lib: Library, onLicenseClick: (String) -> Unit, modifier: Modifier = Modifier) {
     AppListItem(
         modifier = modifier,
-        headlineContent = { Text(lib.name) },
+        // without a name in its POM, a library is called by its whole id: the artifact is enough
+        headlineContent = { Text(lib.name.substringAfterLast(':')) },
         supportingContent = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 lib.description?.let { description ->
